@@ -465,6 +465,14 @@ async function loadCamera() {
   storage.textContent = "";
   try {
     const {data} = await get("/api/camera", {signal: AbortSignal.timeout(2500)});
+    const inference = data.inference;
+    byId("inference-state").textContent = [
+      "Saved image detection · CUDA default", inference?.stale && "Stale",
+      inference?.state ?? "awaiting status",
+      inference?.cuda_convolutions && `${inference.cuda_convolutions} CUDA convolutions verified on first pass`,
+      inference?.inference_ms && `${inference.inference_ms} ms per tiled image`,
+      inference?.updated && new Date(inference.updated).toLocaleString(),
+    ].filter(Boolean).join(" · ");
     byId("control-state").textContent = (
       data.collection === "collection" ? "Collection permitted · check latest receipt below" :
       data.collection === "disabled" ? "Vision disabled · saved images only" : "Control state unavailable"
@@ -501,6 +509,7 @@ async function loadCamera() {
     still.open = false;
     image.removeAttribute("src");
     byId("control-state").textContent = "Stale · control state unavailable";
+    byId("inference-state").textContent = "Stale · inference state unavailable";
     byId("cpu-status").textContent = "CPU reading stale";
     status.textContent = "Stale · capture status unavailable";
   }

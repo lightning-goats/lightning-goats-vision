@@ -26,7 +26,7 @@ class IntakeTest(unittest.TestCase):
             raw = encoded.getvalue()
             path = folder / f"instar-20260101T100000000000Z-13-{sha256(raw).hexdigest()}.jpg"
             path.write_bytes(raw)
-            model = Mock(category="animal", checksum="test", backend="cuda")
+            model = Mock(category="animal", checksum="test", backend="cuda", trace={"nodes": {}})
             model.detect.return_value = [Proposal((15, 10, 145, 115), .86)]
             self.assertEqual(pending(store, folder, 11), [])
             self.assertEqual(pending(store, folder, 13), [path])

@@ -1,7 +1,6 @@
 """Compare CPU and CUDA detection on one retained JPEG while OBS is closed."""
 
 import argparse
-from collections import Counter
 from datetime import datetime, UTC
 from hashlib import sha256
 from io import BytesIO
@@ -15,6 +14,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
+from gpu_trace import trace_summary
 from host_pressure import cpu_state, defer_reason, obs_running
 from pascal_probe import check_headroom, telemetry
 from regions import iou
@@ -39,23 +39,6 @@ def check_interval(initial, gpu):
     if gpu["gpu_c"] >= 80 or gpu["free_mib"] < 1024:
         raise RuntimeError("Lost GPU thermal or memory headroom")
     return now
-
-
-def trace_summary(events):
-    counts = Counter()
-    convolutions = Counter()
-    for event in events:
-        if event.get("cat") != "Node":
-            continue
-        args = event.get("args", {})
-        provider = args.get("provider")
-        if provider:
-            counts[provider] += 1
-            if "conv" in args.get("op_name", "").lower():
-                convolutions[provider] += 1
-    if not convolutions["CUDAExecutionProvider"]:
-        raise RuntimeError("Profile contains no CUDA convolution. Rejecting GPU timing")
-    return {"nodes": dict(counts), "convolutions": dict(convolutions)}
 
 
 def compare_boxes(reference, observed):

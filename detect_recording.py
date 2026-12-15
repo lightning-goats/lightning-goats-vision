@@ -113,6 +113,7 @@ def analyze(args, config, store):
         frames.append({"offset_s": offset, "size": frame.size, "proposals": records,
                        "inference_ms": elapsed})
     return {"started": started, "ended": utc_now(), "session": session,
+            "provider_trace": detector.trace,
             "detector": detector.checksum, "backend": detector.backend, "category": detector.category,
             "class_id": detector.class_id, "input_size": 640, "threshold": args.threshold,
             "tiled": args.tiled, "collected": args.collect,

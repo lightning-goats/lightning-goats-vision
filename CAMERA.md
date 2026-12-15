@@ -34,7 +34,8 @@ size depends on the scene.
 
 ## Set up or recover
 
-Install the [detector environment](M2.md) first. From the checkout on
+Install the [snapshot environment and model](M2.md) and the separate
+[GPU detector environment](GPU.md#reproduce-the-isolated-runtime) first. From the checkout on
 the Dell, put the following fields into `local/instar.json`, using the
 actual LAN address, web protocol, channel and account. The sample address
 is a placeholder. The example uses the default HTTP port. For certificate
@@ -80,7 +81,10 @@ one request immediately if collection is permitted.
 
 The separate review importer checks every 15 minutes. It defers when
 OBS is running, checks thermal headroom before each image and processes
-at most six pending files per batch. It crops each proposal and its
+at most six pending files per batch. It uses the isolated GPU environment
+and verifies CUDA convolution events in the first pass. Failure leaves
+the image pending for a later attempt. See **Roadmap and operations** for
+the timestamped importer state. It crops each proposal and its
 surroundings from exactly the same JPEG, with no identity suggestion.
 The capture timestamp is the Dell receipt time. The camera's own exposure
 time is unknown. Each still is independent. No track ID is carried across

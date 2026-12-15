@@ -1,4 +1,8 @@
 from importlib.util import find_spec
+from datetime import UTC, datetime, timedelta
+import json
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -7,9 +11,34 @@ import gpu_benchmark as bench
 import pascal_probe
 from recognition import run
 from recognition_demo import fixture
+from dashboard import inference_status
 
 
 class ProbeTest(unittest.TestCase):
+    def test_importer_status_is_bounded_and_expires(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "status.json"
+            self.assertEqual(inference_status(path)["state"], "unavailable")
+            record = {"updated": datetime.now(UTC).isoformat(), "state": "processed",
+                      "backend": "cuda", "cuda_convolutions": 50, "sensitive": "ignore"}
+            path.write_text(json.dumps(record))
+            self.assertNotIn("sensitive", inference_status(path))
+            self.assertFalse(inference_status(path)["stale"])
+            self.assertEqual(inference_status(path)["cuda_convolutions"], 50)
+            record["updated"] = (datetime.now(UTC)-timedelta(hours=1)).isoformat()
+            path.write_text(json.dumps(record))
+            self.assertTrue(inference_status(path)["stale"])
+
+    @unittest.skipUnless(all(find_spec(n) for n in ("PIL", "onnxruntime", "numpy")), "Optional ONNX environment")
+    def test_gpu_default_and_stream_guard(self):
+        from detection import Detector
+        from inspect import signature
+        self.assertEqual(signature(Detector).parameters["backend"].default, "cuda")
+        with patch("detection.obs_running", return_value=True), patch("detection.collection_allowed", return_value=True):
+            with self.assertRaisesRegex(RuntimeError, "OBS"):
+                Detector.check_enabled(SimpleNamespace(backend="cuda"))
+            Detector.check_enabled(SimpleNamespace(backend="cpu"))
+
     def test_reference_inference_and_disagreement(self):
         manifest, embeddings, _ = fixture()
         model = run(manifest, embeddings, {"minimum_similarity": .7, "margin": .12}, "demo")

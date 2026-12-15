@@ -36,6 +36,22 @@ def utc_now():
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def inference_status(path):
+    try:
+        record = json.loads(path.read_text())
+        when = datetime.fromisoformat(record["updated"])
+        if record["backend"] != "cuda" or record["state"] not in (
+                "waiting for OBS to close", "waiting for thermal headroom", "waiting for GPU headroom",
+                "disabled", "paused", "queue empty", "processed", "import failed"):
+            raise ValueError("Invalid importer state")
+        return {"backend": "cuda", "state": record["state"], "updated": record["updated"],
+                "stale": not 0 <= (datetime.now(UTC) - when).total_seconds() <= 1200,
+                **{key: record[key] for key in ("inference_ms", "inserted", "cuda_convolutions")
+                   if type(record.get(key)) is int}}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"backend": "cuda", "state": "unavailable"}
+
+
 def camera_status(path):
     if not path.exists():
         return {"state": "unavailable"}
@@ -236,6 +252,7 @@ def dispatch(store, method, target, body=b"", tick=0):
     if method == "GET" and path == "/api/camera":
         control = vision_control.state()
         return json_response(200, camera_status(store.path.parent / "instar-status.json") | {
+            "inference": inference_status(store.path.parent / "inference-status.json"),
             "cpu": cpu_state(), "collection": control["mode"], "control_updated": control["updated"]})
     if method == "GET" and path == "/api/camera/preview":
         folder = store.path.parent

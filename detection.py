@@ -3,13 +3,16 @@
 import ast
 from dataclasses import dataclass
 from hashlib import sha256
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
 from regions import iou
+from gpu_trace import trace_summary
 from host_pressure import obs_running
 from vision_control import collection_allowed
 
@@ -89,6 +92,11 @@ class Detector:
             raise ValueError("Expected a pinned model from the M2 guide")
         self.backend = backend
         self.check_enabled()
+        self.trace = None
+        self.workspace = None
+        if backend == "cuda" and profile_prefix is None:
+            self.workspace = TemporaryDirectory(prefix="goat-detector-")
+            profile_prefix = Path(self.workspace.name) / "trace"
         self.session = create_session(weights, backend, profile_prefix)
         self.input_name = self.session.get_inputs()[0].name
         if self.checksum == OPEN_IMAGES:
@@ -129,6 +137,12 @@ class Detector:
             self.check_enabled()
             tensor, padding = prepare(image.crop(region))
             prediction = self.session.run(None, {self.input_name: tensor})[0][0]
+            if self.workspace is not None and self.trace is None:
+                try:
+                    trace = Path(self.session.end_profiling())
+                    self.trace = trace_summary(json.loads(trace.read_text()))
+                finally:
+                    self.workspace.cleanup()
             for corners, score in self.decode(prediction, threshold):
                 box = source_box(corners, padding, region)
                 if box[2] > box[0] and box[3] > box[1]:

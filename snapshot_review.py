@@ -12,10 +12,19 @@ from PIL import Image
 
 from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
 from dashboard import ROOT, Store, utc_now
-from instar import FOLDER, SETTINGS, SNAPSHOT
+from instar import FOLDER, SETTINGS, SNAPSHOT, save
+from pascal_probe import telemetry, check_headroom
 from host_pressure import defer_reason, obs_running
 from regions import padded_box, thumbnail
 from vision_control import collection_allowed
+
+STATUS = ROOT / "local" / "inference-status.json"
+
+
+def status(state, **measurements):
+    record = {"state": state, "updated": utc_now(), "backend": "cuda", **measurements}
+    save(STATUS, json.dumps(record).encode())
+    print(json.dumps(record), flush=True)
 
 
 def process(store, path, detector, threshold):
@@ -52,7 +61,8 @@ def process(store, path, detector, threshold):
         inserted += int(added)
     report = {"channel": int(channel), "received": received.isoformat(), "processed": utc_now(),
               "proposals": len(proposals), "inserted": inserted, "detector": detector.checksum,
-              "threshold": threshold, "backend": detector.backend, "inference_ms": elapsed}
+              "threshold": threshold, "backend": detector.backend, "inference_ms": elapsed,
+              "provider_trace": detector.trace}
     with store.connect() as db:
         db.execute("INSERT OR IGNORE INTO snapshot_runs VALUES (?, ?)", (checksum, json.dumps(report)))
     return report
@@ -86,23 +96,31 @@ def main():
     if args.idle_only and args.backend != "cuda":
         parser.error("Automatic import requires the GPU")
     if not collection_allowed():
-        print("Vision disabled")
+        if args.idle_only:
+            status("disabled")
         return
     if args.idle_only and obs_running():
-        print("Deferred while OBS is running")
+        status("waiting for OBS to close")
         return
     config = json.loads(args.config.read_text())
     store = Store(ROOT / config["database"], config)
     channel = json.loads(SETTINGS.read_text())["channel"]
     paths = pending(store, FOLDER, channel)
     if not paths:
+        if args.idle_only:
+            status("queue empty")
         return
     detector = None
     for path in paths[:args.limit]:
         if args.idle_only:
             cause = defer_reason()
             if cause or obs_running():
-                print(cause or "Deferred while OBS is running")
+                status("waiting for thermal headroom" if cause else "waiting for OBS to close")
+                break
+            try:
+                check_headroom(telemetry())
+            except (RuntimeError, OSError):
+                status("waiting for GPU headroom")
                 break
         if not path.is_file():
             continue
@@ -110,10 +128,22 @@ def main():
             from detection import Detector
             detector = Detector(args.model, backend=args.backend)
         if not collection_allowed() or (args.idle_only and obs_running()):
-            print("Review import paused")
+            if args.idle_only:
+                status("paused")
             break
-        print(json.dumps(process(store, path, detector, threshold=0.40)), flush=True)
+        report = process(store, path, detector, threshold=0.40)
+        print(json.dumps(report), flush=True)
+        if args.idle_only:
+            status("processed", inference_ms=report["inference_ms"], inserted=report["inserted"],
+                   cuda_convolutions=detector.trace["convolutions"]["CUDAExecutionProvider"])
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    try:
+        main()
+    except Exception:
+        if "--idle-only" in sys.argv:
+            status("import failed")
+        raise
