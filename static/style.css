@@ -10,3 +10,6 @@ canvas { display:block; max-width:100%; height:auto; border-radius:8px; backgrou
 button { margin:8px 6px 0 0; padding:8px; font:inherit; }
 a { color:#bce3aa; }
 li { margin:8px 0; }
+
+[hidden] { display: none !important; }
+#review-image { display: block; max-width: 100%; height: auto; }

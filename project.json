@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-15T16:56:11+00:00",
+  "updated": "2026-12-15T16:59:05+00:00",
   "summary": "M0 and M1 in progress · replay mode",
   "roadmap": [
     "M0 · Dashboard serving from the Dell. Firefox verified replay frames, the crop and experiment links. Development-laptop verification remains pending.",
     "M1 · Sampled GPU and OBS host telemetry during normal streaming. Matched OBS Stats windows and live camera stages remain unrun.",
-    "M2 · Synthetic correction, undo, reapply and versioned export passed in-process. Verified footage, a real queue and laptop review remain pending.",
+    "M2 · Imported a generated crop, rejected its duplicate, and verified correction, conflict, undo and export on the Dell. Approved footage, laptop verification and collection workflow remain pending.",
     "M3–M6 · Recognition, tracking, overlay validation and release remain pending.",
     "M7 · Optional integration deferred until the overlay is stable."
   ],

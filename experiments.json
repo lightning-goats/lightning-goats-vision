@@ -70,5 +70,17 @@
     "result": "13 readings. 780 MiB OBS RSS, 350 MiB VRAM and 71–72 °C GPU temperature. OBS process start time stayed constant.",
     "decision": "Retain the host measurements. Baseline lag and drops require matched OBS Statistics counters.",
     "next": "Collect OBS statistics and then measure a reader-only window."
+  },
+  {
+    "id": "m2-crop-queue",
+    "title": "M2 imported crop review and quota rehearsal",
+    "status": "passed on Dell using synthetic data",
+    "timestamp": "2026-12-15T16:59:05+00:00",
+    "recipe": "Import the same generated PNG twice, call the LAN review API, verify the crop in Firefox and export the manifest.",
+    "revision": "M2 crop queue implementation",
+    "input": "One generated 160 × 112 crop and a local SQLite database.",
+    "result": "Duplicate suppressed. Revision conflict returned HTTP 409. Undo restored Cosmo and reapplying Nova exported revision 4. Firefox showed the crop and saved label. Automated tests rejected imports at both collection limits.",
+    "decision": "Keep the sample available for laptop review. Its manifest sets training_eligible to false.",
+    "next": "Collect approved camera recordings and rehearse the same workflow from the development laptop."
   }
 ]

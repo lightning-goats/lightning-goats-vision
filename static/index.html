@@ -11,7 +11,13 @@
 <main>
 <header><span class="badge">SIMULATION</span><h1>Lightning Goats Vision</h1><p id="summary"></p></header>
 <section><h2>Replay preview</h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>
-<section><h2>Dataset review</h2><p>Synthetic fixture · track 1 · replay frame 0</p>
+<section><h2>Dataset review</h2>
+<label for="queue-filter">Review status</label>
+<select id="queue-filter"><option value="">All</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option></select>
+<label for="queue-item">Crop</label><select id="queue-item"><option value="">Synthetic replay fixture</option></select>
+<button id="queue-prev" type="button" disabled>Previous</button><button id="queue-next" type="button" disabled>Next</button>
+<p id="queue-status" role="status"></p><p id="crop-source">Synthetic fixture · track 1 · replay frame 0</p>
+<img id="review-image" alt="Goat review crop" hidden>
 <canvas id="crop" width="200" height="120" aria-label="Synthetic goat crop"></canvas>
 <div id="labels"></div><button id="undo">Undo last edit</button><p id="review-status" role="status">Loading saved label…</p></section>
 <section><h2>Roadmap and operations</h2><ul id="roadmap"></ul><p id="next"></p></section>

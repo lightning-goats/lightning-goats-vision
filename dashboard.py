@@ -11,7 +11,9 @@ from pathlib import Path
 import sqlite3
 from threading import Thread
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+
+from crop_queue import CropQueue, MAX_IMAGE
 
 ROOT = Path(__file__).resolve().parent
 NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
@@ -70,6 +72,8 @@ class Store:
                 db.execute("INSERT OR IGNORE INTO experiments VALUES (?, ?)",
                            (report["id"], json.dumps(report)))
 
+        self.crops = CropQueue(self.connect, self.path, LABELS)
+
     @contextmanager
     def connect(self):
         db = sqlite3.connect(self.path)
@@ -123,7 +127,35 @@ class Store:
                 "SELECT report FROM experiments ORDER BY id")]
 
 
-def dispatch(store, method, path, body=b"", tick=0):
+def dispatch(store, method, target, body=b"", tick=0):
+    url = urlsplit(target)
+    path = url.path
+    if method == "GET" and path == "/api/crops":
+        query = parse_qs(url.query)
+        try:
+            return json_response(200, store.crops.page(
+                query.get("status", [None])[0], int(query.get("offset", ["0"])[0])))
+        except ValueError:
+            return json_response(400, {"error": "Invalid queue filter"})
+    if path.startswith("/api/crops/"):
+        crop_id = path.removeprefix("/api/crops/")
+        if method == "GET":
+            if crop_id.endswith("/image"):
+                image = store.crops.image(crop_id.removesuffix("/image"))
+                if image is not None:
+                    return 200, "image/png", image
+            else:
+                item = store.crops.review(crop_id)
+                if item:
+                    return json_response(200, item)
+        if method == "POST":
+            try:
+                data = json.loads(body)
+                status, result = store.crops.edit(crop_id, data.get("label"), data["revision"],
+                                                  utc_now(), data.get("action") == "undo")
+                return json_response(status, result)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return json_response(400, {"error": "Invalid crop edit"})
     if method == "GET":
         if path in STATIC:
             filename, mime = STATIC[path]
@@ -162,11 +194,28 @@ def main():
     parser.add_argument("--config", type=Path, default=ROOT / "config.example.json")
     parser.add_argument("--export-fixture", action="store_true",
                         help="Print the synthetic review manifest without starting the server")
+    parser.add_argument("--import-crop", nargs=2, metavar=("PNG", "PROVENANCE_JSON"))
+    parser.add_argument("--export-crops", action="store_true")
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
     store = Store(ROOT / config["database"])
     if args.export_fixture:
         print(json.dumps(store.export_fixture(), indent=2))
+        return
+    if args.import_crop:
+        image, metadata = map(Path, args.import_crop)
+        try:
+            with image.open("rb") as file:
+                data = file.read(MAX_IMAGE + 1)
+            crop_id, inserted = store.crops.add(data, json.loads(metadata.read_text()),
+                                               config.get("crop_quota_bytes", 256 * 1024**2),
+                                               config.get("reserve_bytes", 10 * 1024**3))
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            parser.error(str(exc))
+        print(json.dumps({"id": crop_id, "inserted": inserted}))
+        return
+    if args.export_crops:
+        print(json.dumps(store.crops.export(), indent=2))
         return
     started = time.monotonic()
     port = config["port"]
@@ -203,11 +252,11 @@ def main():
                 self.send_error(403)
                 return
             status, mime, data = dispatch(
-                store, self.command, urlsplit(self.path).path,
+                store, self.command, self.path,
                 self.rfile.read(size), int((time.monotonic() - started) * 5),
             )
             self.send_response(status)
-            self.send_header("Content-Type", f"{mime}; charset=utf-8")
+            self.send_header("Content-Type", f"{mime}; charset=utf-8" if mime != "image/png" else mime)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")

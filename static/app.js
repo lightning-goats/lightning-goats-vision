@@ -6,6 +6,10 @@ const preview = byId("preview");
 const context = preview.getContext("2d");
 let review;
 let saving = false;
+let selectedCrop = "";
+let queueOffset = 0;
+let queueRequest = 0;
+const reviewPath = () => selectedCrop ? "/api/crops/" + selectedCrop : "/api/review";
 let lastFrame = 0;
 let currentTracks = [];
 let positions = new Map();
@@ -77,10 +81,14 @@ function describeReview(prefix = "Saved state") {
 }
 
 async function refreshReview(prefix) {
+  const path = reviewPath();
   try {
-    review = (await get("/api/review", {signal: AbortSignal.timeout(2500)})).data;
+    const {data} = await get(path, {signal: AbortSignal.timeout(2500)});
+    if (path !== reviewPath()) return;
+    review = data;
     describeReview(prefix);
   } catch {
+    if (path !== reviewPath()) return;
     review = undefined;
     byId("review-status").textContent = "Stale · saved label could not be loaded";
   }
@@ -89,9 +97,10 @@ async function refreshReview(prefix) {
 async function save(label, action = "label") {
   if (!review || saving) return;
   saving = true;
+  byId("queue-item").disabled = true;
   byId("review-status").textContent = action === "undo" ? "Undoing last edit…" : `Saving ${label}…`;
   try {
-    const result = await get("/api/review", {
+    const result = await get(reviewPath(), {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({action, label, revision: review.revision}),
@@ -103,8 +112,60 @@ async function save(label, action = "label") {
     await refreshReview("Save could not be confirmed · current saved state");
   } finally {
     saving = false;
+    byId("queue-item").disabled = false;
+    loadQueue();
   }
 }
+
+async function loadQueue() {
+  const request = ++queueRequest;
+  try {
+    const query = new URLSearchParams({offset: queueOffset});
+    if (byId("queue-filter").value) query.set("status", byId("queue-filter").value);
+    const {data} = await get("/api/crops?" + query);
+    if (request !== queueRequest) return;
+    const options = [new Option("Synthetic replay fixture", "")];
+    if (selectedCrop && !data.some((crop) => crop.id === selectedCrop)) {
+      options.push(new Option("Current crop (outside filter)", selectedCrop));
+    }
+    for (const crop of data) {
+      const name = crop.provenance.source + " · " + crop.provenance.track + " · "
+        + (crop.label ?? "Unreviewed");
+      options.push(new Option(name, crop.id));
+    }
+    byId("queue-item").replaceChildren(...options);
+    byId("queue-item").value = selectedCrop;
+    byId("queue-prev").disabled = queueOffset === 0;
+    byId("queue-next").disabled = data.length < 50;
+    byId("queue-status").textContent = data.length
+      ? `Crops ${queueOffset + 1}–${queueOffset + data.length}`
+      : "No imported crops on this page";
+  } catch {
+    if (request === queueRequest) byId("queue-status").textContent = "Crop queue unavailable";
+  }
+}
+
+function turnQueue(offset) {
+  queueOffset = Math.max(0, offset);
+  loadQueue();
+}
+
+byId("queue-filter").addEventListener("change", () => turnQueue(0));
+byId("queue-prev").addEventListener("click", () => turnQueue(queueOffset - 50));
+byId("queue-next").addEventListener("click", () => turnQueue(queueOffset + 50));
+byId("queue-item").addEventListener("change", () => {
+  selectedCrop = byId("queue-item").value;
+  review = undefined;
+  byId("review-status").textContent = "Loading saved label…";
+  const image = byId("review-image");
+  image.hidden = !selectedCrop;
+  byId("crop").hidden = Boolean(selectedCrop);
+  if (selectedCrop) image.src = reviewPath() + "/image";
+  else image.removeAttribute("src");
+  byId("crop-source").textContent = selectedCrop
+    ? byId("queue-item").selectedOptions[0].textContent : "Synthetic fixture · track 1 · replay frame 0";
+  refreshReview();
+});
 
 labels.forEach((label, index) => {
   const button = document.createElement("button");
@@ -162,5 +223,6 @@ async function showExperiment() {
 window.addEventListener("hashchange", showExperiment);
 loadProject().catch(() => { byId("summary").textContent = "Project record unavailable"; });
 refreshReview();
+loadQueue();
 poll();
 render();

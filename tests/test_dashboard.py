@@ -1,3 +1,4 @@
+from base64 import b64decode
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -65,6 +66,33 @@ class DashboardTest(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda label: self.store.label(label, 0), ["Cosmo", "Nova"]))
         self.assertEqual(sum(saved for saved, _ in results), 1)
+
+    def test_crop_ingest_review_filter_and_export(self):
+        image = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0"
+                          "lEQVR42mP8/x8AAwMCAO+/lMcAAAAASUVORK5CYII=")
+        provenance = {"source": "synthetic", "session": "test", "track": "1",
+                      "captured_utc": "2026-12-15T00:00:00Z"}
+        with self.assertRaisesRegex(ValueError, "storage limit"):
+            self.store.crops.add(image, provenance, len(image) - 1, 0)
+        with self.assertRaisesRegex(ValueError, "storage limit"):
+            self.store.crops.add(image, provenance, len(image), 2**63)
+        crop_id, inserted = self.store.crops.add(image, provenance, len(image), 0)
+        self.assertTrue(inserted)
+        self.assertEqual(self.store.crops.add(image, provenance, len(image), 0), (crop_id, False))
+        path = "/api/crops/" + crop_id
+        self.assertEqual(self.route("GET", path + "/image"), (200, image))
+        self.assertEqual(len(self.route("GET", "/api/crops?status=pending")[1]), 1)
+        self.assertEqual(self.route("POST", path, {"label": "Nova", "revision": 0})[0], 200)
+        self.assertEqual(self.route("POST", path, {"label": "Cosmo", "revision": 0})[0], 409)
+        self.assertEqual(self.route("GET", "/api/crops?status=pending")[1], [])
+        self.assertEqual(len(self.route("GET", "/api/crops?status=reviewed")[1]), 1)
+        self.assertEqual(self.route("POST", path, {"action": "undo", "revision": 1})[1]["label"], None)
+        self.assertEqual(self.route("POST", path, {"label": "Nova", "revision": 2})[0], 200)
+        export = Store(self.path).crops.export()
+        self.assertEqual(export["samples"][0]["label"], "Nova")
+        self.assertEqual(export["samples"][0]["revision"], 3)
+        self.assertFalse(export["samples"][0]["training_eligible"])
+        self.assertEqual(export, self.store.crops.export())
 
     def test_routes(self):
         for path in ["/", "/app.js", "/style.css", "/api/project", "/api/preview"]:

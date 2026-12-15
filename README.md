@@ -70,3 +70,28 @@ source subnet, destination IP and TCP port. The SSH tunnel URL remains
 available. Any host in the allowed subnet can submit synthetic reviews.
 If DHCP changes the Dell address, update the bind address and the
 firewall rule.
+
+## Import and review crops
+
+Prepare a PNG thumbnail at most 512 pixels on each edge and 256 KiB.
+For each crop, provide a provenance JSON file with `source` set to
+`synthetic` or `approved-recording`, a recording `session`, a `track`
+identifier and a `captured_utc` timestamp. Keep images and manifests
+under `local/`. Only use approved footage for real-data imports.
+
+```sh
+python3 dashboard.py --config config.json --import-crop local/crop.png local/provenance.json
+python3 dashboard.py --config config.json --export-crops
+```
+
+Import is Dell-local. The dashboard permits review and correction from the
+configured browser origins. See Dataset review to select a crop, filter by
+review state and page through results. The manifest includes sample IDs,
+provenance and label revisions. Synthetic crops are ineligible for
+training. The sample ID also identifies the image in the database.
+
+Collection defaults to 256 MiB of image payloads and a 10 GiB free disk
+reserve. Set `crop_quota_bytes` and `reserve_bytes` in local configuration
+to adjust. Imports at the limit fail without evicting reviewed samples.
+Exact duplicate images are rejected. Near-duplicate checks, context
+frames, bulk review and age-based retention remain pending.
