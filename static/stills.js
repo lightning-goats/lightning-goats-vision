@@ -308,6 +308,11 @@
         return;
       }
       if (filter.value === "drafts" && scene.revision === 0) next--;
+      // The misses query counts only unreviewed receipts. A save removes one
+      // from the current page and withdrawing that review restores it.
+      if (filter.value === "misses") {
+        next += Number(state === "unreviewed") - Number(scene.state === "unreviewed");
+      }
       scene = data;
       const choice = select.selectedOptions[0];
       choice.text = choice.text.replace(/ · (Draft available|complete|empty)$/, "") +

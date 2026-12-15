@@ -25,19 +25,23 @@ def fixture(folder, server_port):
     archive.mkdir(parents=True)
     drafts, days = [], {}
     zone = ZoneInfo("America/Denver")
-    now = datetime.now(UTC) - timedelta(minutes=1)
+    now = (datetime.now(zone)-timedelta(days=1)).replace(hour=12).astimezone(UTC)
     with store.connect() as db:
         ensure_roles(db)
-        for i,color in enumerate(("green","blue","red")):
-            instant = now - timedelta(days=i)
-            days[instant.astimezone(zone).date().isoformat()] = "train" if i < 2 else "holdout"
+        db.execute("CREATE TABLE snapshot_runs(checksum TEXT PRIMARY KEY, report TEXT)")
+        for i,color in enumerate(("green","blue","red","yellow","purple")):
+            instant = now - timedelta(days=i if i < 3 else 1, minutes=i)
+            days[instant.astimezone(zone).date().isoformat()] = "holdout" if i == 2 else "train"
             stream = BytesIO()
             Image.new("RGB",(1280,720),color).save(stream, "JPEG")
             data = stream.getvalue()
             key = sha256(data).hexdigest()
             freeze_receipt(db,days,zone,key,instant.isoformat())
             (archive/f"instar-{instant:%Y%m%dT%H%M%S%fZ}-13-{key}.jpg").write_bytes(data)
-            drafts.append(dict(source=key,state="complete",targets=[[128,72,640,360]]))
+            db.execute("INSERT INTO snapshot_runs VALUES (?,?)", (key,json.dumps(
+                dict(channel=13,received=instant.isoformat(),proposals=0))))
+            if i < 3:
+                drafts.append(dict(source=key,state="complete",targets=[[128,72,640,360]]))
     (folder/"scene-drafts.json").write_text(json.dumps(drafts))
     return store, days, drafts
 
@@ -51,7 +55,8 @@ def check(folder):
     snap = Path.home()/"snap/firefox/common"
     if snap.is_dir():
         command.extend(["--profile-root",str(snap)])
-    with process([sys.executable,"dashboard.py","--config",str(folder/"config.json")]), process(command):
+    server = "import dashboard, snapshot_archive; snapshot_archive.PAGE_SIZE=2; dashboard.main()"
+    with process([sys.executable,"-c",server,"--config",str(folder/"config.json")]), process(command):
         wait_for(lambda:request(app+"/api/stills?mode=drafts"),"No dashboard")
         wait_for(lambda:request(driver+"/status"),"No Firefox driver")
         caps = {"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"]}}
@@ -98,6 +103,27 @@ def check(folder):
                 raise RuntimeError("Incorrect or unstable export")
             print("Two training drafts, one held out. Skip survived refresh. One corrected scene "
                   "exported twice with identical version, JPEG digest and labels. No identity crops.")
+            js("location.hash='misses'")
+            wait_for(lambda:js("return el('still-filter').value==='misses' && !el('still-older').disabled"),
+                     "Missing first page of zero detections")
+            first = js("return Array.from(el('still-choice').options,o=>o.value)")
+            if len(first) != 2 or drafts[0]["source"] not in first[0]:
+                raise RuntimeError("Unexpected initial misses")
+            for revision,control in enumerate(("scene-empty","scene-clear","scene-empty"),1):
+                js(f"el('{control}').click()")
+                wait_for(lambda:js(f"return !el('still-older').disabled && el('scene-state').textContent.includes('revision {revision}')"),
+                         "Empty review failed to advance revision")
+                negatives = [s for s in export(store,days)["samples"] if not s["labels"]]
+                if [s["session"] for s in negatives] != ([] if revision==2 else [drafts[0]["source"]]):
+                    raise RuntimeError("Incorrect negative after save or withdrawal")
+            js("el('still-older').click()")
+            wait_for(lambda:js("return !el('still-newer').disabled && !el('scene-empty').disabled"),
+                     "Saving an empty scene skipped the last receipt")
+            last = js("return el('still-choice').value")
+            if last in first or drafts[2]["source"] in last:
+                raise RuntimeError("Repeated receipt or holdout in misses")
+            print("Zero detections across two pages. Save, withdraw and resave verified in export. "
+                  "Last unreviewed receipt remained reachable.")
         finally:
             request(base,"DELETE")
 
