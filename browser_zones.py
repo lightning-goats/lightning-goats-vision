@@ -1,5 +1,6 @@
 """Offline Firefox pixel checks for moving, missing and delayed scene exclusions."""
 
+import argparse
 import json
 import sys
 import time
@@ -124,6 +125,102 @@ window.exercise = function(width, height) {
 """
 
 
+MOTION = """
+window.replayMotion = function(frames,width,height,delay,layout) {
+  clear();
+  ordering = undefined;
+  geometry = layout;
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  const originalNow = Date.now, line = ctx.lineTo;
+  const epoch = Date.now();
+  const errors = [], ages = [];
+  let tip, cursor=0, reference=0, count=0, eligible=0;
+  try {
+    ctx.lineTo = function(x,y) { tip=[x,y]; line.call(ctx,x,y); };
+    for (let i=0; ;i++) {
+      const stamp = Math.round(i*1000/30);
+      if (stamp >= frames[frames.length-1].ms) break;
+      Date.now = () => epoch + stamp;
+      while (cursor < frames.length && frames[cursor].ms + delay <= stamp) {
+        const frame = frames[cursor++];
+        accept({version:1, epoch:"recorded-motion", epoch_ms:epoch, seq:cursor, simulated:true,
+          frame_ms:epoch+frame.ms, expires_ms:epoch+frame.ms+650, reserved:[],
+          tracks:frame.box ? [{name:"Newton", id:String(frame.track), box:frame.box}] : []});
+      }
+      tip = null;
+      // Synthetic wall time drives expiry. Do not let browser execution speed advance the replay.
+      renderFrame(0);
+      count++;
+      if (active?.tracks.length) eligible++;
+      if (!tip) continue;
+      if (!active?.tracks.length || active.expires_ms<=Date.now()) throw Error("Stale pointer");
+      while (reference+1 < frames.length-1 && frames[reference+1].ms<=stamp) reference++;
+      const a=frames[reference], b=frames[reference+1];
+      const t=(stamp-a.ms)/(b.ms-a.ms);
+      const point=anchor(a.target.map((v,j)=>v+t*(b.target[j]-v)));
+      if (!point || t<0 || t>1) throw Error("Unaligned reference");
+      errors.push(Math.hypot(point[0]*width-tip[0],point[1]*height-tip[1]));
+      ages.push(Date.now()-active.frame_ms);
+    }
+  } finally {
+    clear();
+    ctx.lineTo=line;
+    Date.now=originalNow;
+  }
+  const stats = data => {
+    data.sort((a,b)=>a-b);
+    return [.5,.95].map(q=>data.length ? +data[Math.ceil(q*data.length)-1].toFixed(2) : null);
+  };
+  return {width,height,delay_ms:delay,frames:count,eligible,shown:errors.length,
+    age_ms_p50_p95:stats(ages),pointer_px_p50_p95:stats(errors)};
+};
+"""
+
+
+def motion_frames(report, anchors):
+    """Project only the selected target's geometry and scripted evidence into Firefox."""
+    from motion_audit import compare
+    from regions import iou
+    results = compare(report,anchors)["observed"]["motion"]
+    allowed = results["scripted_gate"]["0"]["eligible_at_ms"]
+
+    def normalize(box):
+        x,y,r,b = box
+        if not 0 <= x < r <= 1920 or not 0 <= y < b <= 1080:
+            raise ValueError("Invalid recorded detection")
+        return [x/1920,y/1080,(r-x)/1920,(b-y)/1080]
+
+    output = []
+    for frame,target,track in zip(report["frames"],anchors["boxes"],results["sequence"],strict=True):
+        ms = round(frame["timestamp"]*1000)
+        box = None
+        if ms in allowed and track is not None:
+            _,index = max((iou(target,p["box"]),i) for i,p in enumerate(frame["items"]))
+            box = normalize(frame["items"][index]["box"])
+        output.append(dict(ms=ms,track=track,box=box,target=normalize(target)))
+    return output
+
+
+def recorded_trial(base, files, layout):
+    from contextlib import closing
+    import sqlite3
+    from detector_sweep import check_sample
+    report,anchors = [json.loads(path.read_text()) for path in files]
+    config = json.loads((ROOT/"config.json").read_text())
+    with closing(sqlite3.connect((ROOT/config["database"]).as_uri()+"?mode=ro",uri=True)) as db:
+        check_sample(db,report["source"],anchors)
+    frames = motion_frames(report,anchors)
+    geometry = json.loads(layout.read_text())
+    for w,h in ((512,288),(1920,1080)):
+        for delay in (0,180,400,650):
+            result = request(base+"/execute/sync","POST",{"args":[frames,w,h,delay,geometry],
+                "script":"return window.replayMotion(...arguments)"})["value"]
+            if delay >= 650 and result["shown"]:
+                raise RuntimeError("Expired input reached the renderer")
+            print(json.dumps(result),flush=True)
+
+
 def shutdown_trials(base, folder):
     """Measure the first marker-only draw following termination of each isolated demo."""
     path = Path(folder)/"geometry.json"
@@ -176,6 +273,10 @@ def shutdown_trials(base, folder):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
+    parser.add_argument("--geometry", type=Path, default=ROOT/"overlay_geometry.example.json")
+    args = parser.parse_args()
     driver_port = port()
     driver = f"http://127.0.0.1:{driver_port}"
     command = ["geckodriver","--port",str(driver_port)]
@@ -187,13 +288,16 @@ def main():
         page = Path(folder)/"zones.html"
         renderer = (ROOT/"overlay_static/overlay.js").read_text()
         page.write_text('<!doctype html><meta charset="utf-8"><canvas></canvas><script>' +
-                        renderer + HARNESS + '</script>')
+                        renderer + HARNESS + MOTION + '</script>')
         wait_for(lambda: request(driver+"/status"), "Firefox unavailable")
         caps = {"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"]}}
         session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
             request(base+"/url","POST",{"url":page.as_uri()})
+            if args.motion:
+                recorded_trial(base,args.motion,args.geometry)
+                return
             for size in ((512,288),(1920,1080)):
                 data = request(base+"/execute/sync","POST",{"args":size,
                     "script":"try {return window.exercise(...arguments)} catch(e) {return {error:String(e)}}"})

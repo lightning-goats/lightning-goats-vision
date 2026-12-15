@@ -9,6 +9,19 @@ class MotionAuditTest(unittest.TestCase):
             {"timestamp":(t+.5)/5, "items":[{"box":[10,10,60,60], "appearance":[.2]}]}
             for t in range(18)]}
 
+    def test_browser_projection_uses_fresh_gated_detection_without_private_data(self):
+        from browser_zones import motion_frames
+        self.report["frames"][2]["items"][0]["box"] = [11,11,60,60]
+        self.report["frames"][3]["items"] = []
+        rows = motion_frames(self.report,self.reference)
+        self.assertEqual(set(rows[2]),{"ms","track","target","box"})
+        self.assertEqual(rows[2]["ms"],500)
+        self.assertEqual(rows[2]["box"],[11/1920,11/1080,49/1920,49/1080])
+        self.assertEqual(rows[2]["target"],[10/1920,10/1080,50/1920,50/1080])
+        self.assertEqual([i for i,r in enumerate(rows[:7]) if r["box"]],[2,6])
+        with self.assertRaises(ValueError):
+            motion_frames(self.report,self.reference | {"source":"other"})
+
     def test_gap_and_epoch_distinction(self):
         result = compare(self.report, self.reference)
         self.assertEqual(result["observed"]["motion"]["matches"],18)
