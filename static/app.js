@@ -713,7 +713,10 @@ function showObservation(data) {
     data.activations["review-import"] + " import starts observed · " + data.pairs.length + " matched pairs";
   for (const pair of data.pairs.slice().reverse()) {
     const pp = key => pair.change_pp[key].toFixed(3);
-    append("budget-pairs","li",(pair.stage==="snapshots" ? "Capture" : "Import") +
+    const receipt = pair.stage==="snapshots";
+    const status = pair.corroborated ? (receipt ? "camera receipt found" : "CUDA result found") :
+      "completion unconfirmed";
+    append("budget-pairs","li",(receipt ? "Capture" : "Import") + " · " + status +
       " · " + new Date(pair.start).toLocaleTimeString() + " · idle " + pair.before.duration_s.toFixed(1) +
       " s · " + counts(pair.before) + " · worker window " + pair.during.duration_s.toFixed(1) +
       " s · " + counts(pair.during) + " · rendering and encoding lag change " +

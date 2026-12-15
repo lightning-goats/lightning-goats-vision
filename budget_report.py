@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
+import sqlite3
 
 from broadcast_window import window
 from compare_broadcast import compare, measurement, METRICS
@@ -60,6 +61,8 @@ def comparisons(rows):
                 continue
             result = compare(window(before),window(during))
             pairs.append(dict(stage=name,start=datetime.fromisoformat(row["utc"]).isoformat(),
+                              idle_before=datetime.fromisoformat(during[0]["utc"]).isoformat(),
+                              idle_after=datetime.fromisoformat(during[states.index("inactive",1)]["utc"]).isoformat(),
                               before=summary(before),during=summary(during),
                               change_pp={k:v["change_percentage_points"] for k,v in result["metrics"].items()},
                               lag_target_met=all(v["within_initial_lag_target"] for k,v in
@@ -84,6 +87,48 @@ def analyze(rows):
     return dict(start=datetime.fromisoformat(rows[0]["utc"]).astimezone(UTC).isoformat(),
                 end=datetime.fromisoformat(rows[-1]["utc"]).astimezone(UTC).isoformat(),
                 observed=entire,activations=seen,pairs=pairs)
+
+
+def evidence(store, result):
+    """Corroborate activations by time only. No journal, image, or model access."""
+    pairs = result.get("pairs",[])
+    if not pairs:
+        return result
+    receipts,processed = set(),set()
+    try:
+        with store.connect() as db:
+            for received,done,backend,convs in db.execute("""
+                SELECT json_extract(report,'$.received'),json_extract(report,'$.processed'),
+                       json_extract(report,'$.backend'),
+                       json_extract(report,'$.provider_trace.convolutions.CUDAExecutionProvider')
+                FROM snapshot_runs ORDER BY rowid DESC LIMIT 128"""):
+                if received:
+                    receipts.add(received)
+                if done and backend=="cuda" and type(convs) is int and convs>0:
+                    processed.add(done)
+    except sqlite3.Error:
+        pass
+    try:
+        with (store.path.parent/"instar-status.json").open("rb") as src:
+            status = json.loads(src.read(8192))
+        if status.get("state")=="received":
+            receipts.add(status["received_utc"])
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError):
+        pass
+    for pair in pairs:
+        start = datetime.fromisoformat(pair["idle_before"])
+        end = datetime.fromisoformat(pair["idle_after"])
+        capture = pair["stage"]=="snapshots"
+        matches = set()
+        for stamp in receipts if capture else processed:
+            try:
+                t = datetime.fromisoformat(stamp)
+                if start<=t<=end:
+                    matches.add(t)
+            except (ValueError,TypeError,OverflowError):
+                continue
+        pair["corroborated"] = len(matches)==1
+    return result
 
 
 def latest_report(folder):

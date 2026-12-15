@@ -18,7 +18,7 @@ from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE, tra
 from identity import IdentityGate, Observation
 from host_pressure import broadcast_state, cpu_state
 from broadcast_window import public_stats
-from budget_report import latest_report
+from budget_report import evidence, latest_report
 import shadow_runtime
 import scene_audit
 import snapshot_archive
@@ -328,7 +328,7 @@ def dispatch(store, method, target, body=b"", tick=0):
     if method == "GET" and path == "/api/broadcast":
         return json_response(200, public_stats(store.path.parent / "obs-counters.json"))
     if method == "GET" and path == "/api/observation":
-        return json_response(200, latest_report(store.path.parent))
+        return json_response(200, evidence(store,latest_report(store.path.parent)))
     if method == "GET" and path == "/api/stills":
         try:
             offset = int(parse_qs(url.query).get("offset", ["0"])[0])

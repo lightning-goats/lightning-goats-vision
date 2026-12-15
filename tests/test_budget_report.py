@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from budget_report import analyze,latest_report,LIMIT
+from budget_report import analyze,evidence,latest_report,LIMIT
 from dashboard import Store,dispatch
 
 
@@ -22,6 +22,32 @@ def recording(count=60):
 
 
 class BudgetTest(unittest.TestCase):
+    def test_pair_evidence_needs_one_timed_receipt_or_profiled_cuda_result(self):
+        with TemporaryDirectory() as tmp:
+            store = Store(Path(tmp)/"demo.sqlite3")
+            rows = recording()
+            def flags():
+                result = evidence(store,analyze(rows))
+                self.assertNotIn("private",json.dumps(result))
+                return [p["corroborated"] for p in result["pairs"]]
+            self.assertEqual(flags(),[False,False])
+            receipt = rows[15]["utc"]
+            Path(tmp,"instar-status.json").write_text(json.dumps(dict(state="received",received_utc=receipt)))
+            self.assertEqual(flags(),[True,False])
+            record = dict(received=receipt,processed=rows[48]["utc"],backend="cuda",private="private")
+            with store.connect() as db:
+                db.execute("CREATE TABLE snapshot_runs(report)")
+                db.execute("INSERT INTO snapshot_runs VALUES (?)",(json.dumps(record),))
+            self.assertEqual(flags(),[True,False])
+            record["provider_trace"] = dict(convolutions=dict(CUDAExecutionProvider=230))
+            with store.connect() as db:
+                db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(record),))
+            self.assertEqual(flags(),[True,True])
+            with store.connect() as db:
+                db.execute("INSERT INTO snapshot_runs VALUES (?)",(json.dumps(record | dict(
+                    received=rows[16]["utc"],processed=rows[47]["utc"])),))
+            self.assertEqual(flags(),[False,False])
+
     def test_counts_nonoverlapping_pairs_and_limits(self):
         result = analyze(recording())
         self.assertNotIn("private",json.dumps(result))
