@@ -7,6 +7,19 @@ available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onn
 
 @unittest.skipUnless(available, "Install detector.lock for offline detector tests")
 class DetectionTest(unittest.TestCase):
+    def test_extra_boxes_keep_strong_matches_and_count_duplicates(self):
+        from proposal_probe import score_bands
+        a,b,c = [(x,0,x+50,50) for x in (0,60,120)]
+        proposals = [{"box":box, "score":score} for box,score in
+                     [(a,.4),(a,.3),(b,.2),(c,.399),(c,.19)]]
+        result = score_bands([a,b],proposals)
+        self.assertEqual(result["strong"]["hits"],1)
+        self.assertEqual(result["combined"]["hits"],2)
+        self.assertEqual(result["additional_hits"],1)
+        self.assertEqual(result["duplicates"],1)
+        self.assertEqual(result["unmatched_weak"],1)
+        self.assertEqual(score_bands([],proposals)["unmatched_weak"],3)
+
     def test_central_strip_coordinates_and_budget(self):
         from detection import views, source_box
         full, *strip = views(1280, 720, tight=True)

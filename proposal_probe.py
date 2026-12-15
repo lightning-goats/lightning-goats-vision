@@ -1,4 +1,4 @@
-"""Check whether Open Images localizes livestock under a broader class. Private training stills only."""
+"""Compare Open Images classes or MegaDetector score bands. Private training stills only."""
 
 import argparse
 import ast
@@ -15,7 +15,7 @@ import sqlite3
 import numpy as np
 from PIL import Image
 
-from detection import Detector, OPEN_IMAGES, Proposal, suppress, source_box
+from detection import Detector, MEGADETECTOR, OPEN_IMAGES, Proposal, suppress, source_box
 from detector_sweep import LOCAL, ROOT, check_sample
 from scene_audit import scores
 from snapshot_archive import MAX_JPEG, cutoff, describe
@@ -64,7 +64,31 @@ def compare(targets, proposals):
     return result
 
 
-def run(db, records):
+def score_bands(targets, proposals):
+    """Keep existing strong assignments fixed when assessing additional detections."""
+    from detector_audit import match
+    from regions import iou
+
+    strong = [p for p in proposals if p["score"] >= .40]
+    weak = [p for p in proposals if .20 <= p["score"] < .40]
+    found = match(targets, strong)
+    missing = [t for i,t in enumerate(targets) if i not in found]
+    added = match(missing, weak)
+    unused = [p for i,p in enumerate(weak) if i not in added.values()]
+    duplicates = sum(any(iou(p["box"],t) >= .5 for t in targets) for p in unused)
+    return {"strong": scores(targets, strong), "combined": scores(targets, strong+weak),
+            "additional_hits": len(added), "duplicates": duplicates,
+            "unmatched_weak": len(unused)-duplicates}
+
+
+def run(db, records, *, bands=False):
+    from profile_trial import available
+    guard = SnapshotGuard()
+    def check():
+        available()
+        guard()
+        available()
+
     if not 1 <= len(records) <= 5 or len({r["source"] for r in records}) != len(records):
         raise ValueError("Select one to five different receipts")
     detector = None
@@ -90,20 +114,30 @@ def run(db, records):
             if image.size != (1280, 720):
                 raise ValueError("Expected channel 13 profile")
             if detector is None:
-                detector = Detector(LOCAL/"models/yolov8n-oiv7.onnx", snapshot_guard=SnapshotGuard())
+                name = "mdv6.onnx" if bands else "yolov8n-oiv7.onnx"
+                detector = Detector(LOCAL/"models"/name, snapshot_guard=check)
+                if bands and detector.checksum != MEGADETECTOR:
+                    raise ValueError("Expected the pinned MegaDetector model")
+            if bands:
+                predictions = [{"box":p.box, "score":p.score}
+                               for p in detector.detect(image.convert("RGB"), threshold=.20)]
+                frames.append({"source":session, "forward_ms":detector.forward_ms,
+                               "predictions":predictions, **score_bands(record["targets"], predictions)})
+                continue
             proposals = candidates(detector, image.convert("RGB"))
         frames.append({"source": session, "forward_ms": detector.forward_ms,
                        "predictions": [{"box": p.box, "scores": [p.score, p.label, p.goat]} for p in proposals],
                        **compare(record["targets"], proposals)})
     return {"timestamp": datetime.now(UTC).isoformat(), "detector": detector.checksum,
-            "trace": detector.trace, "classes": LABELS, "frames": frames}
+            "trace": detector.trace, "classes": ("Animal",) if bands else LABELS, "frames": frames}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("annotations", type=Path)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
+    parser.add_argument("--bands", action="store_true", help="Compare full-view MegaDetector 0.20 and 0.40")
     args = parser.parse_args()
     db_path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(db_path.as_uri()+"?mode=ro", uri=True)) as db:
-        print(json.dumps(run(db, json.loads(args.annotations.read_text()))))
+        print(json.dumps(run(db, json.loads(args.annotations.read_text()), bands=args.bands)))
