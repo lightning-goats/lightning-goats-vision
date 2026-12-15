@@ -153,3 +153,44 @@ class DetectionTest(unittest.TestCase):
         self.assertEqual(result["goat"][0]["hits"], 1)
         self.assertEqual(result["pooled"][0]["hits"], 0)
         self.assertEqual(result["pooled"][0]["unmatched"], 1)
+
+
+@unittest.skipUnless(available, "Install detector.lock for vectorized coordinate checks")
+class RawTest(unittest.TestCase):
+    def test_restore_rounded_boxes_before_comparing_scores(self):
+        import numpy as np
+        from raw_proposals import raw_metrics
+        from detection import source_box
+        padding = (0,140,640,360)
+        region = (100,200,1380,920)
+        boxes = np.array([[1.25,142,17,177],[1.25,142,17,177],[600,210,680,550],[6,3,18,15]])
+        targets = [source_box(boxes[i],padding,region) for i in (0,2)] + [(140,240,150,250)]
+        result = raw_metrics(boxes,np.array([.9,.6,.12,.99]),np.array([0,.6,.12,.99]),padding,region,targets)
+        self.assertEqual(result[0],dict(anchors=2,best_iou=1.,raw=.9,after_size=.6))
+        self.assertEqual(result[1],dict(anchors=1,best_iou=1.,raw=.12,after_size=.12))
+        self.assertEqual(result[2],dict(anchors=0,best_iou=0.,raw=0.,after_size=0.))
+
+    def test_inclusive_iou_and_invalid_values(self):
+        import numpy as np
+        from raw_proposals import raw_metrics
+        boxes = np.array([[0,0,50,50],[0,0,49,50]])
+        def metrics(scores):
+            return raw_metrics(boxes,scores,scores,(0,0,640,640),(0,0,640,640),[(0,0,100,50)])
+        self.assertEqual(metrics(np.array([.1,.9]))[0]["raw"],.1)
+        for scores in (np.array([.1]),np.array([np.nan,.2])):
+            with self.assertRaises(ValueError):
+                metrics(scores)
+
+    def test_raw_probe_requires_frozen_session_before_image_access(self):
+        import sqlite3
+        from raw_proposals import verify
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE dataset_roles(kind,identifier,split)")
+        for role in ("holdout","validation"):
+            db.execute("INSERT INTO dataset_roles VALUES ('session',?,?)",("a"*64,role))
+            with self.assertRaisesRegex(ValueError, "training images"):
+                verify(db, {"source":"a"*64})
+            db.execute("DELETE FROM dataset_roles")
+        with self.assertRaisesRegex(ValueError,"Invalid receipt"):
+            verify(db, {"source":"../unsafe"})
