@@ -502,5 +502,17 @@
     "result": "0/30 frames with boxes at either 0.20 or 0.40. No tracks. Median age 146 ms, p95 230 ms. No rendering, encoding or network errors in 30.066 s. CPU throttle counters rose in 9/15 baseline and 14/15 trial intervals.",
     "decision": "Do not lower the tracking threshold or increase frequency on this evidence. The first frame alone confirms two misses.",
     "next": "Compare a single enlarged rear-pen crop against the full view on saved images before further live trials."
+  },
+  {
+    "id": "m2-rear-crop",
+    "title": "Enlarging the rear pen failed to recover fenced goats",
+    "timestamp": "2026-12-15T19:18:23Z",
+    "status": "measured · no gain",
+    "recipe": "Run detector_sweep.py --rear on two retained training receipts with six provisional boxes. Match at IoU 0.50.",
+    "revision": "4a87664",
+    "input": "Two channel 13 images from 19:00 and 19:13 UTC. Full frame and 608 × 480 rear crop, MegaDetector on CUDA.",
+    "result": "Each view and their union matched the same 1 of 6 marked extents at 0.40. Neither fenced goat produced a proposal at 0.05. Both traces showed 230/230 convolutions on CUDA. Three new visual proposals queued without labels.",
+    "decision": "Keep full-frame coverage and avoid this extra live pass. The paired trial gives no evidence of improvement.",
+    "next": "Collect complete scene annotations including empty views, fence mesh and shed shadows for detector adaptation."
   }
 ]
