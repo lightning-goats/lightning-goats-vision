@@ -68,8 +68,10 @@ class Jobs:
         return self.change(key, action)
 
     def enqueue_detector(self, days):
-        from detector_dataset import snapshot as scenes
+        from detector_dataset import snapshot as scenes, check_annotations
         manifest = scenes(self.store, days)
+        if manifest["samples"]:
+            check_annotations(self.store,manifest)
         for split in ("train","validation"):
             rows = [s for s in manifest["samples"] if s["split"] == split]
             if not any(s["labels"] for s in rows):
@@ -114,10 +116,11 @@ class Jobs:
 
             def verify():
                 if job.get("kind") == "goat-head":
-                    from detector_dataset import snapshot as scenes
+                    from detector_dataset import snapshot as scenes, check_annotations
                     manifest = scenes(self.store,job["days"])
                     if manifest["version"] != job["version"]:
                         raise ValueError("Scene reviews changed since queueing")
+                    check_annotations(self.store,manifest)
                     return manifest
                 manifest = snapshot(self.store, job["days"], "America/Denver")
                 if manifest["dataset_version"] != job["version"]:

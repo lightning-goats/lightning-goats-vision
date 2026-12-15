@@ -204,6 +204,21 @@ class DetectorDatasetTest(TestCase):
                          dict(version=data["version"],frames=2,days=2,empty=1,targets=2,
                               small=1,larger=1,jpeg_bytes=a.stat().st_size+b.stat().st_size))
 
+    def test_named_animal_outside_saved_boxes_blocks_detector_job(self):
+        from detector_dataset import check_annotations
+        from snapshot_archive import review_image
+        from training_jobs import Jobs
+        path = self.review("train","red",[[0,0,3000,3000]])
+        self.review("validation","green",[[0,0,3000,3000]])
+        key = review_image(self.store,path.name,dict(box=[6000,6000,9000,9000]))["id"]
+        check_annotations(self.store,snapshot(self.store,self.days))
+        self.store.crops.edit(key,"Nova",0,"2026-01-01T00:00:00Z")
+        with self.assertRaisesRegex(ValueError,"outside reviewed boxes"):
+            Jobs(self.store).enqueue_detector(self.days)
+        scene(self.store,path.name,dict(state="complete",revision=1,
+              boxes=[[0,0,3000,3000],[6000,6000,9000,9000]]))
+        check_annotations(self.store,snapshot(self.store,self.days))
+
     def test_detector_job_eligibility_obs_and_stale_reviews(self):
         from training_jobs import Jobs
         jobs = Jobs(self.store)
