@@ -3258,5 +3258,17 @@
     "result": "Confirmed an empty image, withdrew the review, confirmed again. Export showed one, zero and one negative respectively. Older reached the unseen receipt. 166 tests passed in each project environment.",
     "decision": "Adjust the next offset on entering or leaving the unreviewed set. The live dashboard serves the updated script.",
     "next": "Continue review of real missed animals and empty scenes as new captures arrive."
+  },
+  {
+    "id": "m2-reviewed-retention-30",
+    "title": "Bounded retention for reviewed detector images",
+    "timestamp": "2026-12-15T21:18:10Z",
+    "revision": "760b438",
+    "status": "enabled on Dell",
+    "recipe": "Apply the approved local retention settings in CAMERA.md. Run instar.py --prune and detector_dataset.py --verify-train, then compare the dashboard inventory and dataset version.",
+    "input": "23 originals including 14 reviewed training images. Extended limit 128 MiB within 512 MiB total. Seven days for ordinary snapshots and 30 days for reviewed originals.",
+    "result": "All 14 reviewed images protected, 1,539,581 bytes, zero overflow. No files expired during the manual pass. First scheduled expiry January 14, 2027. Dataset 7b9ecd06 still yielded 49 boxes. 167 tests passed in both environments including simulated expiry, withdrawal and capacity pressure.",
+    "decision": "Keep one copy. Prioritize newer reviewed originals when the extended budget fills. Leave the browser and scheduled importer at seven days. Keep labels after expiry.",
+    "next": "Watch the dashboard for overflow or expiry within 48 hours. Recheck after new recording days."
   }
 ]

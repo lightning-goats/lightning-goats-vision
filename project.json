@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-15T21:14:38+00:00",
-  "summary": "166 tests passed · no detections on five background crops · no confirmed empty frames yet · public labels disabled",
+  "updated": "2026-12-15T21:18:22+00:00",
+  "summary": "167 tests passed · reviewed detector images kept up to 30 days within 128 MiB · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
