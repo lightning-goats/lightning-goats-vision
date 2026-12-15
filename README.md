@@ -1,5 +1,9 @@
 # Lightning Goats Vision
 
+**Stop vision on the Dell** with `python3 vision_control.py disable`
+from the checkout. This leaves the original broadcast and saved reviews
+available. See the [operator runbook](M6.md) for recovery and rollback.
+
 Run the replay dashboard on the Dell with `python3 dashboard.py`. Open
 http://127.0.0.1:8790/ on the Dell after the server prints its URL. Stop it
 with Ctrl+C. Run the hardware-free tests with

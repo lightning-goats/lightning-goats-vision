@@ -21,6 +21,7 @@ from dashboard import Store
 from crop_queue import DEFAULT_RESERVE
 from host_pressure import defer_reason
 from snapshot_archive import MAX_JPEG, MAX_PREVIEW, SNAPSHOT
+from vision_control import collection_allowed
 
 
 ROOT = Path(__file__).resolve().parent
@@ -181,6 +182,9 @@ def main():
             print(json.dumps(maintenance))
             return
         status.update(maintenance)
+        if not collection_allowed():
+            print(json.dumps(maintenance | {"state": "disabled"}))
+            return
         if args.scheduled and not PASSWORD.exists():
             status.update(state="deferred", reason="Camera password pending")
             save(STATUS, json.dumps(status).encode())
@@ -204,6 +208,9 @@ def main():
                 save(STATUS, json.dumps(status).encode())
                 print(json.dumps(status))
                 return
+        if not collection_allowed():
+            print(json.dumps(maintenance | {"state": "disabled"}))
+            return
         status.update(capture(config, password, FOLDER))
         managed = [path.stat().st_size for path in FOLDER.glob("instar-*.jpg")
                    if SNAPSHOT.fullmatch(path.name) and not path.is_symlink()]

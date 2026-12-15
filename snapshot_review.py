@@ -15,6 +15,7 @@ from dashboard import ROOT, Store, utc_now
 from instar import FOLDER, SETTINGS, SNAPSHOT
 from host_pressure import defer_reason
 from regions import padded_box, thumbnail
+from vision_control import collection_allowed
 
 
 def obs_running():
@@ -93,6 +94,9 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.limit <= 12:
         parser.error("Process one to twelve images at a time")
+    if not collection_allowed():
+        print("Vision disabled")
+        return
     if args.idle_only and obs_running():
         print("Deferred while OBS is running")
         return
@@ -114,6 +118,9 @@ def main():
         if detector is None:
             from detection import Detector
             detector = Detector(args.model)
+        if not collection_allowed() or (args.idle_only and obs_running()):
+            print("Review import paused")
+            break
         print(json.dumps(process(store, path, detector, threshold=0.40)), flush=True)
 
 

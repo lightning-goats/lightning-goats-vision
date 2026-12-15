@@ -7,6 +7,8 @@ from pathlib import Path
 import time
 import uuid
 
+from vision_control import OverlayGate
+
 
 ROOT = Path(__file__).resolve().parent
 MAX_SNAPSHOT = 16 * 1024
@@ -51,6 +53,7 @@ def main():
     modes.add_argument("--snapshot-file", type=Path, help="Read an atomically replaced real snapshot")
     parser.add_argument("--geometry", type=Path, help="Local crop, scene transform and reserved rectangles")
     args = parser.parse_args()
+    gate = OverlayGate()
     epoch = uuid.uuid4().hex
     epoch_ms = time.time_ns() // 1_000_000
     started = time.monotonic()
@@ -75,10 +78,11 @@ def main():
             elif path == "/geometry":
                 body = geometry
             elif path == "/snapshot":
-                body = read_snapshot(args.snapshot_file)
+                body = read_snapshot(args.snapshot_file) if gate.allows_output() else b""
             elif path == "/preview-snapshot" and args.demo:
                 elapsed = time.monotonic() - started
-                body = json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed)).encode()
+                body = (json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed)).encode()
+                        if gate.allows_output() else b"")
             else:
                 self.send_error(404)
                 return
@@ -95,6 +99,7 @@ def main():
             pass
 
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        args.port = server.server_port
         print(f"Overlay http://127.0.0.1:{args.port}/" + ("preview" if args.demo else ""), flush=True)
         try:
             server.serve_forever()

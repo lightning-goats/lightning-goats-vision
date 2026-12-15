@@ -411,6 +411,10 @@ async function loadCamera() {
   storage.textContent = "";
   try {
     const {data} = await get("/api/camera", {signal: AbortSignal.timeout(2500)});
+    byId("control-state").textContent = (
+      data.collection === "collection" ? "Collection permitted · check latest receipt below" :
+      data.collection === "disabled" ? "Vision disabled · saved images only" : "Control state unavailable"
+    ) + (data.control_updated ? " · " + new Date(data.control_updated).toLocaleString() : "");
     byId("cpu-status").textContent = data.cpu
       ? `Dell CPU package ${data.cpu.cpu_c} °C · sampled ${new Date().toLocaleTimeString()}`
       : "CPU temperature unavailable";
@@ -423,21 +427,26 @@ async function loadCamera() {
       image.removeAttribute("src");
       if (still.open) image.src = "/api/camera/preview";
     }
+    if (data.quota_bytes) {
+      const used = (data.used_bytes / 2**20).toFixed(1);
+      storage.textContent = `${data.snapshot_count} snapshots · ${used} / ${data.quota_bytes / 2**20} MiB · ${data.days}-day retention`;
+      if (data.expired_crops || data.expired_snapshots) {
+        storage.textContent += ` · Last pass expired ${data.expired_snapshots || 0} originals and ${data.expired_crops || 0} unattended crops`;
+      }
+    }
     if (!data.received_utc) {
-      status.textContent = ["Capture " + data.state, data.reason].filter(Boolean).join(" · ");
+      status.textContent = ["Capture " + data.state, data.reason,
+        data.updated && new Date(data.updated).toLocaleString()].filter(Boolean).join(" · ");
       return;
     }
     const date = new Date(data.received_utc).toLocaleString();
     const prefix = data.state === "stale" ? "Stale · " : "";
     status.textContent = prefix + `Channel ${data.channel} · ${data.width} × ${data.height} · ${data.elapsed_ms} ms · received ${date}`;
-    if (data.quota_bytes) {
-      const used = (data.used_bytes / 2**20).toFixed(1);
-      storage.textContent = `${data.snapshot_count} snapshots · ${used} / ${data.quota_bytes / 2**20} MiB · ${data.days}-day retention`;
-    }
   } catch {
     still.hidden = true;
     still.open = false;
     image.removeAttribute("src");
+    byId("control-state").textContent = "Stale · control state unavailable";
     byId("cpu-status").textContent = "CPU reading stale";
     status.textContent = "Stale · capture status unavailable";
   }

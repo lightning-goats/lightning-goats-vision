@@ -98,7 +98,8 @@ class SnapshotTest(TestCase):
                 capture(self.config | limits, b"x", self.folder)
         self.client.request.assert_not_called()
 
-    def test_expiry_without_camera_access_and_prune_keeps_receipt(self):
+    @patch("instar.collection_allowed", return_value=True)
+    def test_expiry_without_camera_access_and_prune_keeps_receipt(self, allowed):
         import instar
         config = self.folder / "instar.json"
         config.write_text(json.dumps(self.config))

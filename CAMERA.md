@@ -133,7 +133,10 @@ The replay and previously stored crop review still work without Pillow.
   the password, camera availability or CPU temperature. Leave the timer
   and its settings file in place for unattended expiry.
 
-Inspect the user logs or stop collection and pending imports from the Dell.
+Use `python3 vision_control.py disable` on the Dell to suspend capture,
+automatic proposals and overlay output while keeping expiry active.
+See the [operator runbook](M6.md) to recover. To inspect the user logs
+or stop the timers entirely, including unattended expiry, use
 
 ```sh
 journalctl --user -u lightning-goats-snapshots.service -u lightning-goats-review-import.service -n 30

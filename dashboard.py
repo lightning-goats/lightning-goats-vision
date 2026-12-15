@@ -18,6 +18,7 @@ from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
 from host_pressure import cpu_state
 import snapshot_archive
+import vision_control
 
 ROOT = Path(__file__).resolve().parent
 NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
@@ -38,15 +39,17 @@ def camera_status(path):
         return {"state": "unavailable"}
     try:
         record = json.loads(path.read_text())
+        inventory = {key: record[key] for key in ("snapshot_count", "used_bytes", "quota_bytes",
+                                                   "days", "expired_crops", "expired_snapshots")
+                     if key in record and type(record[key]) is int}
         if record["state"] == "deferred":
-            return {"state": "deferred", "reason": record["reason"], "updated": record["updated"]}
+            return inventory | {"state": "deferred", "reason": record["reason"], "updated": record["updated"]}
         if record["state"] != "received":
-            return {"state": record["state"], "updated": record["updated"]}
-        public_fields = ("channel", "width", "height", "received_utc", "elapsed_ms", "preview",
-                         "snapshot_count", "used_bytes", "quota_bytes", "days")
+            return inventory | {"state": record["state"], "updated": record["updated"]}
+        public_fields = ("channel", "width", "height", "received_utc", "elapsed_ms", "preview")
         received = datetime.fromisoformat(record["received_utc"])
         age = (datetime.now(UTC) - received).total_seconds()
-        return {"state": "received" if 0 <= age <= 1200 else "stale",
+        return inventory | {"state": "received" if 0 <= age <= 1200 else "stale",
                 **{field: record[field] for field in public_fields if field in record}}
     except (OSError, TypeError, ValueError, KeyError):
         return {"state": "unavailable"}
@@ -229,7 +232,9 @@ def dispatch(store, method, target, body=b"", tick=0):
         finally:
             snapshot_archive.image_lock.release()
     if method == "GET" and path == "/api/camera":
-        return json_response(200, camera_status(store.path.parent / "instar-status.json") | {"cpu": cpu_state()})
+        control = vision_control.state()
+        return json_response(200, camera_status(store.path.parent / "instar-status.json") | {
+            "cpu": cpu_state(), "collection": control["mode"], "control_updated": control["updated"]})
     if method == "GET" and path == "/api/camera/preview":
         folder = store.path.parent
         capture = camera_status(folder / "instar-status.json")
