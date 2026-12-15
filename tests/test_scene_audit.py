@@ -170,3 +170,33 @@ class SceneTests(unittest.TestCase):
         self.assertEqual(reviewed_links(self.db,record,13),{0:("Nova","first",1)})
         self.db.execute("INSERT INTO crops VALUES ('second',?,'Cosmo',1)",(json.dumps(meta),))
         self.assertEqual(reviewed_links(self.db,record,13),{})
+
+    def test_legacy_boxes_require_full_numbered_import_and_separate_backend(self):
+        self.scene("a",[self.box],[self.box])
+        self.db.execute("CREATE TABLE crops(provenance)")
+        record = json.loads(self.db.execute("SELECT record FROM scene_reviews").fetchone()[0])
+        record["frame_size"] = [100,60]
+        self.db.execute("UPDATE scene_reviews SET record=?",(json.dumps(record),))
+        saved = json.loads(self.db.execute("SELECT report FROM snapshot_runs").fetchone()[0])
+        del saved["backend"],saved["detections"]
+        saved.update(inserted=1,processed="2026-12-16T03:01:00Z")
+        self.db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(saved),))
+        meta = dict(source="approved-recording",session="a",origin="instar-snapshot",
+                    timestamp_basis="received",captured_utc=record["received"],channel=13,
+                    box=self.box,frame_size=record["frame_size"],detector="test-model",score=.9,
+                    category="animal",track="1",queued_utc=saved["processed"])
+        self.assertEqual(audit(self.db)["missing_boxes"],1)
+        self.db.execute("INSERT INTO crops VALUES (?)",(json.dumps(meta),))
+        row, = audit(self.db)["runs"]
+        self.assertEqual((row["hits"],row["threshold"]),(1,.4))
+        self.assertIn("backend unknown",row["backend"])
+        self.assertEqual(audit(self.db,[record])["scored"],0)
+        self.db.execute("INSERT INTO crops VALUES (?)",(json.dumps(meta),))
+        self.assertEqual(audit(self.db)["missing_boxes"],1)
+        self.db.execute("DELETE FROM crops WHERE rowid=2")
+        for change in [dict(track="2"),dict(queued_utc="other"),dict(captured_utc="other"),
+                       dict(score=.39),dict(detector="other"),dict(proposal="visual inspection"),
+                       dict(box=[0,0,101,60]),dict(channel=12)]:
+            self.db.execute("UPDATE crops SET provenance=?",(json.dumps(meta|change),))
+            self.assertEqual(audit(self.db)["missing_boxes"],1)
+        self.assertEqual(json.loads(self.db.execute("SELECT report FROM snapshot_runs").fetchone()[0]),saved)

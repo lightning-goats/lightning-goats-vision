@@ -108,6 +108,38 @@ def linked_summary(entries):
     return dict(version=digest(keys), goats=totals)
 
 
+def recover_boxes(db,record,report):
+    """Read an intact legacy import from numbered automatic crops without modifying history."""
+    count = report["proposals"]
+    if (not 1 <= count <= 8 or report.get("inserted") != count or not report.get("processed")
+            or "detections" in report or not record.get("frame_size")):
+        return None
+    rows = db.execute("""SELECT provenance FROM crops
+        WHERE json_extract(provenance,'$.source')='approved-recording'
+        AND json_extract(provenance,'$.session')=?
+        AND json_extract(provenance,'$.origin')='instar-snapshot'
+        AND json_extract(provenance,'$.detector')=?""",(record["source"],report["detector"]))
+    recovered = {}
+    w,h = record["frame_size"]
+    for raw, in rows:
+        meta = json.loads(raw)
+        key = meta.get("track")
+        box = meta.get("box")
+        if (key in recovered or key not in {str(i+1) for i in range(count)}
+                or meta.get("category") != "animal" or meta.get("proposal")
+                or meta.get("channel") != report["channel"] or meta.get("timestamp_basis") != "received"
+                or meta.get("captured_utc") != report["received"] or meta.get("queued_utc") != report["processed"]
+                or meta.get("frame_size") != record["frame_size"] or type(meta.get("score")) not in (int,float)
+                or not report["threshold"] <= meta["score"] <= 1
+                or not isinstance(box,list) or len(box) != 4 or not all(type(v) is int for v in box)
+                or not (0 <= box[0] < box[2] <= w and 0 <= box[1] < box[3] <= h)):
+            return None
+        recovered[key] = dict(box=box,score=meta["score"])
+    if len(recovered) == count:
+        return [recovered[str(i+1)] for i in range(count)]
+    return None
+
+
 def audit(db, provisional=None):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     result = {"scope": "operator" if provisional is None else "provisional", "split": "train",
@@ -155,13 +187,20 @@ def audit(db, provisional=None):
                           (day,)).fetchone():
             continue
         base = report.get("detections")
+        recovered = False
+        if base is None and provisional is None and "crops" in tables:
+            base = recover_boxes(db,record,report)
+            recovered = base is not None
         if not isinstance(base, list) or report["proposals"] != len(base):
             result["missing_boxes"] += 1
             continue
         result["scored"] += 1
         result["assisted"] += int(record.get("assisted", False))
-        key = report["detector"], report["backend"], report["channel"], report["threshold"]
-        version = digest(record)
+        backend = report.get("backend","backend unknown")
+        if recovered:
+            backend += " · recovered from crop records"
+        key = report["detector"], backend, report["channel"], report["threshold"]
+        version = digest([record,base]) if recovered else digest(record)
         baseline = scores(targets, base)
         groups[key + (None,)].append((version, baseline, baseline))
         locations[key + (None,)].append(coverage(record, base))
@@ -170,7 +209,7 @@ def audit(db, provisional=None):
             links = reviewed_links(db,record,report["channel"])
             linked[key + (None,)].append((version,links,match(targets,base)))
         extra = report.get("comparison")
-        if extra and not extra["truncated"]:
+        if not recovered and extra and not extra["truncated"]:
             if links is not None:
                 linked[key + (extra["threshold"],)].append((version,links,match(targets,base+extra["extra"])))
             locations[key + (extra["threshold"],)].append(coverage(record, base+extra["extra"]))
