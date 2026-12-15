@@ -22,6 +22,7 @@ from crop_queue import DEFAULT_RESERVE
 from host_pressure import defer_reason
 from snapshot_archive import MAX_JPEG, MAX_PREVIEW, SNAPSHOT
 from vision_control import collection_allowed
+from shadow_runtime import pause_optional
 
 
 ROOT = Path(__file__).resolve().parent
@@ -215,6 +216,9 @@ def main():
                 return
         if not collection_allowed():
             print(json.dumps(maintenance | {"state": "disabled"}))
+            return
+        if pause_optional():
+            print("Snapshot deferred by private reader")
             return
         status.update(capture(config, password, FOLDER))
         managed = [path.stat().st_size for path in FOLDER.glob("instar-*.jpg")

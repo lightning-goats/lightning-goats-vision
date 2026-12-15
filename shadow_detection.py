@@ -7,7 +7,8 @@ import time
 
 from profile_trial import StopTrial
 from tracking import Detection, Tracker
-from vision_control import collection_allowed
+from shadow_runtime import Policy
+from vision_control import collection_allowed, OverlayGate
 
 
 class Consumer:
@@ -31,15 +32,31 @@ class Consumer:
         self.tick = 0
         self.previous_stamp = None
         self.until = 0
+        self.gate = OverlayGate()
+        self.policy = Policy()
+        self.generation = 0
+        self.last_result = None
+        self.suspended_ticks = 0
 
-    def check(self):
-        if self.feed.stop.is_set() or self.feed.error or not collection_allowed():
+    def check(self, now=None):
+        if self.feed.stop.is_set() or self.feed.error or not collection_allowed() or not self.gate.allows_output():
             raise StopTrial("Detection stopped")
-        if time.monotonic() - self.checked > 3.5:
+        if (time.monotonic() if now is None else now) - self.checked > 3.5:
             raise StopTrial("Stale broadcast telemetry")
 
     def process(self, detector):
         self.check()
+        policy = self.policy
+        if policy.generation != self.generation:
+            self.tick += 1
+            self.generation = policy.generation
+            self.previous_stamp = None
+            self.last_result = None
+            if self.tracker:
+                self.tracker.tracks.clear()
+        if policy.suspended:
+            self.suspended_ticks += 1
+            return
         if not self.feed.latest:
             raise StopTrial("Missing video")
         stamp, seq, frame = self.feed.latest[0]
@@ -52,6 +69,10 @@ class Consumer:
         candidates = detector.detect(frame.to_image(), threshold=.20)
         boxes = [p for p in candidates if p.score >= .40]
         end = time.monotonic()
+        self.check(end)
+        if policy.generation != self.policy.generation or self.policy.suspended:
+            self.last_result = None
+            return
         age = end-stamp
         record = {"frame": seq, "elapsed_ms": round((end-start)*1000, 2),
                   "age_ms": round(age*1000, 2), "expired": age > .65,
@@ -67,6 +88,7 @@ class Consumer:
             tracks = self.tracker.step("private", self.tick, items)
             record["tracks"] = [{"id": t.track, "blocked": t.obstructed} for t in tracks]
         self.records.append(record)
+        self.last_result = (stamp, record, policy.generation)
         if age > .65:
             self.interval = min(2., self.interval*2)
             if len(self.records) >= 2 and self.records[-2]["expired"]:
@@ -89,15 +111,21 @@ class Consumer:
                 if start >= self.until:
                     break
                 self.process(detector)
-                self.feed.stop.wait(max(0, self.interval-(time.monotonic()-start)))
+                pace = max(self.interval, (2 if self.policy.stage else 1)/self.hz)
+                self.feed.stop.wait(max(0, pace-(time.monotonic()-start)))
         except Exception as error:
             if not self.feed.stop.is_set():
                 self.error = str(error) if isinstance(error, StopTrial) else type(error).__name__
                 self.feed.stop.set()
 
+        finally:
+            self.last_result = None
+            if self.tracker:
+                self.tracker.tracks.clear()
+
     def summary(self):
         ages = sorted(r["age_ms"] for r in self.records)
-        return {"target_hz": self.hz, "warmup_ms": self.load_ms, "trace": self.trace,
+        return {"target_hz": self.hz, "suspended_ticks": self.suspended_ticks, "warmup_ms": self.load_ms, "trace": self.trace,
                 "samples": len(ages), "stale_inputs": self.skipped,
                 "expired": sum(r["expired"] for r in self.records),
                 "frames_with_proposals": sum(r["proposals"] > 0 for r in self.records),

@@ -508,6 +508,23 @@ async function loadBroadcast() {
   }
 }
 
+async function loadShadow() {
+  const node = byId("shadow-state");
+  if (document.hidden) return;
+  try {
+    const {data} = await get("/api/shadow", {signal: AbortSignal.timeout(1600)});
+    node.textContent = ["Private video trial", data.mode, data.reason, data.samples != null &&
+      data.samples + " completed passes", data.target_hz && "requested " + data.target_hz + " Hz",
+      data.proposals != null && data.proposals + " boxes at last sample (" + data.frame_age_ms +
+      " ms after decode when checked)", "No public labels"].filter(Boolean).join(" · ");
+  } catch {
+    node.textContent = "Private video trial · status unavailable";
+  }
+}
+loadShadow();
+setInterval(loadShadow, 2000);
+document.addEventListener("visibilitychange", loadShadow);
+
 async function loadCamera() {
   const status = byId("camera-status");
   const storage = byId("camera-storage");

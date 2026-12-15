@@ -18,6 +18,7 @@ from pascal_probe import telemetry, check_headroom
 from host_pressure import defer_reason, obs_running
 from regions import padded_box, thumbnail
 from vision_control import collection_allowed
+from shadow_runtime import pause_optional
 
 STATUS = ROOT / "local" / "inference-status.json"
 
@@ -109,6 +110,8 @@ class SnapshotGuard:
     def __call__(self):
         if not collection_allowed():
             raise Deferred("disabled")
+        if pause_optional():
+            raise Deferred("paused")
         if self.initial is None:
             reason = defer_reason(max_wait=30, quiet_seconds=3, margin=2)
         else:
@@ -156,6 +159,8 @@ def main():
         parser.error("Automatic import and OBS sessions require CUDA")
     if not collection_allowed():
         raise Deferred("disabled")
+    if pause_optional():
+        raise Deferred("paused")
     if args.idle_only and obs_running():
         raise Deferred("waiting for OBS to close")
     if args.scheduled and obs_running() and recent_success(STATUS, datetime.now(UTC)):

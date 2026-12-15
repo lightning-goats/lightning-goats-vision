@@ -15,6 +15,7 @@ from obs_stats import connection, sample
 from pascal_probe import telemetry, check_headroom
 from profile_trial import StopTrial, available, check, profile_url
 from vision_control import collection_allowed
+from shadow_runtime import Governor, MODES, publish
 
 LOCAL = Path(__file__).resolve().parent / "local"
 
@@ -112,6 +113,7 @@ def guard(rows, reading):
 def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
     start = time.monotonic()
     initial = len(rows)
+    governor = Governor() if consumer and phase_name == "reader" else None
     for i in range(seconds//2 + 1):
         time.sleep(max(0, start + 2*i - time.monotonic()))
         available()
@@ -133,6 +135,11 @@ def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
                 if consumer.error:
                     raise StopTrial(consumer.error)
                 consumer.checked = time.monotonic()
+                if governor:
+                    policy = governor.observe(consumer.checked, row)
+                    consumer.policy = policy
+                    row.update(pacing=MODES[policy.stage], cause=policy.reason)
+                    publish(policy, consumer)
                 if phase_name == "reader" and i == 0:
                     consumer.until = start + seconds
                     consumer.enabled.set()
@@ -180,6 +187,7 @@ def trial(seconds, report, hz=None, track=False):
             if consumer:
                 detector_thread.join(timeout=5)
                 report.update(detector=consumer.summary(), detections=consumer.records)
+                publish()
             worker.join(timeout=6)
             report.update(decoded=feed.count, hardware=feed.hardware, unstamped=feed.unstamped,
                           max_extra_delay_ms=round(feed.max_drift*1000, 1))
@@ -206,11 +214,17 @@ def main():
     if args.track and not args.detect_hz:
         parser.error("--track requires --detect-hz")
     stamp = datetime.now(UTC)
-    path = LOCAL / stamp.strftime("reader-%Y%m%dT%H%M%SZ.json")
+    path = LOCAL / stamp.strftime("reader-%Y%m%dT%H%M%S%fZ.json")
     report = {"started": stamp.isoformat(), "seconds": args.seconds, "samples": [], "status": "interrupted"}
     print(path, flush=True)
     try:
-        trial(args.seconds, report, args.detect_hz, args.track)
+        import fcntl
+        with (LOCAL / "reader.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise StopTrial("Reader already active") from None
+            trial(args.seconds, report, args.detect_hz, args.track)
         report["status"] = "measured"
     except StopTrial as reason:
         report["status"] = str(reason)

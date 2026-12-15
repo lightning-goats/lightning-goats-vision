@@ -18,6 +18,7 @@ from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
 from host_pressure import broadcast_state, cpu_state
 from broadcast_window import public_stats
+import shadow_runtime
 import scene_audit
 import snapshot_archive
 import vision_control
@@ -237,6 +238,10 @@ class Store:
 def dispatch(store, method, target, body=b"", tick=0):
     url = urlsplit(target)
     path = url.path
+    if method == "GET" and path == "/api/shadow":
+        if not vision_control.collection_allowed():
+            return json_response(200, {"mode": "disabled"})
+        return json_response(200, shadow_runtime.read(store.path.parent / "shadow-status.json"))
     if method == "GET" and path == "/api/broadcast":
         return json_response(200, public_stats(store.path.parent / "obs-counters.json"))
     if method == "GET" and path == "/api/stills":
