@@ -3198,5 +3198,29 @@
     "result": "Four outputs still covered two marked animals. The alternate view flagged one output on one scene. Three on the other scene remained unflagged. None of the other 23 outputs triggered a warning.",
     "decision": "Keep cross-view checks offline. Identical geometric outcomes after review strengthen the case for treating a merged entry as unresolved.",
     "next": "Test further visual cues on new independent scenes."
+  },
+  {
+    "id": "m2-packed-rear",
+    "title": "Two enlarged rear-pen panels in one CUDA call",
+    "timestamp": "2026-12-15T21:04:17Z",
+    "revision": "7e502e6",
+    "status": "reviewed training subset · offline",
+    "recipe": "Use rear_probe.py on the five training receipts in local/packed-rear-01.json. See M2.md for the comparison and coordinate mapping.",
+    "input": "Annotation digest 99dba44acf. Five selected complete scenes. 20 marked appearances. Two 320 × 160 panels scaled together to 640 × 640.",
+    "result": "Original 8/20 hits. Ten misses were fully inside a panel. Neither 0.40 nor 0.20 recovered any. One boundary rejection and one duplicate at 0.319. All 230 profiled convolutions used CUDA. Cold 4214 ms, warm 94–154 ms. OBS sample ending at 21:04:20 UTC showed 0/1863 rendering lag, 0/1863 encoding lag and 0/1866 network drops.",
+    "decision": "Do not add the extra view to scheduled imports. Keep 0.40 and existing tiling. No camera or OBS changes. 160 tests passed in both environments.",
+    "next": "Assess near-duplicate training scenes and location diversity before fitting a goat-specific detector."
+  },
+  {
+    "id": "m3-archive-2fe74fc9",
+    "title": "Reviewed crop coverage after two additional names",
+    "timestamp": "2026-12-15T21:05:42Z",
+    "revision": "7e502e6",
+    "status": "training data only",
+    "recipe": "Run reviewed_dataset.py with --extract --backup and shortcut_audit.py against the resulting folder.",
+    "input": "Archive 2fe74fc9. 59 named reviews plus one Unknown.",
+    "result": "58 named training inputs after duplicate exclusion. 56 camera observations across 18 sessions on one day. Only one center in the right third. A new group draft and one unnamed partial crop were queued separately.",
+    "decision": "Coverage remains narrow, particularly for Dexter, whose eleven camera examples are all centered in the middle third.",
+    "next": "Collect other days and poses. Keep evaluation days separate."
   }
 ]
