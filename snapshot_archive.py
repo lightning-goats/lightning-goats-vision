@@ -113,6 +113,52 @@ def review_image(store, filename, selection=None, *, proposed=False):
     return {"id": crop_id, "added": added}
 
 
+def drafts(db, root, items):
+    """Offer local provisional extents only on previously assigned training receipts."""
+    from zoneinfo import ZoneInfo
+
+    source = root / "scene-drafts.json"
+    if not source.is_file() or source.is_symlink() or source.stat().st_size > 256*1024:
+        return {}
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone():
+        return {}
+    try:
+        with source.open("rb") as stream:
+            records = json.loads(stream.read(256*1024+1))
+        targets = {r["source"]: r["targets"] for r in records if r["state"] == "complete"}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+    result = {}
+    for item in items:
+        session = item["session"]
+        if session not in targets or item["channel"] != 13:
+            continue
+        day = datetime.fromisoformat(item["received"]).astimezone(ZoneInfo("America/Denver")).date().isoformat()
+        if not all(db.execute("SELECT 1 FROM dataset_roles WHERE kind=? AND identifier=? AND split='train'",
+                              (kind,key)).fetchone() for kind,key in (("day",day),("session",session))):
+            continue
+        boxes = targets[session]
+        if (isinstance(boxes, list) and 1 <= len(boxes) <= 8 and
+                all(isinstance(b,list) and len(b)==4 and all(type(n) is int for n in b)
+                    and 0 <= b[0] < b[2] <= 1280 and 0 <= b[1] < b[3] <= 720
+                    and min(b[2]-b[0],b[3]-b[1]) >= 12 for b in boxes)):
+            result[session] = [[round(n*10000/edge) for n,edge in zip(box,(1280,720)*2)] for box in boxes]
+    return result
+
+
+def review_listing(store, offset):
+    page = listing(store.path.parent, offset)
+    with store.connect() as db:
+        available = drafts(db, store.path.parent, page["items"])
+        reviewed = db.execute("SELECT 1 FROM sqlite_master WHERE name='scene_reviews'").fetchone()
+        for item in page["items"]:
+            row = reviewed and db.execute("""SELECT json_extract(record, '$.state') FROM scene_reviews
+                WHERE session=? ORDER BY revision DESC LIMIT 1""", (item["session"],)).fetchone()
+            item["scene"] = row[0] if row else "unreviewed"
+            item["draft"] = item["session"] in available and not row
+    return page
+
+
 def scene(store, filename, edit=None):
     """Save complete visible extents separately from identity crops and detector suggestions."""
     import shutil
@@ -141,12 +187,20 @@ def scene(store, filename, edit=None):
         row = db.execute("SELECT record FROM scene_reviews WHERE session=? ORDER BY revision DESC LIMIT 1",
                          (info["session"],)).fetchone()
         current = json.loads(row[0]) if row else {"revision": 0, "boxes": [], "state": "unreviewed"}
+        draft = None
+        if not row and size == (1280,720):
+            draft = drafts(db, root, [info]).get(info["session"])
         if edit is None:
-            return 200, current
-        if not isinstance(edit, dict) or set(edit) != {"revision", "boxes", "state"} or type(edit["revision"]) is not int:
+            return 200, current | ({"draft": draft} if draft else {})
+        assisted = edit.get("assisted", False) if isinstance(edit, dict) else False
+        if type(assisted) is not bool:
+            raise ValueError("Invalid origin")
+        if not isinstance(edit, dict) or set(edit) - {"assisted"} != {"revision", "boxes", "state"} or type(edit["revision"]) is not int:
             raise ValueError("Invalid scene")
         if edit["revision"] != current["revision"]:
             return 409, {"error": "Scene changed. Reload before editing."}
+        if assisted and not draft and not current.get("assisted"):
+            raise ValueError("No draft available")
         boxes = edit["boxes"]
         if (not isinstance(boxes, list) or len(boxes) > 8 or
                 edit["state"] not in (("complete",) if boxes else ("empty", "unreviewed"))):
@@ -162,7 +216,7 @@ def scene(store, filename, edit=None):
             targets.append(box)
         if shutil.disk_usage(root).free < store.config.get("reserve_bytes", DEFAULT_RESERVE) + 65536:
             raise ValueError("Crop collection storage limit reached")
-        record = {**edit, "source": info["session"], "received": info["received"], "frame_size": size,
+        record = {**edit, "assisted": assisted or current.get("assisted", False), "source": info["session"], "received": info["received"], "frame_size": size,
                   "targets": targets, "revision": current["revision"]+1,
                   "kind": "operator scene review", "updated": datetime.now(UTC).isoformat()}
         db.execute("INSERT INTO scene_reviews VALUES (?,?,?)",

@@ -126,3 +126,36 @@ class StillArchiveTest(TestCase):
         self.assertEqual(dispatch(self.store, "GET", self.route)[0], 404)
         self.route = "/api/stills/" + self.frame(self.now-timedelta(days=8)).name + "/scene"
         self.assertEqual(self.post(edit)[0], 404)
+
+    def test_draft_requires_both_training_roles_and_explicit_save(self):
+        from PIL import Image
+        from zoneinfo import ZoneInfo
+        buf = BytesIO()
+        Image.new("RGB", (1280,720), "green").save(buf,"JPEG")
+        self.data = buf.getvalue()
+        self.path = self.frame(self.now)
+        self.route = "/api/stills/" + self.path.name + "/scene"
+        session = sha256(self.data).hexdigest()
+        day = self.now.astimezone(ZoneInfo("America/Denver")).date().isoformat()
+        draft = [{"source":session, "state":"complete", "targets":[[128,72,640,360]]}]
+        (self.root/"scene-drafts.json").write_text(json.dumps(draft))
+        def get():
+            return json.loads(dispatch(self.store, "GET", self.route)[2])
+        self.assertNotIn("draft", get())
+        with self.store.connect() as db:
+            db.execute("CREATE TABLE dataset_roles(kind,identifier,split)")
+            db.execute("INSERT INTO dataset_roles VALUES ('session',?,'train')",(session,))
+            db.execute("INSERT INTO dataset_roles VALUES ('day',?,'holdout')",(day,))
+        self.assertNotIn("draft", get())
+        with self.store.connect() as db:
+            db.execute("UPDATE dataset_roles SET split='train' WHERE kind='day'")
+        result = get()
+        self.assertEqual(result["state"], "unreviewed")
+        self.assertEqual(result["draft"], [[1000,1000,5000,5000]])
+        self.assertFalse(self.store.crops.page())
+        edit = {"revision":0, "state":"complete", "boxes":result["draft"], "assisted":True}
+        self.assertEqual(self.post(edit)[0], 200)
+        self.assertTrue(get()["assisted"])
+        self.assertNotIn("draft", get())
+        self.assertEqual(self.post(edit)[0], 409)
+        self.assertTrue(self.post({**edit,"revision":1,"assisted":False})[1]["assisted"])

@@ -32,6 +32,21 @@
 
   function buttons() {
     const locked = busy || !scene || !source || !!drag;
+    byId("scene-suggestion").hidden = !scene?.draft || dirty;
+    byId("scene-draft").disabled = locked || dirty || !!box || !scene?.draft;
+    const boxList = byId("scene-boxes");
+    boxList.replaceChildren();
+    for (const [index] of (scene?.boxes || []).entries()) {
+      const remove = document.createElement("button");
+      remove.textContent = "Remove " + (index + 1);
+      remove.disabled = locked;
+      remove.onclick = () => {
+        scene.boxes.splice(index, 1);
+        dirty = true;
+        reset();
+      };
+      boxList.append(remove);
+    }
     byId("scene-add").disabled = locked || !box || scene.boxes.length >= 8;
     byId("scene-undo").disabled = locked || !scene.boxes.length;
     byId("scene-save").disabled = locked || !!box || !dirty || !scene.boxes.length;
@@ -39,7 +54,7 @@
     byId("scene-clear").disabled = locked || dirty || scene.state === "unreviewed";
     byId("scene-reload").disabled = busy || !source;
     byId("scene-state").textContent = !scene ? (source ? "Scene review unavailable. Reload to retry." : "Open a saved image to review.") :
-      (dirty ? "Unsaved" : scene.state + " · revision " + scene.revision) + " · " + scene.boxes.length + " boxes";
+      (dirty ? "Unsaved" : scene.state + " · revision " + scene.revision) + " · " + scene.boxes.length + " boxes" + (scene.assisted ? " · draft-assisted" : "");
     byId("still-newer").disabled = busy || !canGoBack;
     byId("still-older").disabled = busy || !more;
     byId("still-refresh").disabled = busy;
@@ -58,9 +73,18 @@
     if (scene && editor.open) {
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#28f5d1";
+      let number = 0;
       for (const [x, y, r, b] of scene.boxes) {
         ctx.strokeRect(x * canvas.width / 10000, y * canvas.height / 10000,
           (r-x) * canvas.width / 10000, (b-y) * canvas.height / 10000);
+        const left = Math.min(canvas.width-24, x * canvas.width / 10000);
+        const top = Math.min(canvas.height-24, y * canvas.height / 10000);
+        ctx.fillStyle = "#28f5d1";
+        ctx.fillRect(left, top, 24, 24);
+        ctx.fillStyle = "#12241b";
+        ctx.font = "bold 17px sans-serif";
+        ctx.fillText(String(++number), left+6, top+18);
+
       }
     }
     if (!box) return;
@@ -91,7 +115,8 @@
       if (page !== undefined) {
         const {data} = await get("/api/stills?offset=" + page, {signal: AbortSignal.timeout(4000)});
         select.replaceChildren(...data.items.map(item =>
-          new Option(new Date(item.received).toLocaleString() + " · Channel " + item.channel, item.id)));
+          new Option(new Date(item.received).toLocaleString() + " · Channel " + item.channel +
+            (item.draft ? " · Draft available" : item.scene !== "unreviewed" ? " · " + item.scene : ""), item.id)));
         previous = data.previous;
         canGoBack = page > 0;
         more = data.more;
@@ -189,6 +214,13 @@
   });
 
   editor.addEventListener("toggle", draw);
+  byId("scene-draft").onclick = () => {
+    scene.boxes = scene.draft.map(rect => rect.slice());
+    scene.assisted = true;
+    dirty = true;
+    reset();
+    message.textContent = "Draft loaded. Check each numbered box and add any missing goats before saving.";
+  };
   byId("scene-add").onclick = () => {
     scene.boxes.push(normalized());
     dirty = true;
@@ -207,7 +239,7 @@
     try {
       const response = await fetch(endpoint() + "/scene", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({revision: scene.revision, boxes: state === "complete" ? scene.boxes : [], state}),
+        body: JSON.stringify({revision: scene.revision, assisted: !!scene.assisted, boxes: state === "complete" ? scene.boxes : [], state}),
         signal: AbortSignal.timeout(5000),
       });
       const data = await response.json();
@@ -216,6 +248,9 @@
         return;
       }
       scene = data;
+      const choice = select.selectedOptions[0];
+      choice.text = choice.text.replace(/ · (Draft available|complete|empty)$/, "") +
+        (state === "unreviewed" ? "" : " · " + state);
       loadSummary();
       dirty = false;
       reset();

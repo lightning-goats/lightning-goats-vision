@@ -33,7 +33,7 @@ def scores(targets, detections):
 def audit(db, provisional=None):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     result = {"scope": "operator" if provisional is None else "provisional", "split": "train",
-              "iou": .50, "scored": 0, "runs": []}
+              "iou": .50, "scored": 0, "assisted": 0, "runs": []}
     if not {"dataset_roles", "snapshot_runs"} <= tables:
         return result
     if provisional is None:
@@ -78,6 +78,7 @@ def audit(db, provisional=None):
         if report["proposals"] != len(base):
             continue
         result["scored"] += 1
+        result["assisted"] += int(record.get("assisted", False))
         key = report["detector"], report["backend"], report["channel"], report["threshold"]
         version = digest(record)
         baseline = scores(targets, base)

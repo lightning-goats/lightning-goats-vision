@@ -431,7 +431,7 @@ function showSceneAudit(audit) {
   byId("scene-results").replaceChildren();
   byId("scene-audit").textContent = !audit ? "Scene results unavailable" : !audit.scored
     ? "No scored scenes yet. A saved whole-scene review, assigned training day and session, and saved predictions are required."
-    : audit.scored + " operator-reviewed training scenes · one match per goat at 50% IoU · unmatched boxes include partial detections.";
+    : audit.scored + " operator-reviewed training scenes · " + audit.assisted + " draft-assisted · one match per goat at 50% IoU · unmatched boxes include partial detections.";
   for (const row of audit?.runs || []) {
     const pair = row.paired_baseline;
     const item = append("scene-results", "li",

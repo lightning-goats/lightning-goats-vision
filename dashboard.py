@@ -242,7 +242,7 @@ def dispatch(store, method, target, body=b"", tick=0):
     if method == "GET" and path == "/api/stills":
         try:
             offset = int(parse_qs(url.query).get("offset", ["0"])[0])
-            return json_response(200, snapshot_archive.listing(store.path.parent, offset))
+            return json_response(200, snapshot_archive.review_listing(store, offset))
         except (OSError, TypeError, ValueError, AttributeError):
             return json_response(400, {"error": "Still index unavailable"})
     if method in ("POST", "GET") and path.startswith("/api/stills/"):
