@@ -20,7 +20,7 @@ class DashboardTest(unittest.TestCase):
         return status, json.loads(body) if kind == "application/json" else body
 
     def test_replay(self):
-        self.assertEqual(tuple(track["name"] for track in replay(0)["tracks"]), NAMES)
+        self.assertEqual(tuple(track["name"] for track in replay(2)["tracks"]), NAMES)
         self.assertEqual(replay(0), replay(100) | {"tick": 0})
         self.assertNotEqual(replay(0)["tracks"], replay(5)["tracks"])
         self.assertEqual(sum(track["name"] is None for track in replay(25)["tracks"]), 2)

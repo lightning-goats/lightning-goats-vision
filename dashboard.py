@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
+from functools import cache
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address, IPv4Network
@@ -14,6 +15,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 from crop_queue import CropQueue, MAX_IMAGE
+from identity import IdentityGate, Observation
 
 ROOT = Path(__file__).resolve().parent
 NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
@@ -28,7 +30,7 @@ def utc_now():
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def replay(tick):
+def fixture_frame(tick):
     phase = tick % 100
     if 85 <= phase < 95:
         return {"status": "disconnected", "tick": tick, "tracks": []}
@@ -44,6 +46,29 @@ def replay(tick):
                        "name": None if crossing else name,
                        "reason": "synthetic crossing" if crossing else None})
     return {"status": "replay", "tick": tick, "tracks": tracks}
+
+
+@cache
+def gated_cycle():
+    gate = IdentityGate(NAMES)
+    frames = []
+    for phase in range(100):
+        frame = fixture_frame(phase)
+        observations = [Observation(track["id"], {track["name"]: 0.97} if track["name"] else {},
+                                    obstructed=track["reason"] is not None)
+                        for track in frame["tracks"]]
+        approved = gate.update("synthetic", phase, observations)
+        frames.append(frame | {"tracks": [
+            track | {"name": approved.get(track["id"]),
+                     "reason": None if track["id"] in approved else
+                     track["reason"] or "gathering fresh evidence"}
+            for track in frame["tracks"]]})
+    return tuple(frames)
+
+
+def replay(tick):
+    frame = gated_cycle()[tick % 100]
+    return frame | {"tick": tick, "tracks": [dict(track) for track in frame["tracks"]]}
 
 
 class Store:

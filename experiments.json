@@ -82,5 +82,17 @@
     "result": "Duplicate suppressed. Revision conflict returned HTTP 409. Undo restored Cosmo and reapplying Nova exported revision 4. Firefox showed the crop and saved label. Automated tests rejected imports at both collection limits.",
     "decision": "Keep the sample available for laptop review. Its manifest sets training_eligible to false.",
     "next": "Collect approved camera recordings and rehearse the same workflow from the development laptop."
+  },
+  {
+    "id": "m4-identity-replay",
+    "title": "M4 annotated synthetic identity replay",
+    "status": "measured on synthetic input; failure captured",
+    "timestamp": "2026-12-15T17:00:38+00:00",
+    "recipe": "python3 identity_replay.py",
+    "revision": "Identity gate with three-frame confirmation",
+    "input": "Six synthetic sequences at five observations per second.",
+    "result": "Zero duplicate-name frames across six scenarios. Crossings reacquired in 800 ms. A forced high-confidence error showed Nova on Cosmo for 600 ms at frames 7–9.",
+    "decision": "Use the gate in replay and keep thresholds provisional until tested against verified footage.",
+    "next": "Run the same metrics on annotated camera recordings and inspect sustained high-confidence errors."
   }
 ]

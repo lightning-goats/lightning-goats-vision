@@ -66,7 +66,7 @@ async function poll() {
     lastFrame = performance.now();
     const withheld = currentTracks.filter((track) => !track.name).length;
     byId("preview-status").textContent = data.status === "replay"
-      ? `Replay frame ${data.tick} · ${withheld} names withheld during crossing`
+      ? `Replay frame ${data.tick} · ${withheld} names withheld`
       : `Simulated ${data.status} · preview cleared`;
   } catch {
     lastFrame = 0;
