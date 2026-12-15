@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-15T21:39:26+00:00",
-  "summary": "181 tests passed · tiled scorer reproduced the saved GPU import · independent detector validation pending · public labels disabled",
+  "updated": "2026-12-15T21:41:17+00:00",
+  "summary": "182 tests passed · coverage map verified against eligible training reviews · four conflicting crops excluded · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",

@@ -3378,5 +3378,17 @@
     "result": "Tiled boxes and scores matched the saved import exactly. Full frame 0/5, tiled 2/5 with one possible merge and 0/2 small animals. All 1150 convolutions on CUDA. First pass 4582 ms, later 93–108 ms. OBS sample ending 21:37:09 UTC had zero rendering lag, encoding lag or network drops. Firefox preserved gains and losses and marked absent negatives untested. 181 tests passed in both environments.",
     "decision": "Compare the original and candidate on both layouts before judging adaptation. Never replace scheduled outputs based on this training replay.",
     "next": "Obtain independent validation scenes, including groups and empty images. Current export 1cade777 contains 19 training scenes and 66 targets. Two same-frame conflicts remain excluded."
+  },
+  {
+    "id": "m3-training-freshness-9d008c89",
+    "title": "Can the training coverage map identify a stale export?",
+    "timestamp": "2026-12-15T21:41:06Z",
+    "revision": "ded6cfd",
+    "status": "LAN and regression checks passed",
+    "recipe": "Recompute shortcut_audit.py on the frozen review export and compare /api/dataset with the same database before and after the dashboard change. Run test_shortcut_audit.py.",
+    "input": "Reviewed archive 9d008c89 with 64 camera crops from 21 receipts and four held reviews across two conflicts.",
+    "result": "The timestamp check reported stale after an export because the latest edits were excluded. The membership check correctly showed the unchanged export as current. Tests caught same-time edits, undo, day reassignment, conflict introduction and release. Validation and holdout edits alone left the map current. 182 tests passed in both project environments.",
+    "decision": "Compare eligible training review IDs, revisions, labels and capture metadata. Keep the conflict warning separate. All four held reviews remain excluded.",
+    "next": "Continue collecting independent recording days. Recompute the map after eligible training changes."
   }
 ]
