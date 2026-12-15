@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-15T21:10:53+00:00",
-  "summary": "163 tests passed · 1 of 49 reviewed goat boxes in the right third · public labels disabled",
+  "updated": "2026-12-15T21:14:38+00:00",
+  "summary": "166 tests passed · no detections on five background crops · no confirmed empty frames yet · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
-    "M2 · 14 reviewed training scenes, 22/46 CUDA matches plus 3/3 legacy. Conservative repetition check kept all 14. Two further drafts await review.",
+    "M2 · 14 reviewed training scenes, 22/46 CUDA matches plus 3/3 legacy. Five background crops clear. Empty review and withdrawal verified in isolated Firefox. Two drafts await review.",
     "M3 · Archive 2fe74fc9 contains 59 named examples and one Unknown. 58 named inputs after duplicate exclusion. Independent validation pending.",
     "M4 · Simulated known-pair merges cleared. A second view flagged one suspected merged entry but missed another across three outputs. Recorded crossings and public use remain unverified.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",

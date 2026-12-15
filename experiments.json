@@ -3234,5 +3234,29 @@
     "result": "One geometrically similar pair. Both views missed both goats. Worst regional difference 22.84. Limit 15 kept all 49 targets. Limit 25 kept 47 and was sensitive to decoder scaling. Left, middle and right thirds held 17, 31 and 1 targets.",
     "decision": "Keep conservative sampling with full decoding. Rechecked all 14 training inputs. 163 tests passed in both environments. No accuracy claim.",
     "next": "Prioritize right-side views and empty scenes. Compare with independent days when available."
+  },
+  {
+    "id": "m2-background-7b9ecd06",
+    "title": "Five background crops from reviewed pen images",
+    "timestamp": "2026-12-15T21:12:57Z",
+    "revision": "ea28362",
+    "status": "training regions only",
+    "recipe": "Run background_probe.py on the checked detector export under the limited CUDA scope. Inspect each crop for unmarked animals.",
+    "input": "Manifest 7b9ecd06, selection f96ea70a. Five distinct training images. Tire, rear gate, platform, fence shadows and shed doorway.",
+    "result": "No detections at 0.05 or above on any of five visually checked regions. All 230 profiled convolutions used CUDA. First forward pass 3676 ms, warm 88–158 ms. OBS sample ending 21:13:04 UTC showed zero rendering lag, encoding lag and network drops.",
+    "decision": "Keep collection settings unchanged. The six unprocessed training stills inspected all contained goats. No confirmed empty scenes yet.",
+    "next": "Measure false alarms on independently confirmed empty full frames."
+  },
+  {
+    "id": "m2-empty-pagination-01",
+    "title": "Empty scene review and withdrawal across pages",
+    "timestamp": "2026-12-15T21:14:28Z",
+    "revision": "7bd7a29",
+    "status": "isolated Firefox passed",
+    "recipe": "Run .venv/bin/python browser_drafts.py in a disposable Firefox session.",
+    "input": "Synthetic zero-detection reports with two results per page. Separate holdout receipt.",
+    "result": "Confirmed an empty image, withdrew the review, confirmed again. Export showed one, zero and one negative respectively. Older reached the unseen receipt. 166 tests passed in each project environment.",
+    "decision": "Adjust the next offset on entering or leaving the unreviewed set. The live dashboard serves the updated script.",
+    "next": "Continue review of real missed animals and empty scenes as new captures arrive."
   }
 ]
