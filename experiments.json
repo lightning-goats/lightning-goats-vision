@@ -106,5 +106,29 @@
     "result": "Root fully transparent. Demo rendered at 1920 × 1080 and 500 × 432. Labels cleared after 804 ms and 207 ms in two stop trials. Browser validation rejected late, old-epoch and duplicate-name packets.",
     "decision": "Keep overlay on loopback and on demand. Preserve an empty default endpoint.",
     "next": "Measure real camera-to-OBS geometry and end-to-end timing against recorded private reference events."
+  },
+  {
+    "id": "m2-pen-open-images",
+    "title": "Open Images V7 on recorded pen footage",
+    "timestamp": "2026-12-15T17:10:00Z",
+    "status": "missed the visible platform goat",
+    "recipe": "detect_recording.py with YOLOv8n Open Images V7, threshold 0.01. Compare full view with --tiled.",
+    "revision": "07e3591 · M2 reproduction script. Initial trial used the same preprocessing in a local probe.",
+    "input": "One archived pen encounter, three frames a second apart. Open Images Goat class 219 at 640 pixels.",
+    "result": "Zero goat proposals in three frames for either variant. Full-frame median 794 ms, tiled median 2,906 ms under a 50% CPU quota.",
+    "decision": "Reject this checkpoint for sample collection on the tested view.",
+    "next": "Compare with an animal detector and use the review queue to verify each proposal."
+  },
+  {
+    "id": "m2-pen-megadetector",
+    "title": "Full view and tiles on recorded pen footage",
+    "timestamp": "2026-12-15T17:14:42Z",
+    "status": "platform detected · rear animals missed",
+    "recipe": "Run detect_recording.py with MDV6-mit-yolov9-c, threshold 0.20 and three one-second samples. Repeat with --tiled.",
+    "revision": "07e3591 · Single CPU thread, 50% CPU quota, no live input",
+    "input": "One archived 1080p pen encounter. The target category is animal. Offset samples at 0.5, 1.5 and 2.5 s.",
+    "result": "Both modes found the platform animal in all three frames and missed the rear group. Full-frame scores 0.81–0.88. Median 1,090 ms per frame versus 5,392 ms tiled. Three proposals imported with context.",
+    "decision": "Use the full-frame mode for offline collection. These timings exceed the 200 ms live interval.",
+    "next": "Test additional days, rear views, feeding crowds and empty scenes. Inspect misses separately."
   }
 ]
