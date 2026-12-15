@@ -1479,5 +1479,29 @@
     "result": "External polling first observed a blank canvas after 1034 ms, missing the 1 s target. Added a separate expiry timer. Instrumented draws cleared after 569, 434, 564 ms, then 647, 570, 584 ms on rerun. Demo root stayed transparent.",
     "decision": "Keep timer plus frame deadlines. Browser draw time excludes presentation latency and the original polling result included remote control overhead.",
     "next": "Verify the watchdog in an isolated OBS browser preview before considering activation."
+  },
+  {
+    "id": "m5-nearest-placement",
+    "title": "Shorter pointer distances and the cost of hiding detached tags",
+    "timestamp": "2026-12-15T20:27:37Z",
+    "status": "private browser comparison",
+    "recipe": "Run browser_zones.py. Compare with the previous renderer on identical moving rectangles and eight shallow obstructions.",
+    "revision": "0be101f",
+    "input": "Firefox synthetic crossing at 512 × 288 and 1920 × 1080. Separate shallow and clear movement controls.",
+    "result": "Mobile crossing p95 dropped from 60.22 to 10.02 px while visible tags dropped from 29 to 10 of 30. Full-size stayed 10/30 at 18 px. No reserved-pixel violations. All 8 shallow cases retained their tags. Median rise improved from 30 to 14.96 px mobile and 90 to 50.60 px full-size. All 30 unobstructed tags displayed at each size.",
+    "decision": "Prefer hiding a tag beyond one projected body height. The deep crossing still has poor coverage. Do not extrapolate synthetic coverage to field accuracy.",
+    "next": "Verify association with moving goats and measured program exclusion envelopes."
+  },
+  {
+    "id": "m5-recorded-delay",
+    "title": "Recorded platform track with simulated transport delay",
+    "timestamp": "2026-12-15T20:29:12Z",
+    "status": "recorded detections · scripted evidence and timing",
+    "recipe": "Run browser_zones.py --motion with the recorded training report, marked platform extents and local preview geometry. See M5.md.",
+    "revision": "4d1c9b6",
+    "input": "18 measured detection frames at 5 Hz. Simulated 30 Hz display clock, fixed example name, interpolated reference and 650 ms expiry.",
+    "result": "At 0, 180 and 400 ms delay each size showed 60/105 ticks. Age p95 was 167, 367 and 567 ms. Pointer distance p95 stayed 8.02 px at 1080p and 2.14 px mobile. At exactly 650 ms, zero tags appeared.",
+    "decision": "No synchronization offset selected. Little movement and injected timing cannot establish real camera or broadcast delay.",
+    "next": "Measure matched reference events on independent camera and program recordings before compensation."
   }
 ]
