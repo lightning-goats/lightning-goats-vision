@@ -97,6 +97,54 @@ def audit(db, provisional=None):
     return result
 
 
+def paired_views(db, records, baseline, candidate):
+    """Count gains and losses by target, including those truncated by the candidate."""
+    if not baseline["detector"] or baseline["detector"] != candidate["detector"]:
+        raise ValueError("Model mismatch")
+    def index(rows):
+        result = {r["source"]:r for r in rows}
+        if not result or len(result) != len(rows):
+            raise ValueError("Missing or duplicate receipts")
+        return result
+    refs = index(records)
+    full, crop = index(baseline["frames"]), index(candidate["frames"])
+    if refs.keys() != full.keys() or refs.keys() != crop.keys():
+        raise ValueError("Different receipt sets")
+    totals = {str(t):defaultdict(int) for t in (.2,.4)}
+    zone = ZoneInfo("America/Denver")
+    region = list(candidate["frames"][0]["region"])
+    for key,record in refs.items():
+        row = db.execute("""SELECT json_extract(report,'$.received') FROM snapshot_runs
+            JOIN dataset_roles ON kind='session' AND identifier=checksum AND split='train'
+            WHERE checksum=?""",(key,)).fetchone()
+        if not row:
+            raise ValueError("Expected training receipt")
+        day = datetime.fromisoformat(row[0]).astimezone(zone).date().isoformat()
+        if not db.execute("SELECT 1 FROM dataset_roles WHERE kind='day' AND identifier=? AND split='train'",
+                          (day,)).fetchone():
+            raise ValueError("Expected training day")
+        targets = record["targets"]
+        if record["state"] != ("complete" if targets else "empty"):
+            raise ValueError("Incomplete annotations")
+        x,y,r,b = crop[key]["region"]
+        if (list(crop[key]["region"]) != region or not 0 <= x < r <= 1280 or not 0 <= y < b <= 720 or
+                list(full[key].get("region",[0,0,1280,720])) != [0,0,1280,720]):
+            raise ValueError("Invalid views")
+        for a,c,d,e in targets:
+            if not 0 <= a < d <= 1280 or not 0 <= c < e <= 720:
+                raise ValueError("Invalid annotation")
+        edges = {i for i,(a,c,d,e) in enumerate(targets) if a<x or c<y or d>r or e>b}
+        for threshold,counts in totals.items():
+            def hits(frame):
+                return set(match(targets,[p for p in frame["predictions"] if p["score"] >= float(threshold)]))
+            left,right = hits(full[key]),hits(crop[key])
+            for name,group in (("all",set(range(len(targets)))),("edge",edges)):
+                for outcome,subset in (("retained",left & right),("lost",left-right),
+                                       ("gained",right-left),("missed_both",group-left-right)):
+                    counts[name+"_"+outcome] += len(group & subset)
+    return {"frames":len(refs), "region":region, "annotations":digest(records), "thresholds":totals}
+
+
 def summary(store):
     try:
         with store.connect() as db:
@@ -110,8 +158,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     parser.add_argument("--provisional", type=Path, help="Separate provisional scene list for exploration")
+    parser.add_argument("--pair", type=Path, nargs=2, metavar=("FULL", "CROP"))
     args = parser.parse_args()
+    if args.pair and not args.provisional:
+        parser.error("--pair requires --provisional")
     path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
-        print(json.dumps(audit(db, json.loads(args.provisional.read_text()) if args.provisional else None), indent=2))
+        records = json.loads(args.provisional.read_text()) if args.provisional else None
+        result = (paired_views(db, records, *(json.loads(p.read_text()) for p in args.pair))
+                  if args.pair else audit(db, records))
+        print(json.dumps(result, indent=2))

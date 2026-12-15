@@ -59,3 +59,26 @@ class SceneTests(unittest.TestCase):
     def test_merge_cannot_credit_both_goats(self):
         row = scores([self.box, [30,10,50,30]], [{"box": [10,10,50,30]}])
         self.assertEqual((row["hits"], row["misses"], row["possible_merges"]), (1,1,1))
+
+    def test_paired_view_counts_boundary_losses_and_rejects_reserved_days(self):
+        from scene_audit import paired_views
+        other = [70,10,90,30]
+        self.scene("a",[self.box,other],[])
+        records = [{"source":"a","state":"complete","targets":[self.box,other]}]
+        def report(region,box):
+            return {"detector":"md","frames":[{"source":"a","region":region,
+                                               "predictions":[{"box":box,"score":.4}]}]}
+        full = report([0,0,1280,720],self.box)
+        crop = report([40,0,100,50],other)
+        result = paired_views(self.db,records,full,crop)["thresholds"]["0.4"]
+        self.assertEqual(result["all_gained"],1)
+        self.assertEqual(result["all_lost"],1)
+        self.assertEqual(result["edge_lost"],1)
+        self.assertEqual(result["edge_gained"],0)
+        for bad in [crop | {"detector":"other"}, crop | {"frames":crop["frames"]*2},
+                    crop | {"frames":[crop["frames"][0] | {"source":"other"}]}]:
+            with self.assertRaises(ValueError):
+                paired_views(self.db,records,full,bad)
+        self.db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind='day'")
+        with self.assertRaisesRegex(ValueError,"training day"):
+            paired_views(self.db,records,full,crop)
