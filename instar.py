@@ -194,6 +194,11 @@ def main():
             previous = json.loads(STATUS.read_text())
             if previous.get("state") == "authentication paused" and PASSWORD.stat().st_mtime_ns <= STATUS.stat().st_mtime_ns:
                 return
+            if previous.get("state") == "received":
+                age = (datetime.now(UTC) - datetime.fromisoformat(previous["received_utc"])).total_seconds()
+                if 0 <= age < 600:
+                    print("Deferred early timer event after recent receipt")
+                    return
         if not PASSWORD.exists():
             raise Unavailable("Camera password pending")
         if PASSWORD.is_symlink() or PASSWORD.stat().st_mode & 0o077 or PASSWORD.stat().st_uid != os.getuid():

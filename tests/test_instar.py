@@ -98,6 +98,26 @@ class SnapshotTest(TestCase):
                 capture(self.config | limits, b"x", self.folder)
         self.client.request.assert_not_called()
 
+    def test_early_timer_does_not_issue_another_request(self):
+        import instar
+        config = self.folder / "instar.json"
+        config.write_text(json.dumps(self.config))
+        (self.folder / "config.json").write_text(json.dumps({"database": "test.db"}))
+        password = self.folder / "test-only"
+        password.write_bytes(b"test")
+        password.chmod(0o600)
+        status = self.folder / "status.json"
+        previous = {"state": "received", "received_utc": datetime.now(UTC).isoformat()}
+        status.write_text(json.dumps(previous))
+        with patch.multiple(instar, ROOT=self.folder, SETTINGS=config, STATUS=status,
+                            FOLDER=self.folder, PASSWORD=password), patch("builtins.print"), \
+                patch("sys.argv", ["instar.py", "--scheduled"]), \
+                patch("instar.collection_allowed", return_value=True), patch("instar.defer_reason") as wait:
+            instar.main()
+        wait.assert_not_called()
+        self.client.request.assert_not_called()
+        self.assertEqual(json.loads(status.read_text()), previous)
+
     @patch("instar.collection_allowed", return_value=True)
     def test_expiry_without_camera_access_and_prune_keeps_receipt(self, allowed):
         import instar

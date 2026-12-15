@@ -74,7 +74,9 @@ wait up to 45 seconds for five seconds of readings with no CPU throttle
 counter increase and temperature more than 8 °C below the host's critical
 threshold. Missing readings or sustained pressure defer that capture.
 After the service exits, the next opportunity is ten minutes later.
-The foreground command deliberately makes one request immediately.
+An early timer event within ten minutes of a successful receipt runs
+expiry and skips the request. The foreground command deliberately makes
+one request immediately if collection is permitted.
 
 The separate review importer checks every 15 minutes. It defers when
 OBS is running, checks thermal headroom before each image and processes
