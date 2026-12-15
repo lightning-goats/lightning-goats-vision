@@ -109,6 +109,13 @@ def detector_comparison(folder):
                     "frames","targets","hits","unmatched","small","small_hits","larger","larger_hits",
                     "group_hits","group_targets","empty","empty_flagged","possible_merges")}
                 row = pair[side]
+                checks = ("clear_hits","blocked_boxes","over_capacity")
+                if any(k in data[side] for k in checks):
+                    row.update({k:count(data[side],k) for k in checks})
+                    if (row["clear_hits"]>row["hits"] or row["over_capacity"]>row["frames"]
+                            or row["blocked_boxes"]>row["hits"]+row["unmatched"]-row["clear_hits"]
+                            or row["blocked_boxes"]<row["hits"]-row["clear_hits"]):
+                        raise ValueError("Inconsistent tracker counts")
                 extra = ("overlap_hits","overlap_targets","disjoint_predictions")
                 if any(k in data[side] for k in extra):
                     row.update({k:count(data[side],k) for k in extra})
@@ -123,6 +130,8 @@ def detector_comparison(folder):
                     raise ValueError("Inconsistent paired totals")
             if pair["baseline"].get("overlap_targets")!=pair["candidate"].get("overlap_targets"):
                 raise ValueError("Different overlap cohorts")
+            if ("clear_hits" in pair["baseline"]) != ("clear_hits" in pair["candidate"]):
+                raise ValueError("Different tracker checks")
             result[layout] = pair
         return result
     except (OSError,ValueError,KeyError,TypeError,AttributeError):

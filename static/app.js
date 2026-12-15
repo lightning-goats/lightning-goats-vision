@@ -501,6 +501,13 @@ function overlapSummary(row) {
     " · " + row.disjoint_predictions + " predictions clear of all marked goats";
 }
 
+function trackerSummary(row) {
+  if (!Number.isInteger(row.clear_hits)) return "";
+  return " · " + row.blocked_boxes + " predictions blocked by overlap or capacity" +
+    " · " + row.over_capacity + " frames over capacity · at most " + row.clear_hits +
+    (row.clear_hits===1 ? " match" : " matches") + " before motion and identity checks";
+}
+
 function showSceneAudit(audit) {
   byId("scene-results").replaceChildren();
   byId("scene-audit").textContent = !audit ? "Scene results unavailable" : !audit.scored
@@ -516,9 +523,11 @@ function showSceneAudit(audit) {
       row.unmatched + " unmatched boxes · " + row.possible_merges + " possible merges");
     item.append(row.empty ? " · " + row.empty_detections + " boxes on " + row.empty + " empty scenes"
                           : " · no empty scenes tested");
-    item.append(overlapSummary(row));
+    item.append(overlapSummary(row),trackerSummary(row));
     if (pair) item.append(" · same scenes at " + pair.threshold.toFixed(2) +
       " had " + pair.hits + " matches and " + pair.unmatched + " unmatched boxes");
+    if (Number.isInteger(pair?.clear_hits)) item.append(" · at most " + pair.clear_hits +
+      (pair.clear_hits===1 ? " match" : " matches") + " after the same tracker checks");
     if (row.linked) {
       const details = document.createElement("details");
       details.className = "linked-targets";
@@ -540,10 +549,19 @@ function showSceneAudit(audit) {
           "Keeping current matches, recovering every small miss would leave " + bound.after_small +
           " more matches needed. Recovering only larger misses would leave " + bound.after_larger + ".";
         details.append(limit);
+        if (Number.isInteger(bound.clear_joint_max)) {
+          const clear = document.createElement("p");
+          clear.textContent = "After blocking overlapping predictions and frames over capacity, at most " +
+            bound.clear_joint_max + "/" + linked + " linked animals could use distinct detections. " +
+            "Individual limits below can compete for the same box.";
+          details.append(clear);
+        }
       }
       for (const [name,c] of animals) {
         const line = document.createElement("div");
         line.textContent = name + (c.targets ? " · " + c.hits + "/" + c.targets + " matched " : " · no linked reviews");
+        if (c.targets && Number.isInteger(c.clear_eligible))
+          line.append(" · at most " + c.clear_eligible + " after tracker checks");
         if (c.targets && Number.isInteger(c.required)) {
           line.append(" · need " + c.required + " for 70% · missed " + c.small_misses +
             " small and " + c.larger_misses + " larger ");
@@ -619,7 +637,8 @@ function showDetectorValidation(report) {
         " · small " + ratio(v.small_hits,v.small) + " · larger " + ratio(v.larger_hits,v.larger) +
         " · groups of 3+ " + ratio(v.group_hits,v.group_targets) +
         " · empty frames flagged " + ratio(v.empty_flagged,v.empty) +
-        " · " + v.unmatched + " unmatched boxes · " + v.possible_merges + " possible merges" + overlapSummary(v));
+        " · " + v.unmatched + " unmatched boxes · " + v.possible_merges + " possible merges" +
+        overlapSummary(v) + trackerSummary(v));
     }
   }
 }

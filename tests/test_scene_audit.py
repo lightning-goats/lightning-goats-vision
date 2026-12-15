@@ -60,6 +60,29 @@ class SceneTests(unittest.TestCase):
         row = scores([self.box, [30,10,50,30]], [{"box": [10,10,50,30]}])
         self.assertEqual((row["hits"], row["misses"], row["possible_merges"]), (1,1,1))
 
+    def test_tracker_ceiling_matches_fresh_tracker_without_using_truth(self):
+        from tracking import Tracker,Detection
+        from scene_audit import clear_predictions
+        boxes = [self.box,[15,10,35,30],[50,10,70,30]]
+        for group in ([],boxes,boxes[:2],boxes[-1:],boxes*3):
+            detections = [dict(box=b) for b in group]
+            states = Tracker().step("one",0,[Detection(b) for b in group])
+            self.assertEqual(clear_predictions(detections),
+                             [d for d,m in zip(detections,states) if not m.obstructed])
+        row = scores(boxes,[dict(box=b) for b in boxes])
+        self.assertEqual((row["clear_hits"],row["blocked_boxes"],row["hits"]),(1,2,3))
+        row = scores(boxes,[dict(box=b) for b in boxes*3])
+        self.assertEqual((row["clear_hits"],row["blocked_boxes"],row["over_capacity"]),(0,9,1))
+
+    def test_unmatched_prediction_can_block_a_correct_match(self):
+        from scene_audit import linked_summary
+        record = dict(targets=[self.box],frame_size=[80,80])
+        links = {0:("Nova","a",1)}
+        extra = [dict(box=self.box),dict(box=[20,10,40,30])]
+        row = linked_summary([("v1",links,record,extra)])
+        self.assertEqual((row["joint_max"],row["clear_joint_max"]),(1,0))
+        self.assertEqual(row["goats"]["Nova"]["clear_eligible"],0)
+
     def test_overlapping_targets_preserve_assignment_and_separate_background_predictions(self):
         boxes = [self.box,[15,10,35,30],[40,10,60,30]]
         row = scores(boxes,[{"box":self.box},{"box":[30,10,32,15]},{"box":[60,10,70,30]}])

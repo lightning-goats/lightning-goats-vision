@@ -91,6 +91,12 @@ def area(box):
     return (c-a)*(d-b)
 
 
+def overlapping(boxes):
+    """Indices blocked by a neighboring box before motion association."""
+    return {i for i,box in enumerate(boxes)
+            if any(i!=j and iou(box,other)>=.10 for j,other in enumerate(boxes))}
+
+
 def spans_pair(box, previous):
     """One detection covers most of two distinct boxes seen together."""
     inside = []
@@ -177,9 +183,8 @@ class Tracker:
                 raise ValueError("Invalid detection")
         active = {key: track for key,track in self.tracks.items() if tick-track.tick <= 3}
         ids = list(active)
-        blocked = [any(i != j and iou(item.box, other.box) >= .10
-                       for j,other in enumerate(observations))
-                   for i,item in enumerate(observations)]
+        neighbors = overlapping([item.box for item in observations])
+        blocked = [i in neighbors for i in range(len(observations))]
         merged = self.merged(tick, observations, blocked)
         costs = [[1. if merged[i] else cost(active[key], item, tick, self.method, blocked[i]) for key in ids]
                  for i,item in enumerate(observations)]

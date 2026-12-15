@@ -170,9 +170,10 @@ def check(folder):
             print("Omission inspection preserved the scene. Corrected scene left the queue without changing the crop.")
             stats = dict(frames=1,targets=2,small=1,larger=1,small_hits=0,larger_hits=1,
                          hits=1,group_hits=0,group_targets=0,empty=0,empty_flagged=0,
-                         unmatched=1,possible_merges=0,overlap_hits=1,overlap_targets=2,disjoint_predictions=0)
+                         unmatched=1,possible_merges=0,overlap_hits=1,overlap_targets=2,disjoint_predictions=0,
+                         clear_hits=0,blocked_boxes=2,over_capacity=0)
             pair = dict(gained=1,lost=1,both=0,neither=0,baseline=stats,
-                        candidate=stats | dict(small_hits=1,larger_hits=0,unmatched=0))
+                        candidate=stats | dict(small_hits=1,larger_hits=0,unmatched=0,clear_hits=1,blocked_boxes=0))
             jobs = folder/"training"
             jobs.mkdir(exist_ok=True)
             (jobs/"fixture.json").write_text(json.dumps(dict(kind="goat-head",state="completed",
@@ -187,6 +188,8 @@ def check(folder):
                 raise RuntimeError("Misleading paired validation counts")
             if "≥10% IoU 1/2" not in lines[1] or "remaining goats untested" not in lines[2]:
                 raise RuntimeError("Missing overlap support or empty stratum")
+            if "at most 0 matches" not in lines[1] or "at most 1 match before" not in lines[2]:
+                raise RuntimeError("Missing tracker bounds")
             print("Paired detector comparison retained a gain and a loss. Missing negatives marked untested.")
             key = drafts[0]["source"]
             with store.connect() as db:

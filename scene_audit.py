@@ -13,6 +13,7 @@ from detector_audit import match
 from recognition import NAMES, digest
 from crop_queue import review_groups
 from regions import iou
+from tracking import MAX_ANIMALS, overlapping
 
 ROOT = Path(__file__).resolve().parent
 
@@ -31,14 +32,24 @@ def discrepancies(targets, detections):
             "merges":[p["box"] for p in detections if sum(covered(p["box"],t) for t in targets)>=2]}
 
 
+def clear_predictions(detections):
+    """Apply the tracker's first-frame obstruction and capacity checks only."""
+    if len(detections)>MAX_ANIMALS:
+        return []
+    blocked = overlapping([p["box"] for p in detections])
+    return [p for i,p in enumerate(detections) if i not in blocked]
+
+
 def scores(targets, detections):
     errors = discrepancies(targets, detections)
     misses = len(errors["missed"])
-    overlapping = {i+1 for i,t in enumerate(targets)
-                   if any(i!=j and iou(t,other)>=.10 for j,other in enumerate(targets))}
+    occluded = {i+1 for i in overlapping(targets)}
+    clear = clear_predictions(detections)
     return {"frames": 1, "empty": int(not targets), "targets": len(targets),
             "hits": len(targets)-misses, "misses": misses,
-            "overlap_targets":len(overlapping), "overlap_hits":len(overlapping.difference(errors["missed"])),
+            "overlap_targets":len(occluded), "overlap_hits":len(occluded.difference(errors["missed"])),
+            "clear_hits":len(match(targets,clear)), "blocked_boxes":len(detections)-len(clear),
+            "over_capacity":int(len(detections)>MAX_ANIMALS),
             "disjoint_predictions":sum(all(iou(box,t)==0 for t in targets) for box in errors["unmatched"]),
             "unmatched": len(errors["unmatched"]),
             "empty_detections": len(detections) if not targets else 0,
@@ -109,20 +120,23 @@ def reviewed_links(db, record, channel):
 
 def linked_summary(entries):
     """Bound snapshot-only coverage. Never count a shared detection twice."""
-    totals = {name:dict(hits=0,targets=0,missed=[],eligible=0,small_misses=0,
+    totals = {name:dict(hits=0,targets=0,missed=[],eligible=0,clear_eligible=0,small_misses=0,
                         larger_misses=0) for name in NAMES}
     keys = []
-    joint = 0
+    joint = clear_joint = 0
     for version,links,record,boxes in entries:
         targets = record["targets"]
         matched = match(targets,boxes)
         keys.append([version,sorted(links.items()),boxes])
         joint += len(match([targets[i] for i in links],boxes))
+        clear = clear_predictions(boxes)
+        clear_joint += len(match([targets[i] for i in links],clear))
         width,height = record["frame_size"]
         for index,(name,crop,_) in links.items():
             item = totals[name]
             item["targets"] += 1
             item["eligible"] += any(iou(targets[index],p["box"]) >= .50 for p in boxes)
+            item["clear_eligible"] += any(iou(targets[index],p["box"]) >= .50 for p in clear)
             if index in matched:
                 item["hits"] += 1
             else:
@@ -140,7 +154,7 @@ def linked_summary(entries):
     # while the pooled maximum can put surplus hits on the wrong animals.
     minimum = max(required-joint, sum(max(0,c["required"]-c["eligible"]) for c in totals.values()))
     return dict(version=digest(keys), goats=totals, joint_max=joint, required=required,
-                minimum_extra=minimum,
+                minimum_extra=minimum,clear_joint_max=clear_joint,
                 fixed_extra=sum(c["shortfall"] for c in totals.values()),
                 after_small=sum(max(0,c["shortfall"]-c["small_misses"]) for c in totals.values()),
                 after_larger=sum(max(0,c["shortfall"]-c["larger_misses"]) for c in totals.values()))
