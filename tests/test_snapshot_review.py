@@ -102,7 +102,16 @@ class IntakeTest(unittest.TestCase):
                                          Proposal((180, 10, 290, 115), .31)]
             self.assertEqual(pending(store, folder, 11), [])
             self.assertEqual(pending(store, folder, 13), [path])
+            calendar = folder / "recording-days.json"
+            calendar.write_text('{"2026-01-01":"train"}')
             saved = process(store, path, model, threshold=.4)
+            with store.connect() as db:
+                self.assertEqual(db.execute("SELECT split FROM dataset_roles WHERE identifier=?",
+                                            (sha256(raw).hexdigest(),)).fetchone()[0],"train")
+            calendar.write_text('{"2026-01-01":"validation"}')
+            with self.assertRaisesRegex(ValueError,"must remain"):
+                process(store, path, model, threshold=.4)
+            calendar.unlink()
             self.assertEqual(saved["inserted"], 1)
             model.detect.assert_called_once()
             self.assertEqual(model.detect.call_args.kwargs["threshold"], .30)

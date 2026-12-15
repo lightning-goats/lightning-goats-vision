@@ -38,6 +38,15 @@ def process(store, path, detector, threshold):
     if sha256(raw).hexdigest() != checksum:
         raise ValueError("Snapshot no longer matches its capture digest")
     received = datetime.strptime(stamp, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+    calendar = store.path.parent / "recording-days.json"
+    if calendar.is_file():
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        from zoneinfo import ZoneInfo
+        days = json.loads(calendar.read_text())
+        with store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            ensure_roles(db)
+            freeze_receipt(db, days, ZoneInfo("America/Denver"), checksum, received.isoformat())
     with Image.open(BytesIO(raw), formats=["JPEG"]) as source:
         image = source.convert("RGB")
     before = time.monotonic()

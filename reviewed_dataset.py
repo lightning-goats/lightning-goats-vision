@@ -21,10 +21,28 @@ from recognition import SPLITS, digest, split_membership
 FEATURE_VERSION = "center-rgb-grid-v1"
 
 
-def freeze_scene_roles(db, days, zone):
+def ensure_roles(db):
     db.execute("""CREATE TABLE IF NOT EXISTS dataset_roles (
         kind TEXT, identifier TEXT, split TEXT NOT NULL, PRIMARY KEY(kind, identifier)
     )""")
+
+
+def freeze_receipt(db, days, zone, session, received):
+    day = datetime.fromisoformat(received).astimezone(zone).date().isoformat()
+    if day not in days:
+        return
+    if days[day] not in SPLITS:
+        raise ValueError("Invalid day assignment")
+    for kind, identifier in (("day", day), ("session", session)):
+        db.execute("INSERT OR IGNORE INTO dataset_roles VALUES (?, ?, ?)", (kind, identifier, days[day]))
+        role = db.execute("SELECT split FROM dataset_roles WHERE kind=? AND identifier=?",
+                          (kind, identifier)).fetchone()
+        if role["split"] != days[day]:
+            raise ValueError(f"Previously assigned {kind} must remain in {role['split']}")
+
+
+def freeze_scene_roles(db, days, zone):
+    ensure_roles(db)
     # Empty scenes and missed animals may never produce an identity crop.
     # Freeze their receipt roles here without including any pixels in the manifest.
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -37,15 +55,7 @@ def freeze_scene_roles(db, days, zone):
     for query in queries:
         rows = db.execute(query)
         for session, received in rows:
-            day = datetime.fromisoformat(received).astimezone(zone).date().isoformat()
-            if day not in days:
-                continue
-            for kind, identifier in (("day", day), ("session", session)):
-                db.execute("INSERT OR IGNORE INTO dataset_roles VALUES (?, ?, ?)", (kind, identifier, days[day]))
-                role = db.execute("SELECT split FROM dataset_roles WHERE kind=? AND identifier=?",
-                                  (kind, identifier)).fetchone()
-                if role["split"] != days[day]:
-                    raise ValueError(f"Previously assigned {kind} must remain in {role['split']}")
+            freeze_receipt(db, days, zone, session, received)
 
 
 def snapshot(store, days, timezone):

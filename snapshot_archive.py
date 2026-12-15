@@ -39,7 +39,7 @@ def describe(path, oldest):
             "session": checksum}
 
 
-def listing(root, offset):
+def listing(root, offset, include=None):
     if not 0 <= offset <= 1_000_000:
         raise ValueError("Invalid offset")
     folder = root / "recordings" / "instar"
@@ -50,7 +50,7 @@ def listing(root, offset):
             info = describe(path, oldest)
         except (ValueError, OSError):
             continue
-        if info:
+        if info and (include is None or include(info)):
             files.append(info)
         if len(files) > offset + PAGE_SIZE:
             break
@@ -146,11 +146,38 @@ def drafts(db, root, items):
     return result
 
 
-def review_listing(store, offset):
-    page = listing(store.path.parent, offset)
+def review_listing(store, offset, mode="all"):
+    from zoneinfo import ZoneInfo
+
+    if mode not in ("all","misses"):
+        raise ValueError("Invalid still filter")
     with store.connect() as db:
+        db.execute("BEGIN")
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        reviewed = "scene_reviews" in tables
+        zone = ZoneInfo("America/Denver")
+
+        def needs_check(item):
+            if not {"snapshot_runs","dataset_roles"} <= tables:
+                return False
+            day = datetime.fromisoformat(item["received"]).astimezone(zone).date().isoformat()
+            session = item["session"]
+            row = db.execute("""SELECT 1 FROM snapshot_runs r
+                JOIN dataset_roles s ON s.kind='session' AND s.identifier=r.checksum AND s.split='train'
+                JOIN dataset_roles d ON d.kind='day' AND d.identifier=? AND d.split='train'
+                WHERE r.checksum=? AND json_extract(report,'$.received')=?
+                  AND json_extract(report,'$.channel')=?
+                  AND json_extract(report,'$.proposals')=0""",
+                (day,session,item["received"],item["channel"])).fetchone()
+            if not row:
+                return False
+            latest = reviewed and db.execute("""SELECT json_extract(record,'$.state') FROM scene_reviews
+                WHERE session=? ORDER BY revision DESC LIMIT 1""",(session,)).fetchone()
+            return not latest or latest[0] == "unreviewed"
+
+        page = listing(store.path.parent, offset, needs_check if mode == "misses" else None)
+        page["mode"] = mode
         available = drafts(db, store.path.parent, page["items"])
-        reviewed = db.execute("SELECT 1 FROM sqlite_master WHERE name='scene_reviews'").fetchone()
         for item in page["items"]:
             row = reviewed and db.execute("""SELECT json_extract(record, '$.state') FROM scene_reviews
                 WHERE session=? ORDER BY revision DESC LIMIT 1""", (item["session"],)).fetchone()

@@ -3,6 +3,7 @@
 (() => {
   const browser = byId("still-browser");
   const select = byId("still-choice");
+  const filter = byId("still-filter");
   const message = byId("still-message");
   const canvas = byId("still-canvas");
   const ctx = canvas.getContext("2d");
@@ -58,6 +59,7 @@
     byId("still-newer").disabled = busy || !canGoBack;
     byId("still-older").disabled = busy || !more;
     byId("still-refresh").disabled = busy;
+    filter.disabled = busy || dirty || !!drag || !!box;
     select.disabled = busy || !select.length;
     conditions.disabled = busy || !source;
     byId("still-add").disabled = busy || !box || !!drag;
@@ -113,7 +115,10 @@
     message.textContent = "Loading saved still…";
     try {
       if (page !== undefined) {
-        const {data} = await get("/api/stills?offset=" + page, {signal: AbortSignal.timeout(4000)});
+        select.replaceChildren();
+        more = canGoBack = false;
+        const {data} = await get("/api/stills?offset=" + page + "&mode=" + filter.value, {signal: AbortSignal.timeout(4000)});
+        if (filter.value === "misses" && data.mode !== "misses") throw new Error("Filter unavailable");
         select.replaceChildren(...data.items.map(item =>
           new Option(new Date(item.received).toLocaleString() + " · Channel " + item.channel +
             (item.draft ? " · Draft available" : item.scene !== "unreviewed" ? " · " + item.scene : ""), item.id)));
@@ -123,7 +128,7 @@
         next = page + data.items.length;
       }
       if (!select.length) {
-        message.textContent = "No saved stills on this page.";
+        message.textContent = filter.value === "misses" ? "No unreviewed training stills with zero detections on this page." : "No saved stills on this page.";
         return;
       }
       const image = new Image();
@@ -139,7 +144,9 @@
       canvas.height = image.naturalHeight;
       canvas.hidden = false;
       draw();
-      message.textContent = "Saved still · Dell receipt time shown above. Select one goat at a time.";
+      message.textContent = filter.value === "misses" ?
+        "No detections. Check behind mesh and along both edges before confirming an empty scene." :
+        "Saved still · Dell receipt time shown above. Select one goat at a time.";
     } catch {
       message.textContent = "Image unavailable or busy. Refresh to retry.";
     } finally {
@@ -254,7 +261,9 @@
       loadSummary();
       dirty = false;
       reset();
-      message.textContent = "Scene saved. Identity reviews are unchanged.";
+      message.textContent = filter.value === "misses" && state !== "unreviewed" ?
+        "Scene saved. Refresh to remove reviewed stills from this list." :
+        "Scene saved. Identity reviews are unchanged.";
     } catch {
       message.textContent = "Save unconfirmed. Reload the scene to verify.";
     } finally {
@@ -266,6 +275,10 @@
   byId("scene-empty").onclick = () => saveScene("empty");
   byId("scene-clear").onclick = () => saveScene("unreviewed");
 
+  filter.addEventListener("change", () => {
+    if (filter.value === "misses") editor.open = true;
+    load(0);
+  });
   byId("still-refresh").addEventListener("click", () => load(0));
   byId("still-newer").addEventListener("click", () => load(previous));
   byId("still-older").addEventListener("click", () => load(next));
@@ -274,6 +287,13 @@
   browser.addEventListener("toggle", () => { if (browser.open && !source) load(0); });
   function openLink() {
     if (location.hash === "#stills") browser.open = true;
+    if (location.hash !== "#misses") return;
+    browser.open = true;
+    browser.scrollIntoView();
+    if (filter.disabled || busy || dirty || drag || box) return;
+    filter.value = "misses";
+    editor.open = true;
+    load(0);
   }
   window.addEventListener("hashchange", openLink);
   openLink();

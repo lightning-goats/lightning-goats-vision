@@ -127,6 +127,47 @@ class StillArchiveTest(TestCase):
         self.route = "/api/stills/" + self.frame(self.now-timedelta(days=8)).name + "/scene"
         self.assertEqual(self.post(edit)[0], 404)
 
+    def test_misses_only_include_matching_unreviewed_training_receipts(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        session = sha256(self.data).hexdigest()
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        received = self.now.isoformat()
+        query = "/api/stills?mode=misses"
+        def items():
+            code, _, raw = dispatch(self.store, "GET", query)
+            self.assertEqual(code, 200)
+            return json.loads(raw)["items"]
+        self.assertFalse(items())
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"train"},zone,session,received)
+            db.execute("CREATE TABLE snapshot_runs(checksum TEXT PRIMARY KEY,report TEXT)")
+            db.execute("INSERT INTO snapshot_runs VALUES (?,?)",(session,json.dumps({
+                "channel":13, "received":received, "proposals":0})))
+        self.frame(self.now + timedelta(seconds=1))
+        from unittest.mock import patch
+        with patch("snapshot_archive.cutoff",return_value=self.now.timestamp()+10):
+            self.assertFalse(items())
+        with patch("snapshot_archive.PAGE_SIZE",1):
+            self.assertEqual([item["id"] for item in items()],[self.path.name])
+        self.route += "/scene"
+        self.assertEqual(self.post({"state":"empty","boxes":[],"revision":0})[0],200)
+        self.assertFalse(items())
+        self.assertEqual(self.post({"state":"unreviewed","boxes":[],"revision":1})[0],200)
+        self.assertEqual(len(items()),1)
+        for kind in ("session","day"):
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind=?",(kind,))
+            self.assertFalse(items())
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='train'")
+        with self.store.connect() as db:
+            db.execute("UPDATE snapshot_runs SET report=json_set(report,'$.proposals',1)")
+        self.assertFalse(items())
+        self.assertEqual(dispatch(self.store,"GET","/api/stills?mode=typo")[0],400)
+
     def test_draft_requires_both_training_roles_and_explicit_save(self):
         from PIL import Image
         from zoneinfo import ZoneInfo

@@ -60,6 +60,7 @@
 <summary>Choose a goat from saved camera stills</summary>
 <p>Drag a box around one goat. Open the crop in Dataset review to give it a name or mark it unknown.</p>
 <div class="queue-bar">
+<label>Show <select id="still-filter"><option value="all">All saved stills</option><option value="misses">Training stills with no detections</option></select></label>
 <button id="still-newer" disabled>Newer</button>
 <select id="still-choice" aria-label="Snapshot receipt time" disabled></select>
 <button id="still-older" disabled>Older</button>
@@ -90,6 +91,7 @@
 <p id="dataset-status" role="status"></p><div id="conflicts" hidden></div>
 <div id="progress"></div><p id="storage"></p>
 <h3>Detector checks on training scenes</h3>
+<a href="#misses">Check training stills with no detections</a>
 <p id="scene-audit" role="status">Checking reviewed scenes…</p>
 <ul id="scene-results"></ul></section>
 <section id="replay"><h2>Replay preview <span class="badge">SIMULATION</span></h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>
