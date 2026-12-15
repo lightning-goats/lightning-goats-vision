@@ -34,8 +34,12 @@ def discrepancies(targets, detections):
 def scores(targets, detections):
     errors = discrepancies(targets, detections)
     misses = len(errors["missed"])
+    overlapping = {i+1 for i,t in enumerate(targets)
+                   if any(i!=j and iou(t,other)>=.10 for j,other in enumerate(targets))}
     return {"frames": 1, "empty": int(not targets), "targets": len(targets),
             "hits": len(targets)-misses, "misses": misses,
+            "overlap_targets":len(overlapping), "overlap_hits":len(overlapping.difference(errors["missed"])),
+            "disjoint_predictions":sum(all(iou(box,t)==0 for t in targets) for box in errors["unmatched"]),
             "unmatched": len(errors["unmatched"]),
             "empty_detections": len(detections) if not targets else 0,
             "possible_merges": len(errors["merges"])}

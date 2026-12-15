@@ -493,6 +493,14 @@ function showConflicts(data) {
   }
 }
 
+function overlapSummary(row) {
+  if (!Number.isInteger(row.overlap_targets)) return "";
+  const ratio = (n,d) => d ? n + "/" + d : "untested";
+  return " · marked goats overlapping another at ≥10% IoU " + ratio(row.overlap_hits,row.overlap_targets) +
+    " · remaining goats " + ratio(row.hits-row.overlap_hits,row.targets-row.overlap_targets) +
+    " · " + row.disjoint_predictions + " predictions clear of all marked goats";
+}
+
 function showSceneAudit(audit) {
   byId("scene-results").replaceChildren();
   byId("scene-audit").textContent = !audit ? "Scene results unavailable" : !audit.scored
@@ -508,6 +516,7 @@ function showSceneAudit(audit) {
       row.unmatched + " unmatched boxes · " + row.possible_merges + " possible merges");
     item.append(row.empty ? " · " + row.empty_detections + " boxes on " + row.empty + " empty scenes"
                           : " · no empty scenes tested");
+    item.append(overlapSummary(row));
     if (pair) item.append(" · same scenes at " + pair.threshold.toFixed(2) +
       " had " + pair.hits + " matches and " + pair.unmatched + " unmatched boxes");
     if (row.linked) {
@@ -610,7 +619,7 @@ function showDetectorValidation(report) {
         " · small " + ratio(v.small_hits,v.small) + " · larger " + ratio(v.larger_hits,v.larger) +
         " · groups of 3+ " + ratio(v.group_hits,v.group_targets) +
         " · empty frames flagged " + ratio(v.empty_flagged,v.empty) +
-        " · " + v.unmatched + " unmatched boxes · " + v.possible_merges + " possible merges");
+        " · " + v.unmatched + " unmatched boxes · " + v.possible_merges + " possible merges" + overlapSummary(v));
     }
   }
 }

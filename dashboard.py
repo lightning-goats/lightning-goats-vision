@@ -108,11 +108,20 @@ def detector_comparison(folder):
                     "frames","targets","hits","unmatched","small","small_hits","larger","larger_hits",
                     "group_hits","group_targets","empty","empty_flagged","possible_merges")}
                 row = pair[side]
+                extra = ("overlap_hits","overlap_targets","disjoint_predictions")
+                if any(k in data[side] for k in extra):
+                    row.update({k:count(data[side],k) for k in extra})
+                    if (row["overlap_hits"]>row["overlap_targets"] or row["overlap_hits"]>row["hits"]
+                            or row["overlap_targets"]-row["overlap_hits"]>row["targets"]-row["hits"]
+                            or row["disjoint_predictions"]>row["unmatched"]):
+                        raise ValueError("Inconsistent overlap totals")
                 if (row["hits"]!=pair["both"]+pair["lost" if side=="baseline" else "gained"]
                         or row["targets"]!=sum(pair[k] for k in ("gained","lost","both","neither"))
                         or row["targets"]!=row["small"]+row["larger"]
                         or row["hits"]!=row["small_hits"]+row["larger_hits"]):
                     raise ValueError("Inconsistent paired totals")
+            if pair["baseline"].get("overlap_targets")!=pair["candidate"].get("overlap_targets"):
+                raise ValueError("Different overlap cohorts")
             result[layout] = pair
         return result
     except (OSError,ValueError,KeyError,TypeError,AttributeError):

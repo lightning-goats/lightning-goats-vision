@@ -60,6 +60,13 @@ class SceneTests(unittest.TestCase):
         row = scores([self.box, [30,10,50,30]], [{"box": [10,10,50,30]}])
         self.assertEqual((row["hits"], row["misses"], row["possible_merges"]), (1,1,1))
 
+    def test_overlapping_targets_preserve_assignment_and_separate_background_predictions(self):
+        boxes = [self.box,[15,10,35,30],[40,10,60,30]]
+        row = scores(boxes,[{"box":self.box},{"box":[30,10,32,15]},{"box":[60,10,70,30]}])
+        self.assertEqual((row["overlap_hits"],row["overlap_targets"],row["hits"]),(1,2,1))
+        self.assertEqual((row["unmatched"],row["disjoint_predictions"]),(2,1))
+        self.assertEqual(scores([], [{"box":self.box}])["disjoint_predictions"],1)
+
     def test_paired_view_counts_boundary_losses_and_rejects_reserved_days(self):
         from scene_audit import paired_views
         other = [70,10,90,30]

@@ -147,7 +147,13 @@ class FeatureTests(TestCase):
             report = detector_comparison(root)
             self.assertEqual(report["tiled"]["candidate"]["hits"],1)
             self.assertEqual(report["full"]["candidate"]["unmatched"],0)
+            self.assertEqual(report["full"]["candidate"]["overlap_targets"],0)
+            self.assertEqual(report["tiled"]["candidate"]["disjoint_predictions"],0)
             self.assertNotIn("private",json.dumps(report))
+            job["validation"]["tiled"]["candidate"]["overlap_targets"]=1
+            path.write_text(json.dumps(job))
+            self.assertIsNone(detector_comparison(root))
+            job["validation"]["tiled"]["candidate"]["overlap_targets"]=0
             job["validation"]["tiled"]["lost"]=4
             path.write_text(json.dumps(job))
             self.assertIsNone(detector_comparison(root))
