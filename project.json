@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-15T21:32:41+00:00",
-  "summary": "179 tests passed · CUDA feature check passed · one scene needs review · public labels disabled",
+  "updated": "2026-12-15T21:35:30+00:00",
+  "summary": "180 tests passed · inspect possible missing goats in the still browser · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Resolve the possible missing goat behind the mesh. Collect independent validation examples before comparing the goat classifier with the original detector off-air."
+  "next": "Inspect the two pink outlines behind the mesh in the possible omissions filter. Check the separate right-side draft for overlapping goats near the gate."
 }

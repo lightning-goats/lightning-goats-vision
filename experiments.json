@@ -3354,5 +3354,17 @@
     "result": "Two overlapping manual Dexter selections on one image had no overlap with the approved scene boxes. The detector job rejected the inconsistency. Both same-name selections are held out of identity training. All 179 tests passed in the two project environments.",
     "decision": "Preserve both histories and keep that scene out of fitting until the operator resolves the discrepancy.",
     "next": "Confirm the missing animal and duplicate selections. Continue independent training and validation preparation."
+  },
+  {
+    "id": "m2-omission-guides-e781b1a",
+    "title": "Inspect possible missing goats in the still browser",
+    "timestamp": "2026-12-15T21:35:20Z",
+    "revision": "e781b1a",
+    "status": "LAN filter and isolated Firefox passed",
+    "recipe": "Run browser_drafts.py under a limited local scope. Open /#omissions on the dashboard and compare the listing with the detector consistency check.",
+    "input": "Synthetic empty review with a named crop outside the scene. One real training image with two conflicting crop selections.",
+    "result": "Firefox opened the intended crop without changing the exported scene. Adding the missing synthetic box cleared the warning without editing the crop. Live dashboard found one scene and two guides. 180 tests passed in both environments.",
+    "decision": "Keep guides separate from saved rectangles and the duplicate identity decision. Live labels unchanged. One new right-side training draft requires checking for overlap at the gate.",
+    "next": "Inspect the highlighted area behind the mesh and review the right-side draft separately."
   }
 ]
