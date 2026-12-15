@@ -26,6 +26,8 @@ LABELS = NAMES + ("Unknown", "Not a goat", "Defer")
 FIXTURE = {"id": "synthetic-track-1-frame-0", "source": "synthetic",
            "session": "deterministic-replay-v1", "track": 1, "frame": 0}
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+          "/laptop": ("laptop.html", "text/html"), "/laptop.js": ("laptop.js", "text/javascript"),
+          "/comparison.js": ("comparison.js", "text/javascript"),
           "/stills.js": ("stills.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
 
@@ -301,6 +303,8 @@ def dispatch(store, method, target, body=b"", tick=0):
             return json_response(200, replay(tick))
         if path == "/api/review":
             return json_response(200, store.review())
+        if path == "/api/review/export":
+            return json_response(200, store.export_fixture())
         if path == "/api/project":
             return json_response(200, json.loads((ROOT / "project.json").read_text()))
         if path == "/api/experiments":

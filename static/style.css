@@ -79,3 +79,6 @@ details { margin-top:12px; }
 #conflicts { padding:0 0 18px; }
 #conflicts button { margin:0 10px 10px 0; }
 #conflicts img { width:128px; height:100px; display:block; object-fit:contain; margin-bottom:8px; }
+#run-grid img { display:block; margin-top:6px; max-width:100%; }
+#outcome { color:#e6ca80; overflow-wrap:anywhere; }
+#check { background:#344e3b; border-color:#69896c; }

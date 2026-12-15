@@ -54,6 +54,8 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(undo(2)[1]["label"], "Cosmo")
         self.assertEqual(edit("Nova", 3)[0], 200)
         resumed = Store(self.path).export_fixture()
+        self.assertEqual(self.route("GET", "/api/review/export"), (200, resumed))
+        self.assertEqual(self.route("POST", "/api/review/export", {"label": "Cosmo"})[0], 404)
         self.assertEqual(resumed["samples"][0]["label"], "Nova")
         self.assertEqual(resumed["samples"][0]["revision"], 4)
         self.assertFalse(resumed["training_eligible"])
@@ -95,7 +97,8 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(export, self.store.crops.export())
 
     def test_routes(self):
-        for path in ["/", "/app.js", "/style.css", "/api/project", "/api/preview"]:
+        for path in ["/", "/app.js", "/style.css", "/api/project", "/api/preview",
+                     "/laptop", "/comparison.js", "/laptop.js"]:
             self.assertEqual(self.route("GET", path)[0], 200)
         self.assertEqual(self.route("POST", "/api/review", {"label": "Invalid", "revision": 0})[0], 400)
         self.assertEqual(self.route("POST", "/api/experiments")[0], 404)

@@ -32,7 +32,14 @@ Dell port, then restart the dashboard. Verify preview updates, save a
 synthetic label, reopen the tunnel and confirm its revision persists.
 Open two tabs at the same revision and confirm a stale edit reports a
 conflict. Direct LAN access was confirmed on the development laptop.
-The correction, conflict and reconnect checks still need laptop verification.
+Open **Laptop check** (`/laptop`) on the development laptop and select
+**Run review check**. The check uses the shared synthetic fixture,
+two imported [demo runs](M3.md), their stored source tiles and a new
+event-stream connection. It never edits recording labels. Look for
+the final revision and examine the Nova → Cosmo example beside the
+second run. Record which device was used and whether images appeared.
+The check closes and opens the browser replay connection. A separate
+network outage test is needed to verify recovery from unexpected loss.
 
 ## Broadcast baseline
 

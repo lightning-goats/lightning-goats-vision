@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laptop review check · Lightning Goats</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/comparison.js" defer></script>
+<script src="/laptop.js" defer></script>
+</head>
+<body>
+<main>
+<header><a href="/">Back to the dashboard</a>
+<h1>Laptop review check</h1><span class="badge">SIMULATION</span></header>
+<section>
+<h2>Verify review and reconnect</h2>
+<p>This check changes the shared synthetic example only. It labels the example Cosmo, corrects it to Nova, tests a conflicting edit, undoes the correction and reapplies it. It reconnects this browser’s replay feed and checks the saved export.</p>
+<p>The two example runs use colored tiles for source images. They work with the camera offline.</p>
+<button type="button" id="check">Run review check</button>
+<ol id="steps"></ol><strong role="status" id="outcome">Ready</strong>
+</section>
+<section id="comparison" hidden>
+<h2>Compare synthetic runs</h2>
+<p>The first run shows a wrong name. Compare it with the withheld names in the other run.</p>
+<select hidden id="run-left" aria-label="First run"></select>
+<select hidden id="run-right" aria-label="Second run"></select>
+<p id="comparison-state"></p><div id="run-grid"></div>
+</section>
+</main>
+</body>
+</html>
