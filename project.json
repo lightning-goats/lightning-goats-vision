@@ -1,13 +1,13 @@
 {
-  "updated": "2026-12-15T22:08:11+00:00",
-  "summary": "197 tests passed · six synthetic identity comparisons available · sustained identity errors remain · public labels disabled",
+  "updated": "2026-12-15T22:11:48+00:00",
+  "summary": "202 tests passed · 60.5% synthetic coverage at both display sizes · incorrect names still possible under sustained errors · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · First capture and GPU import pairs within lag target. CPU throttle counters rose in 7/12 idle and 9/12 GPU import intervals. Wall power and sustained tracking unverified.",
     "M2 · 19 scenes reviewed. CUDA matched 26/60, including 2/21 small goats and 7/17 overlapping goats. One legacy import matched 3/3. One scene lacks predictions. Empty-scene testing pending.",
-    "M3 · Archive 9dcbea4d holds 70 named reviews and one Unknown. 69 usable named inputs. Two overlapping pairs await review.",
-    "M4 · Revised gate suppressed two synthetic errors. Ten wrong updates still caused 1 s of wrong naming. Changes in occupancy took three extra updates. Merged entry and real crossings remain unresolved.",
-    "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
+    "M3 · Archive 4fef475e holds 71 named reviews and one Unknown. 70 usable named inputs. Two overlapping pairs await review.",
+    "M4 · Revised gate suppressed two synthetic errors. Ten wrong updates still caused 1 s of wrong naming. Zero of 30 crowd observations named in the crossing window. Recorded crossings pending.",
+    "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
     "M8 · Both sizes retained all 42 names and matched synthetic scores in crossing replay. No verified upstream totals, agreed start date or OBS preview yet."
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Verify the observation after 22:57 UTC. Review the three training drafts, two overlapping pairs and the possible scene omission. Independent validation and empty scenes still needed."
+  "next": "Measure reasons for withheld tags in crowded scenes. Review the three training drafts and two ambiguous pairs. Check the long observation after 22:57 UTC."
 }
