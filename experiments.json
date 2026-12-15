@@ -1431,5 +1431,17 @@
     "result": "At 0.60 similarity and 0.08 margin, the ordinary model named all five correctly. Omitting Nova caused a false Cosmo label. At 0.98 and 0.12 all five omissions were rejected but the ordinary model also withheld Nova. Firefox showed all ten trials and decoded the linked source tile.",
     "decision": "Keep synthetic and field evidence separate. Compare unfamiliar rejection with coverage on known goats. Missing features never count as successful crop rejections.",
     "next": "Repeat with independently reviewed validation days and additional ambiguous examples. Do not select a live model from this fixture."
+  },
+  {
+    "id": "m3-training-coverage",
+    "title": "Position and context in camera training views",
+    "timestamp": "2026-12-15T20:17:01Z",
+    "status": "training-only association check",
+    "recipe": "Run reviewed_dataset.py with --extract and --backup, then shortcut_audit.py on the export directory. Compare same-goat and other-goat distances within another receipt. See M3.md for weighting.",
+    "revision": "98677d0",
+    "input": "Export 5129305b. 43 named camera views from 14 receipts on one day after excluding a repeated view and two retained archived crops. No evaluation pixels.",
+    "result": "Only one center in the right third. All nine Dexter camera views were centered in the middle third. Matched position favored the same goat 58.48% over 332 comparisons. Surrounding RGB favored it 51.25% over 286 comparisons. The earlier 38-view snapshot showed the same right-side gap. Firefox verified the table and stale flag.",
+    "decision": "Target missing positions and hours. These correlated comparisons cannot establish recognition accuracy or reliance on background. Never assign names from location.",
+    "next": "Check new camera receipts for right-side targets, collect additional days and test background dependence on independent validation data."
   }
 ]
