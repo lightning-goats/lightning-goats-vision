@@ -11,6 +11,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 MAX_SNAPSHOT = 16 * 1024
 ASSETS = {"/overlay.js": ("overlay.js", "text/javascript"),
+          "/transport.js": ("transport.js", "text/javascript"),
           "/overlay.css": ("overlay.css", "text/css")}
 
 
