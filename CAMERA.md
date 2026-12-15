@@ -81,7 +81,9 @@ one request immediately if collection is permitted.
 
 The separate review importer checks every ten minutes. It takes the newest
 pending image first. With OBS running, it processes one saved image per
-invocation on the GPU. With OBS closed, it can process up to six.
+invocation on the GPU. A scheduled wakeup during OBS within ten
+minutes of a completed import retains the previous status and skips
+inference. With OBS closed, it can process up to six.
 The importer uses the isolated GPU environment
 and verifies CUDA convolution events in the first pass. Failure leaves
 the image pending for a later attempt. See **Roadmap and operations** for

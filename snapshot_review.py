@@ -131,6 +131,15 @@ class SnapshotGuard:
             raise Deferred("disabled")
 
 
+def recent_success(path, now):
+    try:
+        record = json.loads(path.read_text())
+        age = (now - datetime.fromisoformat(record["updated"])).total_seconds()
+        return record.get("state") == "processed" and 0 <= age < 600
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
@@ -149,6 +158,9 @@ def main():
         raise Deferred("disabled")
     if args.idle_only and obs_running():
         raise Deferred("waiting for OBS to close")
+    if args.scheduled and obs_running() and recent_success(STATUS, datetime.now(UTC)):
+        print("Skipping early timer after recent GPU import")
+        return
     config = json.loads(args.config.read_text())
     store = Store(ROOT / config["database"], config)
     channel = json.loads(SETTINGS.read_text())["channel"]

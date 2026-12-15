@@ -13,6 +13,22 @@ available = all(find_spec(name) for name in ("PIL", "numpy", "onnxruntime"))
 
 @unittest.skipUnless(available, "Install detector.lock for camera sample intake tests")
 class IntakeTest(unittest.TestCase):
+    def test_scheduled_import_skips_extra_timer_during_stream(self):
+        from datetime import UTC, datetime, timedelta
+        import snapshot_review as worker
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "status.json"
+            now = datetime.now(UTC)
+            path.write_text('{"state":"processed","updated":"' + now.isoformat() + '"}')
+            self.assertTrue(worker.recent_success(path, now + timedelta(seconds=599)))
+            self.assertFalse(worker.recent_success(path, now + timedelta(seconds=600)))
+            with patch.object(worker, "STATUS", path), patch.object(worker, "Store") as store, \
+                    patch.object(worker, "collection_allowed", return_value=True), \
+                    patch.object(worker, "obs_running", return_value=True), patch("builtins.print"), \
+                    patch("sys.argv", ["snapshot_review.py", "--scheduled"]):
+                worker.main()
+                store.assert_not_called()
+
     def test_active_obs_permits_one_guarded_gpu_image_newest_first(self):
         import snapshot_review as worker
         with tempfile.TemporaryDirectory() as folder:
@@ -24,7 +40,8 @@ class IntakeTest(unittest.TestCase):
             new = Path(folder) / "new.jpg"
             for path in (old, new):
                 path.touch()
-            with patch.object(worker, "SETTINGS", config), patch.object(worker, "Store"), \
+            with patch.object(worker, "SETTINGS", config), patch.object(worker, "STATUS", Path(folder)/"missing"), \
+                    patch.object(worker, "Store"), \
                     patch.object(worker, "collection_allowed", return_value=True), \
                     patch.object(worker, "obs_running", return_value=True), \
                     patch.object(worker, "pending", return_value=[old,new]), \
