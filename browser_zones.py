@@ -1,6 +1,7 @@
 """Offline Firefox pixel checks for moving, missing and delayed scene exclusions."""
 
 import argparse
+import base64
 import json
 import sys
 import time
@@ -230,10 +231,13 @@ def shutdown_trials(base, folder):
     def js(code):
         return request(base+"/execute/sync","POST",{"script":code,"args":[]})["value"]
 
-    for size in [(500,506),(1920,1166),(500,506)]:
+    for index,size in enumerate([(500,506),(1920,1166),(500,506)]):
         request(base+"/window/rect","POST",dict(zip(["width","height"],size)))
         op=port()
-        with process([sys.executable,'overlay.py','--demo','--geometry',str(path),'--port',str(op)]) as server:
+        command = [sys.executable,'overlay.py','--demo','--geometry',str(path),'--port',str(op)]
+        if index:
+            command.append("--demo-scores")
+        with process(command) as server:
             root=f"http://127.0.0.1:{op}"
             wait_for(lambda:request(root+"/geometry"),"no overlay")
             request(base+"/url","POST",{"url":root+"/"})
@@ -253,11 +257,16 @@ def shutdown_trials(base, folder):
                 if(args[0]==='SIMULATION · PRIVATE'){
                   if(seen && !named && !window.emptyAt) window.emptyAt=Date.now();
                   if(named) {window.lastName=Date.now(); seen=true; window.emptyAt=null;}
-                } else named=true;
+                } else {
+                  named=true;
+                  if(args[0].includes(' sats')) window.sawScore=true;
+                }
                 return result;
               };
             """)
             wait_for(lambda:js('return !!window.lastName && !window.emptyAt'),"no tags")
+            if index:
+                wait_for(lambda:js("return !!window.sawScore"), "no preview score")
             killed=time.time_ns()//1000000
             server.terminate()
             server.wait(timeout=5)
@@ -267,13 +276,14 @@ def shutdown_trials(base, folder):
               for(let i=3;i<data.length;i+=4) if(data[i]) throw Error("unexpected ink");
               return [innerWidth,innerHeight,window.lastName,window.emptyAt];""")
             delay=timing[-1]-killed
-            print(json.dumps({"viewport":timing[:2],"clear_ms":delay}),flush=True)
+            print(json.dumps({"viewport":timing[:2],"clear_ms":delay,"scores":bool(index)}),flush=True)
             if not 0 <= delay < 1000:
                 raise RuntimeError("Clear outside the one-second target")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
     parser.add_argument("--geometry", type=Path, default=ROOT/"overlay_geometry.example.json")
     args = parser.parse_args()
@@ -288,7 +298,7 @@ def main():
         page = Path(folder)/"zones.html"
         renderer = (ROOT/"overlay_static/overlay.js").read_text()
         page.write_text('<!doctype html><meta charset="utf-8"><canvas></canvas><script>' +
-                        renderer + HARNESS + MOTION + '</script>')
+                        renderer + HARNESS + MOTION + (ROOT/"tests/score_replay.js").read_text() + '</script>')
         wait_for(lambda: request(driver+"/status"), "Firefox unavailable")
         caps = {"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"]}}
         session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
@@ -300,10 +310,15 @@ def main():
                 return
             for size in ((512,288),(1920,1080)):
                 data = request(base+"/execute/sync","POST",{"args":size,
-                    "script":"try {return window.exercise(...arguments)} catch(e) {return {error:String(e)}}"})
+                    "script":"try {return {zones:window.exercise(...arguments), scores:window.scoreReplay(...arguments)}} catch(e) {return {error:String(e)}}"})
                 if "error" in data["value"]:
                     raise RuntimeError(data["value"]["error"])
                 print(json.dumps(data["value"]),flush=True)
+                if args.save_examples:
+                    uri = request(base+"/execute/sync","POST",{"args":[],
+                        "script":"return document.querySelector('canvas').toDataURL()"})["value"]
+                    (ROOT/"local"/f"score-example-{size[0]}.png").write_bytes(
+                        base64.b64decode(uri.split(",",1)[1],validate=True))
             shutdown_trials(base, folder)
         finally:
             request(base,"DELETE")

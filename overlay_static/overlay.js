@@ -13,6 +13,50 @@ let active;
 let expiryTimer;
 let positions = new Map();
 
+const goatNames = new Map([...palette.keys()].map(name => [name.toLowerCase(),name]));
+let latestScores;
+
+function previewScores(data, now) {
+  // The real output has no score input until upstream reconciliation and sign-off.
+  if (!preview || data?.version !== 1 ||
+      ![data.revision,data.start_ms,data.generated_ms,data.expires_ms]
+        .every(v => Number.isSafeInteger(v) && v >= 0) ||
+      data.start_ms > data.generated_ms || data.generated_ms > now ||
+      data.expires_ms <= now || data.expires_ms - data.generated_ms > 60000 ||
+      !data.sats || typeof data.sats !== "object" || Array.isArray(data.sats) ||
+      !Object.entries(data.sats).every(([id,v]) => goatNames.has(id) &&
+        (v === null || (Number.isSafeInteger(v) && v >= 0)))) return;
+  if (latestScores && data.revision <= latestScores.revision) {
+    if (data.revision === latestScores.revision &&
+        JSON.stringify(data) !== JSON.stringify(latestScores)) return;
+    return latestScores.expires_ms > now ? latestScores : undefined;
+  }
+  latestScores = data;
+  return data;
+}
+
+// Place every name before considering extra text. Expansion preserves the pointer
+// and fits around all other name tags, previous expansions and protected graphics.
+function expandTag(tag, blocked, width, scores) {
+  const {track,bounds} = tag;
+  if (!scores || goatNames.get(track.goat_id) !== track.name) return track.name;
+  const amount = scores.sats[track.goat_id];
+  if (amount == null) return track.name;
+  const label = track.name + " · ⚡ " + amount.toLocaleString("en-US") + " sats";
+  const w = ctx.measureText(label).width + 18;
+  const [x,y,base,h] = bounds;
+  let left = 1, right = width - 1;
+  for (const other of blocked) {
+    if (other === bounds || other[1] >= y+h || other[1]+other[3] <= y) continue;
+    if (other[0] >= x+base) right = Math.min(right,other[0]-1);
+    else left = Math.max(left,other[0]+other[2]+1);
+  }
+  if (right-left < w) return track.name;
+  bounds[0] = Math.max(left,Math.min(right-w,x+(base-w)/2));
+  bounds[2] = w;
+  return label;
+}
+
 function clear() {
   clearTimeout(expiryTimer);
   active = undefined;
@@ -41,6 +85,7 @@ function accept(packet) {
   } else {
     if (ordering && packet.epoch_ms <= ordering.epoch_ms) return;
     clear();
+    latestScores = undefined;
   }
   ordering = packet;
   // Consume this sequence even if its transient exclusions are unusable.
@@ -56,7 +101,8 @@ function accept(packet) {
     ids.add(track.id);
     names.add(track.name);
   }
-  active = {...packet, reserved, deadline: performance.now() + Math.min(850, packet.expires_ms - now)};
+  active = {...packet, reserved, scores: previewScores(packet.scores, now),
+    deadline: performance.now() + Math.min(850, packet.expires_ms - now)};
   clearTimeout(expiryTimer);
   const accepted = active;
   if (!packet.tracks.length) positions.clear();
@@ -99,6 +145,9 @@ function renderFrame(timestamp) {
       [x * width - 2, y * height - 2, w * width + 4, h * height + 4]);
     const size = Math.max(12, Math.min(28, Math.round(width / 70)));
     const occupied = new Map();
+    const tags = [];
+    const pointer = 6;
+    if (preview) blocked.push([4,4,179,30]);
     ctx.font = `bold ${size}px system-ui`;
     ctx.textAlign = "center";
     const heightTag = size + 12;
@@ -117,7 +166,6 @@ function renderFrame(timestamp) {
       occupied.set(track.id, [x, y]);
       const w = ctx.measureText(track.name).width + 18;
       const preferred = Math.max(1, Math.min(width - w - 1, x * width - w / 2));
-      const pointer = 6;
       const tolerance = Math.min(32, bodyWidth / 4);
       // Raise only enough to clear an actual edge. Don't point from beyond one body height.
       const maxRise = Math.min(bodyHeight, 2 * (heightTag + pointer));
@@ -143,20 +191,25 @@ function renderFrame(timestamp) {
         if (left === undefined) continue;
         const bounds = [left, top, w, heightTag + pointer];
         blocked.push(bounds);
-        ctx.fillStyle = "#172019";
-        ctx.fillRect(left, top, w, heightTag);
-        ctx.fillStyle = palette.get(track.name);
-        ctx.fillRect(left, top + heightTag - 2, w, 2);
-        const tip = tipAt(left);
-        ctx.beginPath();
-        ctx.moveTo(tip - pointer, top + heightTag);
-        ctx.lineTo(tip + pointer, top + heightTag);
-        ctx.lineTo(tip, top + heightTag + pointer);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(track.name, left + w / 2, top + heightTag - 7);
+        tags.push({track,bounds,tip:tipAt(left)});
         break;
       }
+    }
+    const scores = active?.scores?.expires_ms > Date.now() ? active.scores : undefined;
+    for (const tag of tags) {
+      const label = expandTag(tag,blocked,width,scores);
+      const {track,tip,bounds:[left,top,w]} = tag;
+      ctx.fillStyle = "#172019";
+      ctx.fillRect(left, top, w, heightTag);
+      ctx.fillStyle = palette.get(track.name);
+      ctx.fillRect(left, top + heightTag - 2, w, 2);
+      ctx.beginPath();
+      ctx.moveTo(tip - pointer, top + heightTag);
+      ctx.lineTo(tip + pointer, top + heightTag);
+      ctx.lineTo(tip, top + heightTag + pointer);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(label, left + w / 2, top + heightTag - 7);
     }
     positions = occupied;
     if (preview) {

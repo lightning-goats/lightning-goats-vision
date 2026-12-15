@@ -16,6 +16,16 @@ class OverlayTest(unittest.TestCase):
         for elapsed in (13.0, 17.0):
             self.assertEqual(synthetic_snapshot("epoch", 1000, 100, elapsed)["tracks"], [])
 
+    def test_scores_require_explicit_demo_and_use_permanent_ids(self):
+        self.assertNotIn("scores", synthetic_snapshot("epoch", 1000, 8, .8))
+        packet = synthetic_snapshot("epoch", 1000, 8, .8, scores=True)
+        self.assertEqual({t["goat_id"] for t in packet["tracks"]}, set(packet["scores"]["sats"]))
+        self.assertEqual(packet["scores"]["sats"]["cosmo"], 0)
+        self.assertIsNone(packet["scores"]["sats"]["newton"])
+        next_packet = synthetic_snapshot("epoch", 1000, 50, 5, scores=True)
+        self.assertEqual(packet["scores"]["expires_ms"], next_packet["scores"]["generated_ms"])
+        self.assertEqual(next_packet["scores"]["sats"]["nova"], 1251)
+
     def test_simulated_animated_exclusions_stay_inside_scene(self):
         samples = [synthetic_snapshot("test",1000,i,i/10)["reserved"] for i in range(61)]
         self.assertNotEqual(samples[0],samples[30])

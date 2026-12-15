@@ -17,11 +17,11 @@ ASSETS = {"/overlay.js": ("overlay.js", "text/javascript"),
           "/overlay.css": ("overlay.css", "text/css")}
 
 
-def synthetic_snapshot(epoch, epoch_ms, seq, elapsed):
+def synthetic_snapshot(epoch, epoch_ms, seq, elapsed, *, scores=False):
     from dashboard import replay
 
     frame = replay(int(elapsed * 5))
-    return {"version": 1, "epoch": epoch, "epoch_ms": epoch_ms, "seq": seq,
+    packet = {"version": 1, "epoch": epoch, "epoch_ms": epoch_ms, "seq": seq,
             "frame_ms": epoch_ms + int(elapsed * 1000),
             "expires_ms": epoch_ms + int(elapsed * 1000) + 650,
             "reserved": [[0.7 * abs(elapsed % 6 - 3) / 3, 0.35, 0.3, 0.20]],
@@ -29,6 +29,18 @@ def synthetic_snapshot(epoch, epoch_ms, seq, elapsed):
                 {"id": str(track["id"]), "name": track["name"],
                  "box": [track["x"] - 0.045, track["y"] - 0.06, 0.09, 0.12]}
                 for track in frame["tracks"] if track["name"]]}
+    if scores:
+        for track in packet["tracks"]:
+            track["goat_id"] = track["name"].lower()
+        revision = int(elapsed // 5)
+        generated = epoch_ms + revision * 5000
+        packet["scores"] = {
+            "version": 1, "revision": revision, "generated_ms": generated,
+            "expires_ms": generated + 5000, "start_ms": epoch_ms,
+            "sats": {"nova": 1250 + revision, "cosmo": 0, "newton": None,
+                     "rowan": 9876, "dexter": 345},
+        }
+    return packet
 
 
 def read_snapshot(path):
@@ -52,8 +64,11 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--demo", action="store_true", help="Enable only the private synthetic preview")
     modes.add_argument("--snapshot-file", type=Path, help="Read an atomically replaced real snapshot")
+    parser.add_argument("--demo-scores", action="store_true", help="Add synthetic totals to --demo")
     parser.add_argument("--geometry", type=Path, help="Local crop, scene transform and reserved rectangles")
     args = parser.parse_args()
+    if args.demo_scores and not args.demo:
+        parser.error("--demo-scores requires --demo")
     gate = OverlayGate()
     epoch = uuid.uuid4().hex
     epoch_ms = time.time_ns() // 1_000_000
@@ -82,7 +97,7 @@ def main():
                 body = read_snapshot(args.snapshot_file) if gate.allows_output() else b""
             elif path == "/preview-snapshot" and args.demo:
                 elapsed = time.monotonic() - started
-                body = (json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed)).encode()
+                body = (json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed, scores=args.demo_scores)).encode()
                         if gate.allows_output() else b"")
             else:
                 self.send_error(404)
