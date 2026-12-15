@@ -1587,5 +1587,29 @@
     "result": "53 named inputs after repeated-view exclusion. Of 51 camera samples across 17 sessions, only one falls in the right third. All ten Dexter examples remain centered in the middle third.",
     "decision": "Preserve the split. No validation or final holdout inspected.",
     "next": "Collect more varied poses and days. Compare context bias as the dataset expands."
+  },
+  {
+    "id": "m2-draft-browser-export",
+    "title": "Correcting whole scenes from a training draft queue",
+    "timestamp": "2026-12-15T20:47:44Z",
+    "status": "isolated Firefox test",
+    "revision": "8144cbd",
+    "recipe": ".venv/bin/python browser_drafts.py",
+    "input": "Temporary Dell dashboard, two synthetic training receipts and one held-out receipt. Firefox used a simulated pointer drag.",
+    "result": "Two drafts appeared. Skipping created no review. Replacing a box and saving advanced the queue. The skipped scene returned on reload. Two exports agreed on version, JPEG digest and normalized labels. Zero identity crops created.",
+    "decision": "Offer this workflow at /#drafts. It verifies the Dell browser flow. Real whole-scene sign-off and remote correction verification remain outstanding.",
+    "next": "Confirm an operator-saved scene in the next training export."
+  },
+  {
+    "id": "m2-checked-training-export",
+    "title": "Detector export readiness and annotation gaps",
+    "timestamp": "2026-12-15T20:50:10Z",
+    "status": "live inventory and isolated input tests",
+    "revision": "bf83f5c",
+    "recipe": ".venv/bin/python detector_dataset.py --verify-train and unittest discover -s tests",
+    "input": "Local detector manifest 2b73011b, training crop metadata and synthetic split fixtures.",
+    "result": "14 unreviewed drafts and zero approved detector scenes. 13 named training crops carry partial-view tags. Resting and mesh conditions added for new crops. The fixture decoded a positive and an explicit empty image, excluded validation and holdout pixels, and rejected duplicate entries and altered revisions. 147 tests passed in each project environment.",
+    "decision": "No detector fine-tuning yet. Scene drafts and identity reviews remain separate. At 20:49 UTC a scheduled still import deferred for thermal headroom. No CPU inference or manual retry.",
+    "next": "Verify reviewed scene support and expiry before fitting. Keep CUDA and stream protection enabled."
   }
 ]
