@@ -1527,5 +1527,17 @@
     "result": "42/42 names and correctly bound totals at each size. The narrow gap retained Nova alone with no reserved pixels occupied. Empty snapshots, track reuse, expired totals, explicit zero, missing values, source loss, epoch reset and reversed score revisions passed. Shutdown cleared in 577 ms without scores, 590 and 568 ms with scores. 138 tests passed in both environments.",
     "decision": "Initial replay wrongly expected an old revision to restore cleared totals. Fixed the fixture to send a fresh revision. Screenshot extraction needed an explicit canvas query. Both reruns passed. Real output ignores scores.",
     "next": "Check OBS preview readability separately. Live scores require an agreed rule, common start date and five reconciled upstream totals."
+  },
+  {
+    "id": "m3-coverage-fb6b4eed",
+    "title": "Training coverage after the latest review",
+    "timestamp": "2026-12-15T20:37:34Z",
+    "status": "training data only",
+    "recipe": "Run reviewed_dataset.py with --extract --backup and the Dell recording-day plan, then shortcut_audit.py on the resulting folder.",
+    "revision": "d6e8c9e",
+    "input": "Dataset fb6b4eed. Fifty named reviews and one Unknown.",
+    "result": "49 usable named examples after repeated-view exclusion. Camera subset contains 47 examples from 16 sessions in one day. Only one is in the right third. All ten examples for Dexter are in the middle third.",
+    "decision": "Position remains a potential shortcut. No validation or holdout observations evaluated.",
+    "next": "Prioritize underrepresented positions during collection and review without changing recording-day assignments."
   }
 ]

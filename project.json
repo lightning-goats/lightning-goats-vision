@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T20:37:24+00:00",
+  "updated": "2026-12-15T20:37:42+00:00",
   "summary": "138 tests passed · optional scores tested in private Firefox replay · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
     "M2 · Full and enlarged views each matched 7/13 on five additional training stills. Both missed four appearances behind mesh. Ten drafts available. No approved complete or empty scenes yet.",
-    "M3 · Backup 879e9eec contains 49 named reviews and one Unknown. One repeated training view excluded. Only 1/46 camera views is centered in the right third. Independent validation remains pending.",
+    "M3 · Backup fb6b4eed has 50 named reviews and one Unknown. 49 named inputs after repeated-view exclusion. Only 1/47 camera views in the right third. Validation pending.",
     "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
