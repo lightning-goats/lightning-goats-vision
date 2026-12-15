@@ -148,6 +148,51 @@ class DetectorDatasetTest(TestCase):
         with self.assertRaisesRegex(ValueError, "Manifest changed"):
             list(examples(self.store, initial, "train"))
 
+    def test_reviewed_expiry_is_opt_in_capped_and_rechecked_by_reader(self):
+        import os
+        import time
+        from instar import cleanup, remaining_space
+        from scene_retention import inventory, REVIEW_BYTES
+        from snapshot_archive import listing
+        instant = datetime.now(UTC)-timedelta(days=6)
+        a = self.review("train","green",[],instant)
+        b = self.review("train","red",[[0,0,10000,10000]],instant+timedelta(seconds=1))
+        c = self.review("train","blue",[],instant+timedelta(seconds=2))
+        scene(self.store,c.name,{"state":"unreviewed","revision":1,"boxes":[]})
+        for path in (a,b,c):
+            os.utime(path,(instant.timestamp(),instant.timestamp()))
+        original = export(self.store,self.days)
+        keep, counts = inventory(self.folder,self.store.path,7)
+        self.assertFalse(keep)
+        self.assertEqual((counts["reviewed_count"],counts["reviewed_soon"]),(2,2))
+        policy = self.root/"scene-retention.json"
+        policy.write_text(json.dumps({"reviewed_days":30,"reviewed_bytes":REVIEW_BYTES}))
+        with patch("scene_retention.REVIEW_BYTES",b.stat().st_size), patch("scene_retention.enabled",return_value=True):
+            selected, counts = inventory(self.folder,self.store.path,7)
+            self.assertEqual(selected,{b.name})
+            self.assertEqual(counts["reviewed_overflow"],1)
+        now = time.time()
+        with patch("time.time",return_value=now+2*86400):
+            protected = set()
+            report = cleanup(self.folder,{},self.store.path,keep=protected)
+            self.assertEqual((report["expired_snapshots"],report["extended_count"]),(1,2))
+            self.assertFalse(c.exists())
+            self.assertFalse(listing(self.root,0)["items"])
+            size = a.stat().st_size + b.stat().st_size
+            self.assertEqual(remaining_space(self.folder,{"snapshot_quota_bytes":size,"reserve_bytes":1},keep=protected),0)
+            self.assertEqual(export(self.store,self.days),original)
+            self.assertEqual(len(list(examples(self.store,original,"train"))),2)
+            policy.unlink()
+            with self.assertRaisesRegex(ValueError,"expired"):
+                list(examples(self.store,original,"train"))
+            self.assertEqual(snapshot(self.store,self.days)["unavailable"],2)
+            policy.write_text(json.dumps({"reviewed_days":30,"reviewed_bytes":REVIEW_BYTES}))
+        with patch("time.time",return_value=now+25*86400):
+            with self.assertRaisesRegex(ValueError,"expired"):
+                list(examples(self.store,original,"train"))
+            self.assertEqual(cleanup(self.folder,{},self.store.path)["expired_snapshots"],2)
+            self.assertEqual(snapshot(self.store,self.days)["unavailable"],2)
+
     def test_training_check_ignores_reserved_bytes_and_counts_empty(self):
         from detector_dataset import verify_training
         a = self.review("train","red",[[0,0,600,1200],[5000,5000,10000,10000]])

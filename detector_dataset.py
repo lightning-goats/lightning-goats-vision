@@ -1,4 +1,4 @@
-"""Version operator-reviewed scenes by reference. Never extend original image retention."""
+"""Version operator-reviewed scenes by reference within the configured retention policy."""
 
 import argparse
 from datetime import datetime
@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import shutil
+import time
 from zoneinfo import ZoneInfo
 
 from crop_queue import DEFAULT_RESERVE
@@ -14,9 +15,21 @@ from dashboard import ROOT, Store
 from recognition import digest, SPLITS
 from reviewed_dataset import freeze_scene_roles, save
 from snapshot_archive import cutoff, describe, MAX_JPEG, SNAPSHOT
+from scene_retention import enabled, inventory, REVIEW_DAYS
 
 MAX_SCENES = 2048
 MAX_MANIFEST = 4 * 1024**2
+
+
+def deadlines(store):
+    root = store.path.parent
+    ordinary = cutoff(root)
+    if not enabled(root):
+        return ordinary, ordinary, set()
+    settings = root / "instar.json"
+    days = json.loads(settings.read_text()).get("snapshot_days",7) if settings.exists() else 7
+    keep, _ = inventory(root/"recordings/instar", store.path, days)
+    return ordinary, time.time()-REVIEW_DAYS*86400, keep
 
 
 def labels(targets, size):
@@ -46,10 +59,10 @@ def snapshot(store, days, timezone="America/Denver"):
         raise ValueError("Expected fixed day assignments")
     zone = ZoneInfo(timezone)
     root = store.path.parent
-    oldest = cutoff(root)
+    oldest, extended, keep = deadlines(store)
     paths = {}
     for path in (root / "recordings/instar").glob("instar-*.jpg"):
-        info = describe(path, oldest)
+        info = describe(path, extended if path.name in keep else oldest)
         if info:
             paths[info["session"], info["received"]] = path.name
     samples = []
@@ -91,6 +104,7 @@ def examples(store, manifest, split, *, chronological=False):
     if digest({k:v for k,v in manifest.items() if k not in ("version","unavailable")}) != manifest["version"]:
         raise ValueError("Manifest changed")
     root = store.path.parent
+    _, _, keep = deadlines(store)
     seen = set()
     zone = ZoneInfo(manifest["timezone"])
     samples = (s for s in manifest["samples"] if s["split"] == split)
@@ -122,7 +136,8 @@ def examples(store, manifest, split, *, chronological=False):
                     scene["frame_size"] != sample["size"] or labels(scene["targets"], sample["size"]) != sample["labels"]):
                 raise ValueError("Inconsistent scene")
         path = root / "recordings/instar" / name
-        info = describe(path, cutoff(root))
+        oldest = time.time()-REVIEW_DAYS*86400 if name in keep and enabled(root) else cutoff(root)
+        info = describe(path, oldest)
         if not info or info["session"] != session or info["received"] != scene["received"]:
             raise ValueError("Receipt expired or unavailable")
         with path.open("rb") as handle:

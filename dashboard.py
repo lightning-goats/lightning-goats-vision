@@ -103,7 +103,10 @@ def camera_status(path):
     try:
         record = json.loads(path.read_text())
         inventory = {key: record[key] for key in ("snapshot_count", "used_bytes", "quota_bytes",
-                                                   "days", "expired_crops", "expired_snapshots")
+                                                   "days", "expired_crops", "expired_snapshots",
+                                                   "reviewed_count", "reviewed_bytes", "reviewed_soon",
+                                                   "reviewed_days", "extended_count", "extended_bytes",
+                                                   "extended_cap", "reviewed_overflow", "earliest_expiry")
                      if key in record and type(record[key]) is int}
         if record["state"] == "deferred":
             return inventory | {"state": "deferred", "reason": record["reason"], "updated": record["updated"]}

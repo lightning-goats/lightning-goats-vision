@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import sqlite3
 import ssl
 import tempfile
 import time
@@ -21,6 +22,7 @@ from dashboard import Store
 from crop_queue import DEFAULT_RESERVE
 from host_pressure import defer_reason
 from snapshot_archive import MAX_JPEG, MAX_PREVIEW, SNAPSHOT
+from scene_retention import inventory
 from vision_control import collection_allowed
 from shadow_runtime import pause_optional
 
@@ -98,7 +100,7 @@ def fetch(config, password):
         raise Unavailable("Unreadable camera image") from error
 
 
-def remaining_space(folder, config, report=None):
+def remaining_space(folder, config, report=None, *, keep=()):
     quota = config.get("snapshot_quota_bytes", 512 * 1024**2)
     reserve = config.get("reserve_bytes", 10 * 1024**3)
     max_age = config.get("snapshot_days", 7)
@@ -113,7 +115,7 @@ def remaining_space(folder, config, report=None):
         if not SNAPSHOT.fullmatch(path.name) or path.is_symlink() or not path.is_file():
             continue
         info = path.stat()
-        if (info.st_mtime < cutoff and info.st_size <= MAX_JPEG
+        if (path.name not in keep and info.st_mtime < cutoff and info.st_size <= MAX_JPEG
                 and sha256(path.read_bytes()).hexdigest() == path.stem[-64:]):
             path.unlink()
             expired += 1
@@ -127,9 +129,9 @@ def remaining_space(folder, config, report=None):
     return min(quota - total, shutil.disk_usage(folder).free - reserve)
 
 
-def capture(config, password, folder):
+def capture(config, password, folder, *, keep=()):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if remaining_space(folder, config) < MAX_JPEG + MAX_PREVIEW:
+    if remaining_space(folder, config, keep=keep) < MAX_JPEG + MAX_PREVIEW:
         raise Unavailable("Snapshot quota or disk reserve reached")
     before = time.monotonic()
     data, (width, height) = fetch(config, password)
@@ -138,7 +140,7 @@ def capture(config, password, folder):
     checksum = sha256(data).hexdigest()
     existing = next(folder.glob(f"instar-*-{checksum}.jpg"), None)
     if existing is None:
-        if remaining_space(folder, config) < len(data) + MAX_PREVIEW:
+        if remaining_space(folder, config, keep=keep) < len(data) + MAX_PREVIEW:
             raise Unavailable("Snapshot quota or disk reserve reached")
         stamp = received.strftime("%Y%m%dT%H%M%S%fZ")
         save(folder / f"instar-{stamp}-{config['channel']}-{checksum}.jpg", data)
@@ -155,10 +157,14 @@ def capture(config, password, folder):
             "preview": sha256(thumbnail).hexdigest(), "duplicate": existing is not None}
 
 
-def cleanup(folder, config, database):
+def cleanup(folder, config, database, *, keep=None):
     report = {"expired_crops": 0}
     if folder.exists():
-        remaining_space(folder, config, report)
+        protected, detail = inventory(folder, database, config.get("snapshot_days", 7))
+        if keep is not None:
+            keep.update(protected)
+        report.update(detail)
+        remaining_space(folder, config, report, keep=protected)
     if database.exists():
         report["expired_crops"] = Store(database).crops.expire_camera_crops(
             config.get("unreviewed_days", 7))
@@ -178,7 +184,8 @@ def main():
             settings = ROOT / "config.example.json"
         review = json.loads(settings.read_text())
         config["reserve_bytes"] = review.get("reserve_bytes", DEFAULT_RESERVE)
-        maintenance = cleanup(FOLDER, config, ROOT / review["database"])
+        keep = set()
+        maintenance = cleanup(FOLDER, config, ROOT / review["database"], keep=keep)
         if args.prune:
             print(json.dumps(maintenance))
             return
@@ -220,7 +227,7 @@ def main():
         if pause_optional():
             print("Snapshot deferred by private reader")
             return
-        status.update(capture(config, password, FOLDER))
+        status.update(capture(config, password, FOLDER, keep=keep))
         managed = [path.stat().st_size for path in FOLDER.glob("instar-*.jpg")
                    if SNAPSHOT.fullmatch(path.name) and not path.is_symlink()]
         status.update(snapshot_count=len(managed), used_bytes=sum(managed),
@@ -231,7 +238,7 @@ def main():
         status["reason"] = str(error)
         if str(error) == "Authentication refused":
             status["state"] = "authentication paused"
-    except (HTTPException, OSError, KeyError, TypeError, ValueError, AttributeError) as error:
+    except (HTTPException, OSError, KeyError, TypeError, ValueError, AttributeError, sqlite3.Error) as error:
         status["reason"] = f"Snapshot failed ({type(error).__name__})"
     if not args.prune:
         save(STATUS, json.dumps(status).encode())

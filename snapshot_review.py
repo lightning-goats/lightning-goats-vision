@@ -19,6 +19,7 @@ from host_pressure import defer_reason, obs_running
 from regions import padded_box, thumbnail
 from vision_control import collection_allowed
 from shadow_runtime import pause_optional
+from snapshot_archive import cutoff, describe
 
 STATUS = ROOT / "local" / "inference-status.json"
 
@@ -31,7 +32,7 @@ def status(state, **measurements):
 
 def process(store, path, detector, threshold):
     match = SNAPSHOT.fullmatch(path.name)
-    if not match or path.is_symlink():
+    if not match or not describe(path, cutoff(store.path.parent)):
         raise ValueError("Expected a collector-owned JPEG")
     stamp, channel, checksum = match.groups()
     raw = path.read_bytes()
@@ -98,9 +99,10 @@ def pending(store, folder, channel):
         )""")
         completed = {row[0] for row in db.execute("SELECT checksum FROM snapshot_runs")}
     result = []
+    oldest = cutoff(store.path.parent)
     for path in sorted(folder.glob(f"instar-*-{channel}-*.jpg")):
         match = SNAPSHOT.fullmatch(path.name)
-        if match and match[3] not in completed and not path.is_symlink():
+        if match and match[3] not in completed and describe(path, oldest):
             result.append(path)
     return result
 

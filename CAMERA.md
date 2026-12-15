@@ -123,7 +123,7 @@ The replay and previously stored crop review still work without Pillow.
   A single replaceable JPEG preview is served on demand for a fresh
   matching receipt. It expires from view after 20 minutes. Raw camera
   files remain on the Dell under `local/recordings/instar/`.
-- The collector removes its own checksum-matching originals after seven
+- By default the collector removes its own checksum-matching originals after seven
   days and reclaims the SQLite pages of unattended camera proposals after
   seven days in the queue. It keeps edited samples, label history, saved
   track splits and reviewed contexts. Original operator recordings,
@@ -142,6 +142,32 @@ The replay and previously stored crop review still work without Pillow.
   size of a cleanup transaction. Scheduled cleanup runs before checking
   the password, camera availability or CPU temperature. Leave the timer
   and its settings file in place for unattended expiry.
+
+### Reviewed detector originals
+
+The dashboard reports counts, bytes and the first scheduled expiry at
+the last cleanup. It flags images due within 48 hours. Changes to reviews
+appear at the next cleanup. These figures concern full detector images.
+Reviewed identity crops and scene annotations have separate lifetimes.
+
+With operator approval, place exactly
+`{"reviewed_days":30,"reviewed_bytes":134217728}` in the private
+`local/scene-retention.json`. This requires a seven-day base policy.
+The collector keeps the same files in place. No copy is created.
+The newest complete or explicitly empty reviews get first claim on
+128 MiB within the existing snapshot quota. All retained bytes still
+count toward the ordinary quota and disk reserve. Overflow and
+withdrawals revert to the base lifetime. New reviews can displace
+older images. Thirty days from receipt is an upper limit on dataset
+access. Physical cleanup runs on the next collector pass and skips
+modified files whose checksums no longer match.
+
+The still browser and automatic drafts keep their seven-day window.
+Only the reviewed detector dataset reader uses the longer window.
+Removing the policy file restores seven-day access and makes older
+originals eligible for deletion at the next cleanup. Do this only
+when finished with them. Age and quota checks continue even if capture
+is paused via vision controls. Leave scheduled maintenance running.
 
 Use `python3 vision_control.py disable` on the Dell to suspend capture,
 automatic proposals and overlay output while keeping expiry active.

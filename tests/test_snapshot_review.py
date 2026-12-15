@@ -83,7 +83,8 @@ class IntakeTest(unittest.TestCase):
             with self.assertRaisesRegex(worker.Deferred, "thermal"):
                 guard()
 
-    def test_import_idempotent_and_queued_as_unlabelled(self):
+    @patch("snapshot_review.cutoff",return_value=0)
+    def test_import_idempotent_and_queued_as_unlabelled(self, oldest):
         from PIL import Image
         from detection import Proposal
         from snapshot_review import pending, process
@@ -102,6 +103,12 @@ class IntakeTest(unittest.TestCase):
                                          Proposal((180, 10, 290, 115), .31)]
             self.assertEqual(pending(store, folder, 11), [])
             self.assertEqual(pending(store, folder, 13), [path])
+            oldest.return_value = 2**40
+            self.assertEqual(pending(store, folder, 13), [])
+            with self.assertRaises(ValueError):
+                process(store, path, model, threshold=.4)
+            model.detect.assert_not_called()
+            oldest.return_value = 0
             calendar = folder / "recording-days.json"
             calendar.write_text('{"2026-01-01":"train"}')
             saved = process(store, path, model, threshold=.4)

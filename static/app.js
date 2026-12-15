@@ -654,6 +654,18 @@ async function loadCamera() {
       if (data.expired_crops || data.expired_snapshots) {
         storage.textContent += ` · Last pass expired ${data.expired_snapshots || 0} originals and ${data.expired_crops || 0} unattended crops`;
       }
+      if (data.reviewed_count != null) {
+        const detail = document.createElement("div");
+        detail.textContent = [
+          `Last cleanup · ${data.reviewed_count} reviewed originals (${(data.reviewed_bytes / 2**20).toFixed(2)} MiB)`,
+          data.extended_cap && `${data.extended_count} kept up to ${data.reviewed_days} days within ${data.extended_cap / 2**20} MiB`,
+          data.earliest_expiry && "First expiry " + new Date(data.earliest_expiry * 1000).toLocaleString(),
+          data.reviewed_soon && `${data.reviewed_soon} expire within 48 hours`,
+          data.reviewed_overflow && `${data.reviewed_overflow} exceed the extended budget`,
+          "Labels survive image expiry",
+        ].filter(Boolean).join(" · ");
+        storage.append(detail);
+      }
     }
     if (!data.received_utc) {
       status.textContent = ["Capture " + data.state, data.reason,
