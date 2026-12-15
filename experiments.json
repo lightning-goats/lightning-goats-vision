@@ -1551,5 +1551,17 @@
     "result": "22/44 matches. Left 10/14, middle 11/29, right 1/1. Upper third 3/12. Small boxes under 1% area 2/12, larger boxes 20/32. Paired cutoffs both matched 21/39, with one extra unmatched prediction at 0.30. Three additional unlabelled visual proposals queued.",
     "decision": "Keep 0.40. Right-side support is sparse. Position, mesh and distance may be confounded. No operator-approved scenes yet. No training or validation changes.",
     "next": "Assess whether small targets fail due to poor localization or absent detections before changing the model or tiling."
+  },
+  {
+    "id": "m2-overlap-067c33ecda",
+    "title": "Why small targets missed the match threshold",
+    "timestamp": "2026-12-15T20:41:57Z",
+    "status": "provisional diagnostic",
+    "recipe": "python3 scene_audit.py --provisional local/scene-drafts.json > local/audit-overlap.json",
+    "revision": "734cf73",
+    "input": "Training scenes 067c33ecda. For each target missed at 0.40 detector confidence, measure maximum overlap with every saved prediction, including assigned ones.",
+    "result": "9/10 small misses had zero overlap and one was below 0.10 IoU. 7/12 larger misses had no overlap, two were below 0.10, one below 0.30 and two reached 0.30 but fell short of 0.50.",
+    "decision": "Retain 0.50 IoU. No small miss would be recovered at 0.30 IoU. Saved boxes cannot establish whether filtering, suppression or the model is responsible.",
+    "next": "Inspect proposal scores before suppression in a guarded offline training-only probe."
   }
 ]
