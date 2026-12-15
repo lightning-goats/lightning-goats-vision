@@ -4443,5 +4443,17 @@
     "result": "The gate and both render sizes produced the same 156/258 correct names (60.5%). Cosmo 64/98, Nova 68/100 and the other three each 8/20. No wrong or duplicate tags. Zero correct in the 30-observation crowd window. Reacquisition took 0.8–2.0 s. This synthetic result does not measure model precision. 202 tests passed in each project environment. The latest separate review backup 4fef475e contains 71 named crops and one Unknown.",
     "decision": "Keep public labels disabled. The loss preceded rendering. Test ways to preserve coverage on clear tracks without carrying labels across overlap or missed detections.",
     "next": "Compare per-frame reasons for abstention in crowded scenes. Repeat with annotated independent encounters once available."
+  },
+  {
+    "id": "m4-hidden-3fdf52e9",
+    "title": "Where were 102 synthetic observations left unnamed?",
+    "timestamp": "2026-12-15T22:12:33Z",
+    "revision": "c2c3e2e",
+    "status": "Measured on synthetic tracker and Firefox replay",
+    "recipe": "Run display_audit.py and browser_zones.py --display-audit. Compare all fields excluding viewport dimensions. Run tests/test_display_audit.py.",
+    "input": "Synthetic fixture 3fdf52e9. Same five scenarios with withholding reasons included. Firefox at mobile and stream sizes.",
+    "result": "All fields matched. Across 258 observations, 52 were blocked at association, 26 awaited first confirmation and 24 awaited reconfirmation. No additional layout loss. The crowd lost 40 of 100 to association and 20 to confirmation. All five focused tests passed.",
+    "decision": "Removing confirmation delays alone cannot reach 70% in the crowd scenario. Preserve existing safeguards. Avoid weakening identity thresholds to chase coverage.",
+    "next": "Separate true overlap from uncertain association costs and measure whether clean, unambiguous tracks can be recovered."
   }
 ]
