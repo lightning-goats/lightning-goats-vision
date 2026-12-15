@@ -43,6 +43,18 @@ second run. Record which device was used and whether images appeared.
 The check closes and opens the browser replay connection. A separate
 network outage test is needed to verify recovery from unexpected loss.
 
+### Lost save acknowledgement
+
+With Firefox and geckodriver installed, run
+`python3 browser_reconnect.py` on the Dell. This optional test opens
+an isolated loopback dashboard and temporary synthetic crop database.
+After the Nova edit commits, the test child exits before returning
+the HTTP response. Firefox must show stale state with edits disabled.
+A new child serves the same database. The browser must recover the
+selected crop and Nova at revision one. The test leaves production
+services alone. A successful Dell run still leaves unexpected network
+loss on the development laptop unverified.
+
 ## Broadcast baseline
 
 See [M1.md](M1.md) for the broadcast measurements. The replay preview is

@@ -1,0 +1,115 @@
+"""Optional Firefox test. Drop a synthetic save acknowledgement in an isolated child."""
+
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent
+FAULT = """
+import os
+import dashboard
+original = dashboard.dispatch
+def disconnected(store, method, path, *args):
+    result = original(store, method, path, *args)
+    if method == 'POST' and path.startswith('/api/crops/') and result[0] == 200:
+        os._exit(73)
+    return result
+dashboard.dispatch = disconnected
+dashboard.main()
+"""
+
+
+def port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_for(condition, message, seconds=20):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            if condition():
+                return
+        except OSError:
+            pass
+        time.sleep(.2)
+    raise RuntimeError(message)
+
+
+@contextmanager
+def process(args):
+    child = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        yield child
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=10)
+
+
+def request(url, method="GET", data=None):
+    req = Request(url, method=method, headers={"Content-Type": "application/json"},
+                  data=None if data is None else json.dumps(data).encode())
+    with urlopen(req, timeout=45) as response:
+        return json.load(response)
+
+
+def check(folder):
+    from dashboard import Store
+    from recognition_demo import png
+    store = Store(folder/"demo.sqlite3")
+    crop, _ = store.crops.add(png((100, 130, 70)), {"source": "synthetic", "session": "offline",
+        "track": "one", "captured_utc": "2025-01-01T00:00:00Z"}, 100000, 0)
+    server_port = port()
+    app = f"http://127.0.0.1:{server_port}"
+    config = folder/"config.json"
+    config.write_text(json.dumps({"database": str(store.path), "port": server_port}))
+    args = ["--config", str(config)]
+    with process([sys.executable, "-c", FAULT, *args]) as server:
+        wait_for(lambda: request(app+"/api/crops"), "Temporary dashboard unavailable")
+        driver_port = port()
+        driver = f"http://127.0.0.1:{driver_port}"
+        command = ["geckodriver", "--port", str(driver_port)]
+        snap = Path.home()/"snap/firefox/common"
+        if snap.is_dir():
+            command.extend(["--profile-root", str(snap)])
+        with process(command):
+            wait_for(lambda: request(driver+"/status"), "geckodriver unavailable")
+            cap = {"browserName":"firefox", "moz:firefoxOptions":{"args":["-headless"]}}
+            session = request(driver+"/session", "POST", {"capabilities":{"alwaysMatch":cap}})
+            base = driver+"/session/"+session["value"]["sessionId"]
+
+            def js(script):
+                code = "const el=id=>document.getElementById(id);" + script
+                return request(base+"/execute/sync", "POST", {"script":code,"args":[]})["value"]
+
+            try:
+                request(base+"/url", "POST", {"url":app+"/"})
+                ready = f"el('queue-item').value === '{crop}' && !el('labels').children[1].disabled"
+                wait_for(lambda: js("return "+ready), "Synthetic crop not ready")
+                js("el('labels').children[1].click()")
+                if server.wait(timeout=10) != 73:
+                    raise RuntimeError("Fault was not injected after commit")
+                wait_for(lambda: js("return el('labels').children[1].disabled && "
+                                    "el('review-status').textContent.includes('Stale')"), "No stale indication")
+                with process([sys.executable, "dashboard.py", *args]):
+                    wait_for(lambda: js("return "+ready+" && el('review-status').textContent.includes('Nova')"),
+                             "Crop did not recover")
+                    saved = request(app+"/api/crops/"+crop)
+                    if saved["label"] != "Nova" or saved["revision"] != 1:
+                        raise RuntimeError("Lost or repeated edit")
+                    print("Recovered same synthetic crop and Nova revision 1 after lost acknowledgement.")
+            finally:
+                request(base, "DELETE")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        check(Path(folder))
