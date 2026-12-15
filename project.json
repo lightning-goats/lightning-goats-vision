@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-15T20:53:32+00:00",
-  "summary": "149 tests passed · known-pair merge replay improved · merged entry remains unsafe · public labels disabled",
+  "updated": "2026-12-15T20:54:20+00:00",
+  "summary": "149 tests passed · first two reviewed scenes verified in detector export · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
-    "M2 · Firefox verified correction, skip and reproducible export in isolation. 14 training drafts offered, no approved scenes at last check. Real laptop review and export verification pending.",
+    "M2 · Two draft-assisted training scenes verified, nine marked goats. Both cutoffs matched 2/9. All four small targets missed. No reviewed empty scenes or independent validation days yet.",
     "M3 · Backup 1f004ddb includes 54 named reviews plus one Unknown. 53 usable named inputs. Independent validation pending.",
     "M4 · Five simulated merges cleared names until fresh evidence. A merged box at entry produced 1.6 s unsafe. Recorded platform retained 15/18 hits with zero motion ID changes. Actual crossings untested.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Evaluate visual evidence for combined detections at entry. Verify operator scenes and continue collecting independent days."
+  "next": "Check more approved whole scenes as they arrive. Investigate combined detections at entry and keep collecting independent days."
 }

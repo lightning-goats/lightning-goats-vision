@@ -3126,5 +3126,17 @@
         ]
       }
     ]
+  },
+  {
+    "id": "m2-reviewed-c3aa7fdb",
+    "title": "First operator-reviewed whole scenes verified in the detector export",
+    "timestamp": "2026-12-15T20:54:08Z",
+    "revision": "27cd890",
+    "status": "reviewed training scenes · draft assisted",
+    "recipe": ".venv/bin/python detector_dataset.py --verify-train and python3 scene_audit.py. Compare the same saved detections at 0.40 and 0.30.",
+    "input": "Export c3aa7fdb, scored set e814b6db. Two corrected training scenes from one day. 215,359 JPEG bytes verified. Nine marked targets, no empty scenes.",
+    "result": "Both cutoffs matched 2/9 and gave zero unmatched boxes. No small animal matched (0/4). Six misses had no overlap and one had under 10% IoU. All centers were in the middle third. Two distinct missed targets were queued without identities. A repeated view was skipped.",
+    "decision": "Whole-scene export and image verification now demonstrated on actual operator data. Retain 0.40. This selected sample cannot estimate general recall or support detector training alone.",
+    "next": "Seek varied reviewed scenes, empty frames and other days. Keep identity corrections and scene approvals independent."
   }
 ]
