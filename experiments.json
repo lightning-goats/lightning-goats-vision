@@ -3138,5 +3138,29 @@
     "result": "Both cutoffs matched 2/9 and gave zero unmatched boxes. No small animal matched (0/4). Six misses had no overlap and one had under 10% IoU. All centers were in the middle third. Two distinct missed targets were queued without identities. A repeated view was skipped.",
     "decision": "Whole-scene export and image verification now demonstrated on actual operator data. Retain 0.40. This selected sample cannot estimate general recall or support detector training alone.",
     "next": "Seek varied reviewed scenes, empty frames and other days. Keep identity corrections and scene approvals independent."
+  },
+  {
+    "id": "m4-view-merge",
+    "title": "Can a second view catch a merged detection on entry?",
+    "timestamp": "2026-12-15T20:57:28Z",
+    "status": "offline · provisional boxes and separate reviewed subset",
+    "revision": "70aca0c",
+    "recipe": "Run both merge_audit.py commands in M4.md. Repeat with --reviewed. Compare original and alternate views of the same receipt.",
+    "input": "Ten training images and one additional five-view CUDA replay. 27 output boxes at 0.40. Simulated identity evidence for ten 200 ms ticks per output. Five operator-reviewed images also had paired reports.",
+    "result": "The second view split one provisional pair, suppressing all 1600 ms of simulated naming. Three outputs on a different possible pair stayed eligible because no alternate view separated the goats. Other 23 outputs had no warnings. The five reviewed images had 12 outputs, zero possible pairs and zero warnings. This subset cannot verify sensitivity.",
+    "decision": "Leave this check offline. The extra pass failed when both views merged the same pair. No overhead added to live inference.",
+    "next": "Recheck these two suspected merges against operator corrections and test independent busy encounters."
+  },
+  {
+    "id": "m2-reviewed-96032722",
+    "title": "Reviewed detector results across nine scenes",
+    "timestamp": "2026-12-15T20:57:52Z",
+    "status": "operator-reviewed training scenes",
+    "revision": "70aca0c",
+    "recipe": "Run detector_dataset.py --verify-train and scene_audit.py on the Dell. Compare paired confidence cutoffs on the same nine scenes.",
+    "input": "Detector export 96032722 and reviewed set 44a23e56fb. One day, nine frames, 957770 JPEG bytes, 30 marked animals, zero empty scenes.",
+    "result": "16/30 matches at both 0.40 and 0.30. Zero unmatched boxes at 0.40 and one at 0.30. 2/8 small targets matched and 14/22 larger ones. All six small misses were disjoint from saved detections. One distinct edge crop added to identity review.",
+    "decision": "Retain 0.40 for still review. The results are from one selected day and contain repeated encounters.",
+    "next": "Collect verified empty scenes and other days before detector adaptation. Check remaining drafts against saved outputs."
   }
 ]
