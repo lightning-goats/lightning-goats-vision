@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T20:17:18+00:00",
-  "summary": "128 tests passed · 45 named training inputs · one of 43 camera views centered in the right third · public labels disabled",
+  "updated": "2026-12-15T20:20:10+00:00",
+  "summary": "131 tests passed · 48 named training inputs · optional rare-view review order · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
     "M2 · Full and enlarged views each matched 7/13 on five additional training stills. Both missed four appearances behind mesh. Ten drafts available. No approved complete or empty scenes yet.",
-    "M3 · Backup 5129305b has 46 named reviews and one Unknown. One repeated training view excluded. Position and context audited. Independent validation remains pending.",
+    "M3 · Backup 879e9eec contains 49 named reviews and one Unknown. One repeated training view excluded. Only 1/46 camera views is centered in the right third. Independent validation remains pending.",
     "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
     "M6 · Staged pressure controls and reader recovery tested in isolation. Live pacing reduced sampling. Multi-day and sustained sessions, recognition, approval and release rollback remain pending.",
@@ -19,5 +19,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Look for right-side views and Dexter away from the center. Collect additional hours, days and confirmed empty scenes."
+  "next": "Prioritize rare training views under Dataset review. Collect more recording days, empty scenes and varied positions."
 }

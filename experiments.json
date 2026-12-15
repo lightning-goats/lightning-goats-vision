@@ -1443,5 +1443,17 @@
     "result": "Only one center in the right third. All nine Dexter camera views were centered in the middle third. Matched position favored the same goat 58.48% over 332 comparisons. Surrounding RGB favored it 51.25% over 286 comparisons. The earlier 38-view snapshot showed the same right-side gap. Firefox verified the table and stale flag.",
     "decision": "Target missing positions and hours. These correlated comparisons cannot establish recognition accuracy or reliance on background. Never assign names from location.",
     "next": "Check new camera receipts for right-side targets, collect additional days and test background dependence on independent validation data."
+  },
+  {
+    "id": "m2-training-priority",
+    "title": "Prioritize rare views across camera receipts",
+    "timestamp": "2026-12-15T20:19:55Z",
+    "status": "isolated Firefox and LAN queue verified",
+    "recipe": "Run test_priority.py, then select Pending · rare training views first. Verify a synthetic right-side proposal sorts ahead of a lower-scoring common view and that reserved receipts stay excluded. Refresh the coverage audit after review.",
+    "revision": "60812a4",
+    "input": "Synthetic browser fixture, two additional provisionally marked training receipts, and updated export 879e9eec.",
+    "result": "Firefox showed the right-side crop first, excluded the validation example and fit a 500 px viewport. Scheduled detections matched 5/6 marked goats in the two receipts. A missed rear animal was queued without a name. The refreshed backup has 49 named reviews and one Unknown. Only 1/46 camera views is centered on the right.",
+    "decision": "Offer the ranking as a review option. Retain regular pending review for other sources. Do not infer names from position.",
+    "next": "Measure whether future reviewed crops broaden coverage. Continue gathering other recording days and confirmed empty scenes."
   }
 ]
