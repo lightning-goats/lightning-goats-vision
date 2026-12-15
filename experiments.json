@@ -1299,5 +1299,29 @@
         ]
       }
     ]
+  },
+  {
+    "id": "m4-live-single",
+    "title": "Live detector found one isolated track",
+    "timestamp": "2026-12-15T19:47:50Z",
+    "status": "measured · no repeated tracks",
+    "recipe": "M1 private command with --detect-hz 1 --track. Inspect up to 12 temporary training-day thumbnails, selecting decoded frames at least 59 apart.",
+    "revision": "df89a05",
+    "input": "Channel 13 with hardware decode and 30 fresh CUDA passes. Temporary inspection sheet deleted.",
+    "result": "1/30 frames with a box at 0.40 and 12/30 at 0.20. One ID and zero repeated IDs. The inspected subset showed several goats but did not include the lone high-score frame. Median age 152 ms and p95 314 ms. No expired passes. 0/901 rendering and encoding errors and 0/902 network drops. Throttle counts rose in 14/15 intervals vs 8/15 baseline.",
+    "decision": "Do not infer better recall from lower-score counts alone. Keep names disabled. Inspect where the extra boxes land before using them.",
+    "next": "Measure lower-score box alignment and anonymous associations in private replay, without increasing GPU passes."
+  },
+  {
+    "id": "m2-paired-crops",
+    "title": "Same-frame duplicate review reconciliation",
+    "timestamp": "2026-12-15T19:49:53Z",
+    "status": "verified backup and LAN counts",
+    "recipe": "Use the reviewed_dataset.py backup command and compare manifest counts to /api/dataset. Run test_queue.py for conflicts, undo and duplicate cases.",
+    "revision": "7c7d96d",
+    "input": "Two paired manual and automatic targets from one training receipt with the same names on corresponding reviews.",
+    "result": "The new rule excluded two duplicate views and retained the two manual examples. Both pairs and their revisions remain stored. The backed-up export contains 38 named crops and one Unknown. No independent evaluation sessions. 110 tests passed in each configured environment.",
+    "decision": "Keep contradictory or ambiguous submissions withheld. Keep the manual example when the two matching reviews meet the overlap criteria.",
+    "next": "Check future crowded scenes for mistaken pairing and accumulate independent validation days."
   }
 ]
