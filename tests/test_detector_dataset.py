@@ -193,6 +193,34 @@ class DetectorDatasetTest(TestCase):
             self.assertEqual(cleanup(self.folder,{},self.store.path)["expired_snapshots"],2)
             self.assertEqual(snapshot(self.store,self.days)["unavailable"],2)
 
+    def test_cap_displaces_recent_original_only_and_retains_review(self):
+        from instar import cleanup
+        from snapshot_archive import review_image
+        instant = datetime.now(UTC)-timedelta(minutes=5)
+        older = self.review("train","green",[[0,0,10000,10000]],instant)
+        key = review_image(self.store,older.name,{"box":[0,0,9000,9000]})["id"]
+        self.store.crops.edit(key,"Nova",0,instant.isoformat())
+        image = self.store.crops.image(key)
+        self.assertTrue(image)
+        newer = self.review("train","red",[],instant+timedelta(seconds=1))
+        data = export(self.store,self.days)
+        cap = newer.stat().st_size
+        (self.root/"scene-retention.json").write_text(json.dumps({"reviewed_days":30,"reviewed_bytes":cap}))
+        with patch("scene_retention.REVIEW_BYTES",cap):
+            self.assertEqual(snapshot(self.store,self.days)["unavailable"],1)
+            with self.assertRaisesRegex(ValueError,"outside reviewed budget"):
+                list(examples(self.store,data,"train"))
+            report = cleanup(self.folder,{},self.store.path)
+            self.assertEqual((report["reviewed_overflow"],report["expired_snapshots"]),(1,1))
+            self.assertEqual(report["reviewed_bytes"],cap)
+            self.assertEqual(report["used_bytes"],cap)
+            self.assertFalse(older.exists())
+            self.assertTrue(newer.exists())
+            self.assertEqual(snapshot(self.store,self.days)["unavailable"],1)
+            self.assertEqual(self.store.crops.review(key)["label"],"Nova")
+            self.assertEqual(self.store.crops.image(key),image)
+            self.assertEqual(cleanup(self.folder,{},self.store.path)["expired_snapshots"],0)
+
     def test_training_check_ignores_reserved_bytes_and_counts_empty(self):
         from detector_dataset import verify_training
         a = self.review("train","red",[[0,0,600,1200],[5000,5000,10000,10000]])

@@ -156,9 +156,10 @@ With operator approval, place exactly
 The collector keeps the same files in place. No copy is created.
 The newest complete or explicitly empty reviews get first claim on
 128 MiB within the existing snapshot quota. All retained bytes still
-count toward the ordinary quota and disk reserve. Overflow and
-withdrawals revert to the base lifetime. New reviews can displace
-older images. Thirty days from receipt is an upper limit on dataset
+count toward the ordinary quota and disk reserve. Withdrawn reviews
+revert to the base lifetime. Overflow immediately loses dataset access.
+The next cleanup removes displaced originals even within seven days.
+Thirty days from receipt is an upper limit on dataset
 access. Physical cleanup runs on the next collector pass and skips
 modified files whose checksums no longer match.
 

@@ -25,7 +25,7 @@ def deadlines(store):
     root = store.path.parent
     ordinary = cutoff(root)
     if not enabled(root):
-        return ordinary, ordinary, set()
+        return ordinary, ordinary, None
     settings = root / "instar.json"
     days = json.loads(settings.read_text()).get("snapshot_days",7) if settings.exists() else 7
     keep, _ = inventory(root/"recordings/instar", store.path, days)
@@ -74,7 +74,9 @@ def snapshot(store, days, timezone="America/Denver"):
     oldest, extended, keep = deadlines(store)
     paths = {}
     for path in (root / "recordings/instar").glob("instar-*.jpg"):
-        info = describe(path, extended if path.name in keep else oldest)
+        if keep is not None and path.name not in keep:
+            continue
+        info = describe(path, extended if keep is not None else oldest)
         if info:
             paths[info["session"], info["received"]] = path.name
     samples = []
@@ -148,7 +150,9 @@ def examples(store, manifest, split, *, chronological=False):
                     scene["frame_size"] != sample["size"] or labels(scene["targets"], sample["size"]) != sample["labels"]):
                 raise ValueError("Inconsistent scene")
         path = root / "recordings/instar" / name
-        oldest = time.time()-REVIEW_DAYS*86400 if name in keep and enabled(root) else cutoff(root)
+        if keep is not None and name not in keep:
+            raise ValueError("Receipt expired or outside reviewed budget")
+        oldest = time.time()-REVIEW_DAYS*86400 if keep is not None and enabled(root) else cutoff(root)
         info = describe(path, oldest)
         if not info or info["session"] != session or info["received"] != scene["received"]:
             raise ValueError("Receipt expired or unavailable")

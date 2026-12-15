@@ -38,7 +38,7 @@ def reviewed(database):
         return set(rows)
 
 
-def inventory(folder, database, days, *, now=None):
+def inventory(folder, database, days, *, now=None, expire=None):
     """Newest reviewed receipts get first claim within the existing snapshot budget."""
     if type(days) is not int or days < 1:
         raise ValueError("Invalid snapshot age")
@@ -60,7 +60,11 @@ def inventory(folder, database, days, *, now=None):
             continue
         size = path.stat().st_size
         age = now - received.timestamp()
-        if not 0 < size <= MAX_JPEG or age < 0 or age > (REVIEW_DAYS if extend else days)*86400:
+        if not 0 < size <= MAX_JPEG or age < 0:
+            continue
+        if age >= (REVIEW_DAYS if extend else days)*86400:
+            if extend and expire is not None:
+                expire.add(path.name)
             continue
         deadline = received.timestamp() + days*86400
         if extend and extended + size <= REVIEW_BYTES:
@@ -69,6 +73,9 @@ def inventory(folder, database, days, *, now=None):
             deadline = received.timestamp() + REVIEW_DAYS*86400
         elif extend:
             overflow += 1
+            if expire is not None:
+                expire.add(path.name)
+            continue
         if deadline < now:
             continue
         first = min(first,deadline) if first is not None else deadline

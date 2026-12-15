@@ -100,7 +100,7 @@ def fetch(config, password):
         raise Unavailable("Unreadable camera image") from error
 
 
-def remaining_space(folder, config, report=None, *, keep=()):
+def remaining_space(folder, config, report=None, *, keep=(), expire=()):
     quota = config.get("snapshot_quota_bytes", 512 * 1024**2)
     reserve = config.get("reserve_bytes", 10 * 1024**3)
     max_age = config.get("snapshot_days", 7)
@@ -115,7 +115,8 @@ def remaining_space(folder, config, report=None, *, keep=()):
         if not SNAPSHOT.fullmatch(path.name) or path.is_symlink() or not path.is_file():
             continue
         info = path.stat()
-        if (path.name not in keep and info.st_mtime < cutoff and info.st_size <= MAX_JPEG
+        if (path.name not in keep and (info.st_mtime < cutoff or path.name in expire)
+                and info.st_size <= MAX_JPEG
                 and sha256(path.read_bytes()).hexdigest() == path.stem[-64:]):
             path.unlink()
             expired += 1
@@ -160,11 +161,12 @@ def capture(config, password, folder, *, keep=()):
 def cleanup(folder, config, database, *, keep=None):
     report = {"expired_crops": 0}
     if folder.exists():
-        protected, detail = inventory(folder, database, config.get("snapshot_days", 7))
+        expire = set()
+        protected, detail = inventory(folder, database, config.get("snapshot_days", 7), expire=expire)
         if keep is not None:
             keep.update(protected)
         report.update(detail)
-        remaining_space(folder, config, report, keep=protected)
+        remaining_space(folder, config, report, keep=protected, expire=expire)
     if database.exists():
         report["expired_crops"] = Store(database).crops.expire_camera_crops(
             config.get("unreviewed_days", 7))
