@@ -1,4 +1,4 @@
-# Lightning Goats Vision · Master goal v1.1
+# Lightning Goats Vision · Master goal v1.2
 
 **Mission for the Dell coding agent**  
 Build, test and operate a local service that places a stable, readable name above each confidently identified goat in the Lightning Goats livestream. A viewer should be able to follow Cosmo, Nova, Newton, Rowan and Dexter around the pen. When evidence is weak, leave the goat unnamed. Protect the broadcast above all else.
@@ -9,7 +9,7 @@ Build, test and operate a local service that places a stable, readable name abov
 
 ## 1. Scope and operating rules
 
-- Keep this project independent of the Lightning Goats payment application. Vision may read a camera stream and supply a transparent browser source. It has no authority over payments, balances, QR codes, feeding decisions, motors or other actuators.
+- Keep this project independent of the Lightning Goats payment application. Vision may read a camera stream, consume a display-only goat score snapshot and supply a transparent browser source. It has no authority over payments, balances, QR codes, feeding decisions, motors or other actuators.
 - Preserve the current camera configuration, OBS source, output resolution, NVENC settings, audio, existing overlays and broadcast destinations. Never restart OBS, interrupt a broadcast or change production scenes as an experiment. Test with replay and an isolated preview. Coordinate the first public enablement with the operator.
 - Run locally without cloud inference, paid APIs or a dependency on HOME. The operator must be able to disable vision immediately and keep streaming. Failure of any vision component must leave the original program usable.
 - Start with reversible work in this repository and an isolated environment. Keep moving on independent tasks when camera access, verified labels or a deployment decision is missing. Record the exact dependency and the smallest action needed. Never mark unrun hardware tests as passed.
@@ -89,6 +89,8 @@ Render compact, legible, high-contrast tags above the upper center of each goat 
 
 **Exit** — Inspect a private composite at stream resolution and mobile size. Verify placement during motion, crossings and scene changes. Test disconnection, service termination, reload, missing heartbeats, out-of-order messages and restart. No stale or simulated name may remain on air.
 
+Reserve an optional score beside the name in the tag layout and replay tests (M8). Use the persistent goat ID as the join key. Ship name-only tags while score tracking is unavailable.
+
 ### M6 · Shadow operation, release and rollback
 
 Run live inference privately with public tags disabled. Compare matched OBS-only and vision-enabled windows. Record at least two representative sessions on different days, including one sustained run of at least an hour and a busy feeding period. Test fault recovery using replay or an isolated preview. Avoid injecting faults into the live broadcast.
@@ -102,6 +104,24 @@ Provide an operator runbook covering installation, private preview, adding a sep
 ### M7 · Optional HOME integration and analytics
 
 After the overlay is stable, offer opt-in MQTT publication for openHAB. Document a versioned topic and payload contract for availability, last seen, confident presence, observation time and feeder-zone visits. Use expiry and distinguish unknown or offline from confirmed absence. Publish no images by default. Test broker outage and recovery without affecting the overlay. Treat zone visits as observations only. They cannot establish feed consumption or authorize a feeding. Keep this extension outside the core release decision.
+
+### M8 · Show each goat’s wallet score in its tag
+
+**Future feature** — A viewer should see a tag such as `Nova · ⚡ 1,250 sats` when Nova is confidently identified and his score is current. The number here is illustrative. Score tracking is pending. Build layout support and synthetic tests during M5. Deliver the live feature when the payment service supplies verified scores, independently of M7 and the core name-tag release.
+
+**Proposed scoring rule** — Confirm the definition and start date with the operator before publishing scores. Start with cumulative whole sats credited to each goat’s address since the agreed start. Feeding and payouts leave this total unchanged. Label it as support received in the dashboard. Keep it distinct from spendable balances, shared feeder progress, CyberHerd member points and recognition confidence.
+
+**Payment-side handoff**
+
+- [Lightning Goats address registry](https://github.com/lightning-goats/lightning-goats/blob/main/docs/architecture/lightning-address-registry.md) describes a shared feeder pool. The [credit ledger](https://github.com/lightning-goats/lightning-goats/blob/main/src/ledger/credit.rs) preserves the paid address and links verified receipts to credits. Have Lightning Goats own the aggregate for `cosmo`, `nova`, `newton`, `rowan` and `dexter`. Count each eligible posted contribution once using its durable receipt identity. Include zaps and Cashu only where the credited payment has explicit goat attribution. Exclude generic herd payments, unrelated credits, pending requests and ambiguous records. Never infer a recipient from camera activity.
+- [Cashu Address Server payment state](https://github.com/lightning-goats/cashu-address-server/blob/main/docs/payment-state.md) documents address routing and settlement. If CAS handles a goat address in future, reconcile its payment with the corresponding Lightning Goats credit upstream. A zap receipt, proof delivery, retry or second observation of the same payment adds no extra score. Test two distinct equal payments as well as duplicate delivery. Do not assume five separate CAS wallets exist.
+- Audit historical coverage before any backfill. If only partial history is reliable, use a documented common start date. Rebuild totals from authoritative records after corrections. Keep existing payment routing, feeder accounting and wallet behavior unchanged. Record the upstream dependency and proposed contract in the dashboard. No payment-service change is required to launch names.
+
+**Display contract** — Request a versioned, read-only snapshot with a revision, generation time, expiry, scoring start and per-goat integer sats or null. Publish only approved aggregate data. Keep payment journals, wallet keys, proofs, payer information and transaction identifiers outside vision. Fetch asynchronously on the Dell with bounded retries. Replace totals from snapshots, ignore older revisions and never sum updates in the renderer.
+
+Show a verified zero only when explicitly supplied. For disabled, missing, stale, invalid or unavailable scores, display the name alone. Remove both name and score immediately when identity becomes uncertain. Rebind on track changes and never transfer a cached score between goats. Prioritize the name when space is tight. Protect QR codes and payment graphics. A score outage must never delay tracking or interrupt OBS.
+
+**Exit** — Verify all five mappings against upstream totals. Replay crossings, score changes, reconnects, stale and out-of-order data, missing versus zero values and a source outage. Confirm names remain usable and no score follows the wrong goat. Check readability on mobile and in OBS preview. Record the agreed rule, coverage dates and reconciliation results before enabling live scores.
 
 ## 4. Dell-hosted dashboard and remote review
 
@@ -129,6 +149,7 @@ Open `http://127.0.0.1:8791/` on that laptop. Substitute verified available port
 | --- | --- |
 | Overview | What works today? What changed, what is blocked, what comes next and when was the last update? |
 | Roadmap | Which exit tests passed, failed or remain unrun? Where are the supporting commits and reports? |
+| Wallet scores | Which totals are verified, what period do they cover, when did they refresh and why is a score hidden? Distinguish untracked from zero. |
 | Live preview | Which goats are visible, which labels were withheld and why? How old is the current frame? |
 | Dataset | Who needs more examples? Which conditions are missing? What is awaiting review and how much disk remains? |
 | Experiments | What hypothesis was tested? Which model, dataset and settings ran? Did accuracy, coverage, latency or power improve? |
@@ -159,4 +180,4 @@ Maintain small, reviewable commits. Provide a clean setup guide, architecture an
 
 At the end of each work session, update the dashboard with completed changes, test evidence, unresolved risks and the next executable step. On resumption, read the goal, inspect the working tree and latest run, then continue from the earliest unmet dependency. Do not repeat successful work without a reason.
 
-**Core completion** requires remote labeling and training review verified on the development laptop, verified recognition for all five goats, a tested transparent overlay, demonstrated broadcast stability, working operator controls, reproducible setup and rollback, and a documented live verification. Report partial readiness honestly if any goat lacks evidence or public activation is pending. Keep optional analytics separate from that verdict.
+**Core completion** requires remote labeling and training review verified on the development laptop, verified recognition for all five goats, a tested transparent overlay, demonstrated broadcast stability, working operator controls, reproducible setup and rollback, and a documented live verification. Report partial readiness honestly if any goat lacks evidence or public activation is pending. Track live wallet scores separately until M8 passes. Neither upstream score availability nor optional analytics blocks the core release.
