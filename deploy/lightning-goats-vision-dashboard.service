@@ -1,0 +1,18 @@
+[Unit]
+Description=Lightning Goats Vision replay dashboard
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=%h/lightning-goats-vision
+ExecStart=/usr/bin/python3 dashboard.py
+Restart=on-failure
+RestartSec=3
+Nice=10
+CPUQuota=25%
+MemoryMax=160M
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

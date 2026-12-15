@@ -1,0 +1,74 @@
+[
+  {
+    "id": "m0-loopback",
+    "title": "M0 loopback availability",
+    "status": "blocked",
+    "timestamp": "2026-12-15T16:49:03Z",
+    "recipe": "Open an IPv4 TCP socket and bind to 127.0.0.1:8790.",
+    "revision": "MASTER_GOAL.md v1.1 with local staged implementation.",
+    "input": "Dell execution sandbox.",
+    "result": "PermissionError (EPERM) at socket creation.",
+    "decision": "Keep the dashboard loopback-only and test its routes in-process.",
+    "next": "Verify the service and SSH tunnel from an execution context that supports local sockets."
+  },
+  {
+    "id": "m1-synthetic-decode",
+    "title": "M1 CPU decode and resize smoke test",
+    "status": "measured on synthetic input",
+    "timestamp": "2026-12-15T16:49:03Z",
+    "recipe": "Generate 15 seconds of FFmpeg testsrc2 at 1280×720 and 30 fps, encode as MPEG-4, then CPU-decode and apply fps=5,scale=640:-2.",
+    "revision": "FFmpeg 8.0.1-3ubuntu2+esm5. No detector or model.",
+    "input": "Synthetic 450-frame MPEG-4 clip. No camera or OBS input.",
+    "result": "75 output frames at 640×360. 0.442 s elapsed, 0.533 s CPU, 62,412 KiB peak RSS.",
+    "decision": "Use the recipe as an offline smoke test. Live stream cost and safety are unmeasured.",
+    "next": "Measure the OBS-only baseline, then test the supplied independent RTSP profile incrementally."
+  },
+  {
+    "id": "m0-m1-offline-tests",
+    "title": "M0 and M1 hardware-free tests",
+    "status": "passed",
+    "timestamp": "2026-12-15T16:50:59+00:00",
+    "recipe": "python3 -m unittest discover -s tests -v",
+    "revision": "Local staging implementation with no Git checkout",
+    "input": "Deterministic synthetic tracks, temporary SQLite database and synthetic OBS counters.",
+    "result": "Six tests passed, covering replay, routes, durable review, concurrent edits and broadcast counter comparison.",
+    "decision": "Use in-process results as offline evidence. Browser, transport and live tests are pending.",
+    "next": "Verify the dashboard in a normal browser and run the comparator on real OBS counter windows."
+  },
+  {
+    "id": "m2-synthetic-review-export",
+    "title": "M2 correction and export rehearsal",
+    "status": "passed in-process",
+    "timestamp": "2026-12-15T16:52:53+00:00",
+    "recipe": "python3 -m unittest discover -s tests -v",
+    "revision": "Local staging implementation",
+    "input": "One synthetic replay fixture with temporary SQLite storage",
+    "result": "Seven tests passed. Corrected a label, rejected a stale undo, undid the correction, reapplied it and read the new version after reopening storage.",
+    "decision": "Retain revision history and mark the exported fixture ineligible for training.",
+    "next": "Repeat the workflow from the laptop once the loopback dashboard is running."
+  },
+  {
+    "id": "m0-dell-browser",
+    "title": "Dell dashboard startup and browser replay",
+    "status": "passed on the Dell",
+    "timestamp": "2026-12-15T16:56:11+00:00",
+    "recipe": "Start the user service and open the dashboard using Firefox WebDriver.",
+    "revision": "M0 local implementation from the Dell checkout",
+    "input": "Synthetic replay and review crop",
+    "result": "Firefox displayed consecutive replay frames, a drawn review crop and experiment links. HTTP returned 200 over loopback and the LAN address.",
+    "decision": "Keep the service resource-limited and restrict direct access to the configured subnet.",
+    "next": "Open from the development laptop and test correction and reconnect there."
+  },
+  {
+    "id": "m1-host-window",
+    "title": "Preliminary normal-broadcast host telemetry",
+    "status": "measured with limitations",
+    "timestamp": "2026-12-15T16:53:48Z",
+    "recipe": "Sample OBS process counters and nvidia-smi every five seconds for 60 seconds.",
+    "revision": "OBS 32.2.0 and NVIDIA driver 580.196.07",
+    "input": "Normal stream with idle synthetic dashboard",
+    "result": "13 readings. 780 MiB OBS RSS, 350 MiB VRAM and 71–72 °C GPU temperature. OBS process start time stayed constant.",
+    "decision": "Retain the host measurements. Baseline lag and drops require matched OBS Statistics counters.",
+    "next": "Collect OBS statistics and then measure a reader-only window."
+  }
+]

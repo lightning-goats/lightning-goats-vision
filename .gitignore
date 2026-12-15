@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+local/
+config.json
+*.sqlite*
+*.log
+*.mp4
+*.mkv
+*.jpg
+*.jpeg
+*.onnx
+*.pt

@@ -1,0 +1,240 @@
+"""Local operator dashboard and isolated synthetic replay."""
+
+import argparse
+from contextlib import ExitStack, contextmanager
+from datetime import UTC, datetime
+from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import IPv4Address, IPv4Network
+import json
+from pathlib import Path
+import sqlite3
+from threading import Thread
+import time
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent
+NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
+LABELS = NAMES + ("Unknown", "Not a goat", "Defer")
+FIXTURE = {"id": "synthetic-track-1-frame-0", "source": "synthetic",
+           "session": "deterministic-replay-v1", "track": 1, "frame": 0}
+STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+          "/style.css": ("style.css", "text/css")}
+
+
+def utc_now():
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def replay(tick):
+    phase = tick % 100
+    if 85 <= phase < 95:
+        return {"status": "disconnected", "tick": tick, "tracks": []}
+    if 65 <= phase < 75:
+        return {"status": "missing data", "tick": tick, "tracks": []}
+    progress = 1 - abs(phase / 50 - 1)
+    tracks = []
+    for index, name in enumerate(NAMES):
+        x = 0.13 + progress * 0.74 if index == 0 else (
+            0.87 - progress * 0.74 if index == 1 else 0.20 + (index - 2) * 0.28)
+        crossing = index < 2 and abs(x - 0.5) < 0.12
+        tracks.append({"id": index + 1, "x": x, "y": 0.38 if index < 2 else 0.72,
+                       "name": None if crossing else name,
+                       "reason": "synthetic crossing" if crossing else None})
+    return {"status": "replay", "tick": tick, "tracks": tracks}
+
+
+class Store:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS review (
+                    id INTEGER PRIMARY KEY CHECK (id = 1), label TEXT,
+                    revision INTEGER NOT NULL, updated TEXT
+                );
+                INSERT OR IGNORE INTO review VALUES (1, NULL, 0, NULL);
+                CREATE TABLE IF NOT EXISTS history (
+                    revision INTEGER PRIMARY KEY, label TEXT NOT NULL, updated TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS review_events (
+                    revision INTEGER PRIMARY KEY, label TEXT, updated TEXT NOT NULL
+                );
+                INSERT OR IGNORE INTO review_events SELECT revision, label, updated FROM history;
+                CREATE TABLE IF NOT EXISTS experiments (
+                    id TEXT PRIMARY KEY, report TEXT NOT NULL
+                );
+            """)
+            for report in json.loads((ROOT / "experiments.json").read_text()):
+                db.execute("INSERT OR IGNORE INTO experiments VALUES (?, ?)",
+                           (report["id"], json.dumps(report)))
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def review(self):
+        with self.connect() as db:
+            return dict(db.execute("SELECT label, revision, updated FROM review").fetchone())
+
+    def label(self, label, revision, *, undo=False):
+        if type(revision) is not int or revision < 0 or (not undo and label not in LABELS):
+            raise ValueError("Invalid label or revision")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = dict(db.execute("SELECT label, revision, updated FROM review").fetchone())
+            if current["revision"] != revision:
+                return False, current
+            if undo:
+                if revision == 0:
+                    raise ValueError("No edit to undo")
+                previous = db.execute(
+                    "SELECT label FROM review_events WHERE revision = ?", (revision - 1,)
+                ).fetchone()
+                label = previous["label"] if previous else None
+            updated = utc_now()
+            db.execute("UPDATE review SET label = ?, revision = ?, updated = ? WHERE id = 1",
+                       (label, revision + 1, updated))
+            db.execute("INSERT INTO review_events VALUES (?, ?, ?)", (revision + 1, label, updated))
+            current = {"label": label, "revision": revision + 1, "updated": updated}
+        return True, current
+
+    def export_fixture(self):
+        review = self.review()
+        manifest = {"schema": 1, "kind": "synthetic-review", "training_eligible": False,
+                    "samples": [FIXTURE | review] if review["label"] not in (None, "Defer") else []}
+        digest = sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+        return manifest | {"dataset_version": digest}
+
+    def experiments(self, experiment_id=None):
+        with self.connect() as db:
+            if experiment_id is not None:
+                row = db.execute("SELECT report FROM experiments WHERE id = ?",
+                                 (experiment_id,)).fetchone()
+                return json.loads(row[0]) if row else None
+            return [json.loads(row[0]) for row in db.execute(
+                "SELECT report FROM experiments ORDER BY id")]
+
+
+def dispatch(store, method, path, body=b"", tick=0):
+    if method == "GET":
+        if path in STATIC:
+            filename, mime = STATIC[path]
+            return 200, mime, (ROOT / "static" / filename).read_bytes()
+        if path == "/api/preview":
+            return json_response(200, replay(tick))
+        if path == "/api/review":
+            return json_response(200, store.review())
+        if path == "/api/project":
+            return json_response(200, json.loads((ROOT / "project.json").read_text()))
+        if path == "/api/experiments":
+            return json_response(200, store.experiments())
+        if path.startswith("/api/experiments/"):
+            report = store.experiments(path.removeprefix("/api/experiments/"))
+            if report:
+                return json_response(200, report)
+    if method == "POST" and path == "/api/review":
+        try:
+            data = json.loads(body)
+            if data.get("action") == "undo":
+                saved, current = store.label(None, data["revision"], undo=True)
+            else:
+                saved, current = store.label(data["label"], data["revision"])
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return json_response(400, {"error": "Invalid edit"})
+        return json_response(200 if saved else 409, current)
+    return json_response(404, {"error": "Page unavailable"})
+
+
+def json_response(status, data):
+    return status, "application/json", json.dumps(data).encode()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path, default=ROOT / "config.example.json")
+    parser.add_argument("--export-fixture", action="store_true",
+                        help="Print the synthetic review manifest without starting the server")
+    args = parser.parse_args()
+    config = json.loads(args.config.read_text())
+    store = Store(ROOT / config["database"])
+    if args.export_fixture:
+        print(json.dumps(store.export_fixture(), indent=2))
+        return
+    started = time.monotonic()
+    port = config["port"]
+    lan = config.get("lan")
+    lan_address = IPv4Address(lan["bind"]) if lan else None
+    lan_network = IPv4Network(lan["network"]) if lan else None
+    if lan and (lan_address not in lan_network or lan_address.is_loopback):
+        parser.error("lan.bind must be a non-loopback IPv4 address in lan.network")
+    loopback_hosts = {f"127.0.0.1:{p}" for p in config.get("browser_ports", [port, 8791])}
+    lan_host = f"{lan_address}:{port}"
+
+    class Handler(BaseHTTPRequestHandler):
+        def respond(self):
+            peer = IPv4Address(self.client_address[0])
+            host = self.headers.get("Host")
+            origin = self.headers.get("Origin")
+            on_loopback = self.server.server_address[0] == "127.0.0.1"
+            if on_loopback:
+                allowed = peer.is_loopback and host in loopback_hosts
+            else:
+                allowed = peer in lan_network and host == lan_host
+            if not allowed or (origin and origin != f"http://{host}"):
+                self.send_error(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                size = -1
+            if not 0 <= size <= 2048:
+                self.send_error(400)
+                return
+            if self.command == "POST" and (origin != f"http://{host}" or
+                                            self.headers.get_content_type() != "application/json"):
+                self.send_error(403)
+                return
+            status, mime, data = dispatch(
+                store, self.command, urlsplit(self.path).path,
+                self.rfile.read(size), int((time.monotonic() - started) * 5),
+            )
+            self.send_response(status)
+            self.send_header("Content-Type", f"{mime}; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        do_GET = respond
+        do_POST = respond
+
+        def log_message(self, format, *args):
+            pass
+
+    with ExitStack() as stack:
+        server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", port), Handler))
+        if lan:
+            lan_server = stack.enter_context(ThreadingHTTPServer((str(lan_address), port), Handler))
+            lan_thread = Thread(target=lan_server.serve_forever, daemon=True)
+            lan_thread.start()
+            stack.callback(lan_thread.join)
+            stack.callback(lan_server.shutdown)
+            print(f"Dashboard http://{lan_host}/ ({lan_network})", flush=True)
+        print(f"Dashboard http://127.0.0.1:{port}/", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

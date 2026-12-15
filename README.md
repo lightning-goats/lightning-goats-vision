@@ -1,0 +1,72 @@
+# Lightning Goats Vision
+
+Run the replay dashboard on the Dell with `python3 dashboard.py`. Open
+http://127.0.0.1:8790/ on the Dell after the server prints its URL. Stop it
+with Ctrl+C. Run the hardware-free tests with
+`python3 -m unittest discover -s tests -v`.
+
+The initial implementation uses the Python standard library to support an
+offline setup. It was tested with CPython 3.14.4. Copy
+`config.example.json` to `config.json` for local settings and start with
+`python3 dashboard.py --config config.json`. The dashboard persists synthetic
+reviews in SQLite. Keep local data under `local/`.
+
+## Laptop access
+
+Use an existing authorized SSH route. Substitute the Dell SSH alias if it
+differs from `dell`.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8791:127.0.0.1:8790 dell
+```
+
+Open http://127.0.0.1:8791/ on the laptop. Stop or reconnect the tunnel with
+Ctrl+C and rerun the command. For a port conflict, choose a free laptop
+port and add it to the Dell configuration's `browser_ports` along with the
+Dell port, then restart the dashboard. Verify preview updates, save a
+synthetic label, reopen the tunnel and confirm its revision persists.
+Open two tabs at the same revision and confirm a stale edit reports a
+conflict. Laptop verification remains pending.
+
+## Broadcast baseline
+
+M1 is documented in [M1.md](M1.md). The dashboard serves only synthetic
+review and preview data. Use the operator dashboard in a normal browser.
+
+- [INSTAR camera streaming reference](https://wiki.instar.com/en/Outdoor_Cameras/IN-9408_WQHD/Video_Streaming/)
+- [OBS Browser Source guide](https://obsproject.com/kb/Browser-Source)
+
+## Synthetic review export
+
+Save an identity, correct it, choose **Undo last edit**, then reapply the
+correction. Undo appends a revision and uses the same conflict checks as
+a label edit. Run `python3 dashboard.py --export-fixture` on the Dell
+with the dashboard's configuration to inspect the exported snapshot.
+The manifest includes fixture provenance, label revision and a content
+version. It is explicitly ineligible for training.
+
+## Running dashboard on the Dell
+
+The Dell currently runs the dashboard as the user service
+`lightning-goats-vision-dashboard.service`. Inspect with
+`systemctl --user status lightning-goats-vision-dashboard.service`
+and view logs with
+`journalctl --user -u lightning-goats-vision-dashboard.service`.
+Start or stop it with `systemctl --user start` or
+`systemctl --user stop` followed by the unit name. The unit runs from
+this checkout, with a 25% CPU quota, 160 MiB memory limit and bounded
+restart attempts. [Unit file](deploy/lightning-goats-vision-dashboard.service). Starting or stopping it only affects the synthetic
+dashboard.
+
+### Direct access on a private LAN
+
+The default configuration exposes loopback only. To enable direct LAN
+access, add a `lan` object to the ignored `config.json`, with `bind`
+set to the Dell's LAN IPv4 address and `network` set to the authorized
+IPv4 CIDR. For example, use `10.20.30.40` and `10.20.30.0/24`. Start the
+service with `--config config.json` and open the configured IP and port
+in the browser. Keep any firewall rule scoped to the selected interface,
+source subnet, destination IP and TCP port. The SSH tunnel URL remains
+available. Any host in the allowed subnet can submit synthetic reviews.
+If DHCP changes the Dell address, update the bind address and the
+firewall rule.
