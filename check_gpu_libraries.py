@@ -34,7 +34,7 @@ def check():
     cudnn_version = c.CDLL("libcudnn.so.9").cudnnGetVersion
     cudnn_version.restype = c.c_size_t
     cudnn = cudnn_version()
-    if code or cuda.value != 12080 or cudnn != 91100:
+    if code or cuda.value != 12080 or cudnn != 90800:
         raise RuntimeError(f"Unexpected CUDA runtime {cuda.value}, status {code}, cuDNN {cudnn}")
     return {"packages": versions, "cuda": cuda.value, "cudnn": cudnn,
             "provider_linked": True, "detector_inference_tested": False}

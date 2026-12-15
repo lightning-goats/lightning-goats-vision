@@ -44,8 +44,8 @@ systemd-run --user --scope --quiet -p CPUQuota=50% -p MemoryMax=2G \
 Every attempt records a private report under `local/`. One full-frame
 640-pixel warmup and ten timed passes per backend include resizing,
 transfers, computation and proposal filtering. Decode is excluded.
-The GPU warmup trace must show at least one convolution on CUDA. CPU
-nodes are counted separately. A provider name alone is insufficient.
+The GPU warmup trace must show convolution on CUDA and zero convolutions
+on any other provider. CPU support nodes are counted separately.
 All proposals at score 0.40 must match the CPU reference one-to-one
 with at least 0.90 IoU and at most 0.02 absolute score drift. Empty
 results fail. This checks agreement, not detector accuracy.
@@ -71,8 +71,8 @@ OPENBLAS_NUM_THREADS=1 local/gpu-env/bin/python check_gpu_libraries.py
 ```
 
 The pinned [ONNX Runtime CUDA provider](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
-uses CUDA 12.8 and cuDNN 9. [NVIDIA's cuDNN 9.11 support
-matrix](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.11.0/reference/support-matrix.html)
+uses CUDA 12.8 and cuDNN 9. [NVIDIA's cuDNN 9.8 support
+matrix](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.8.0/reference/support-matrix.html)
 includes compute capability 6.1. Ubuntu 26.04 is outside its listed
 Ubuntu versions. On the Dell, NVIDIA's cuobjdump 12.8.90 utility
 listed 200 sm_60 ELF entries in the Linux x86-64 CPython 3.14
@@ -80,6 +80,16 @@ provider wheel (SHA-256
 `af9dd7ef92d94c75e5523cf070e180f3d8cdbb2fc007dcea97ba71b03e3b96d6`).
 Static inspection and library loading are prerequisites. Only a trace
 from a successful inference verifies GPU placement.
+
+The first environment used cuDNN 9.11.0.98. The 60-value CUDA sigmoid
+test passed with maximum absolute error 7.45 × 10⁻⁸. The first real
+convolution in MDV6 failed with `CUDNN_STATUS_EXECUTION_FAILED`.
+Explicit library paths and a different algorithm search with TF32
+disabled produced the same failure. The cuDNN precompiled library
+contained 279 sm_61 entries. A [similar Pascal failure in another
+runtime](https://github.com/patrick-kidger/equinox/issues/1166)
+motivated testing an earlier cuDNN build. No host driver change was
+made. Keep the real convolution check even when the sigmoid passes.
 
 Inspect the local [ONNX Runtime MIT license](https://github.com/microsoft/onnxruntime/blob/main/LICENSE)
 and vendor package terms, including the [CUDA Toolkit license](https://docs.nvidia.com/cuda/eula/index.html)
@@ -110,8 +120,11 @@ must be below 80 °C, GPU utilization below 40% and encoder utilization
 below 50%. These provisional deferral thresholds are independent of the
 release criteria. They cannot establish broadcast stability. Logs
 distinguish a deferral from a failed inference. Guard waits are included
-in the importer's reported image duration. Use the separate offline
-benchmark for latency.
+in the importer's reported image duration. The per-pass `forward_ms`
+array measures synchronous ONNX calls only, including transfers. The
+first pass is cold and profiled. The next four use overlapping tiles.
+The dashboard displays their sum. Use the separate offline benchmark
+for repeated full-view latency.
 
 The dashboard reads process presence and recent output markers in the
 matching Snap OBS log. It shows the time of the last known event in Dell
@@ -121,3 +134,19 @@ of new log entries cannot establish uninterrupted streaming.
 Run `local/gpu-env/bin/python check_gpu_libraries.py --smoke` under a
 resource-limited scope to additionally verify a 60-value sigmoid graph
 against a numeric reference and its CUDA execution trace.
+
+## Guarded saved-image result
+
+With cuDNN 9.8.0.87 the service completed an actual 1280 × 720 JPEG
+on the GTX 1050 Ti Max-Q while OBS was open. The first-pass trace
+reported 590 CUDA nodes including all 230 convolutions and no CPU
+nodes. The importer stored two unlabelled animal proposals at a 0.40
+threshold. Operator review determines whether they are useful.
+
+The cold first call took 3298 ms. Four following tiles took 89, 173,
+96 and 166 ms. Together the synchronous model calls used 3822 ms of
+the 25988 ms spent in detection including guard waits, preparation,
+profiling and filtering. The complete service took 38.410 seconds.
+This single cold-start sample does not measure a sustained frame rate.
+See [the monitored window](M1.md#one-guarded-gpu-import) for the
+observed resource limits.
