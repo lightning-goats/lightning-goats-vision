@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-15T22:12:47+00:00",
-  "summary": "Synthetic replay · 156/258 observations named · 52 blocked by tracking and 50 awaiting confirmation · public labels disabled",
+  "updated": "2026-12-15T22:21:58+00:00",
+  "summary": "Reviewed CUDA stills · 26/60 detected and 22/60 eligible for identity checks · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · First capture and GPU import pairs within lag target. CPU throttle counters rose in 7/12 idle and 9/12 GPU import intervals. Wall power and sustained tracking unverified.",
-    "M2 · 19 scenes reviewed. CUDA matched 26/60, including 2/21 small goats and 7/17 overlapping goats. One legacy import matched 3/3. One scene lacks predictions. Empty-scene testing pending.",
+    "M2 · 19 reviewed scenes. 17 CUDA scenes matched 26/60, including 2/21 small goats. 22/60 survived overlap checks. One legacy report and one missing report. No confirmed empty scenes.",
     "M3 · Archive 4fef475e holds 71 named reviews and one Unknown. 70 usable named inputs. Two overlapping pairs await review.",
-    "M4 · Revised gate suppressed two synthetic errors. Ten wrong updates still caused 1 s of wrong naming. Zero of 30 crowd observations named in the crossing window. Recorded crossings pending.",
+    "M4 · Simulated suppression reduced unsafe naming from 1.4 s to zero. Genuine departure cost 9 correct observations. Overlapping on entry still allowed 1 s of unsafe naming. Recorded crossings pending.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Investigate obstructed tracks in the crowd replay. Verify observation completion after 22:57 UTC. Review three training drafts and two overlapping pairs."
+  "next": "Check sustained OBS counters after 22:57 UTC. Review four training drafts and two overlapping pairs. Test evidence for groups already overlapping on entry."
 }
