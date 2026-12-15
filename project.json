@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-15T20:37:42+00:00",
-  "summary": "138 tests passed · optional scores tested in private Firefox replay · public labels disabled",
+  "updated": "2026-12-15T20:41:02+00:00",
+  "summary": "141 tests passed · 14 draft scenes available · 3 missed animals queued for review · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
-    "M2 · Full and enlarged views each matched 7/13 on five additional training stills. Both missed four appearances behind mesh. Ten drafts available. No approved complete or empty scenes yet.",
+    "M2 · 22/44 provisional matches across 13 scorable scenes. Only 2/12 small targets matched. 14 editable drafts, no approved scenes yet.",
     "M3 · Backup fb6b4eed has 50 named reviews and one Unknown. 49 named inputs after repeated-view exclusion. Only 1/47 camera views in the right third. Validation pending.",
     "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Audit new training views and scene coverage. Verify held-out recognition and model recovery after independent validation sessions are available."
+  "next": "Separate poorly localized small animals from missing detections using saved proposals. Keep collecting independent training views."
 }

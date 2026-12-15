@@ -1539,5 +1539,17 @@
     "result": "49 usable named examples after repeated-view exclusion. Camera subset contains 47 examples from 16 sessions in one day. Only one is in the right third. All ten examples for Dexter are in the middle third.",
     "decision": "Position remains a potential shortcut. No validation or holdout observations evaluated.",
     "next": "Prioritize underrepresented positions during collection and review without changing recording-day assignments."
+  },
+  {
+    "id": "m2-spatial-067c33ecda",
+    "title": "Small targets and upper pen account for many misses",
+    "timestamp": "2026-12-15T20:40:46Z",
+    "status": "provisional training scenes only",
+    "recipe": "python3 scene_audit.py --provisional local/scene-drafts.json. Saved local/audit-locations.json.",
+    "revision": "b0e49b2",
+    "input": "14 provisional training receipts with verified JPEG digests and dimensions. One historical report lacked saved boxes and was excluded. 13 scored scenes at 0.40, 12 paired at 0.30.",
+    "result": "22/44 matches. Left 10/14, middle 11/29, right 1/1. Upper third 3/12. Small boxes under 1% area 2/12, larger boxes 20/32. Paired cutoffs both matched 21/39, with one extra unmatched prediction at 0.30. Three additional unlabelled visual proposals queued.",
+    "decision": "Keep 0.40. Right-side support is sparse. Position, mesh and distance may be confounded. No operator-approved scenes yet. No training or validation changes.",
+    "next": "Assess whether small targets fail due to poor localization or absent detections before changing the model or tiling."
   }
 ]
