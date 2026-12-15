@@ -1,0 +1,187 @@
+"""Offline Firefox pixel checks for moving, missing and delayed scene exclusions."""
+
+import json
+import sys
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from browser_reconnect import ROOT, port, process, request, wait_for
+
+
+HARNESS = """
+window.exercise = function(width, height) {
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  clear();
+  ordering = undefined;
+  const fixed = [.08,.56,.18,.14];
+  geometry = {crop:[0,0,1,1],scene:[0,0,1,1],mirror:false,reserved:[fixed],require_dynamic:true};
+  let seq = 0;
+  const epoch = Date.now();
+  const tracks = [{id:"one",name:"Nova",box:[.45,.68,.1,.18]}];
+  function packet(reserved, list=tracks) {
+    const now = Date.now();
+    return {version:1,epoch:"zones",epoch_ms:epoch,seq:++seq,simulated:true,
+      frame_ms:now,expires_ms:now+650,tracks:list,reserved};
+  }
+  function render(data) {
+    accept(data);
+    renderFrame(performance.now());
+  }
+  function ink([x,y,w,h]) {
+    const left = Math.floor(x*canvas.width), top = Math.floor(y*canvas.height);
+    const pixels = ctx.getImageData(left,top,Math.ceil((x+w)*canvas.width)-left,
+      Math.ceil((y+h)*canvas.height)-top).data;
+    for (let i=3;i<pixels.length;i+=4) if (pixels[i]) return true;
+    return false;
+  }
+  function check(ok, message) {
+    if (!ok) throw Error(message + " at " + width + " sequence " + seq);
+  }
+  const usual = [.35,.61,.30,.075], column = [.3,.15,.4,.65];
+  render(packet([]));
+  check(ink(usual),"No baseline tag");
+  const low = [.32,.61,.36,.1];
+  render(packet([low]));
+  check(!ink(low) && ink(column),"Tag did not move clear");
+  const delayed = packet([]);
+  const full = [.26,.12,.5,.7];
+  render(packet([full]));
+  check(!ink(column),"No safe placement");
+  render(delayed);
+  check(!ink(column),"Delayed unblocking");
+  render(packet([]));
+  check(ink(usual),"Release failed");
+  for (const invalid of [null,undefined,[[.5,.5,1,1]],Array(17).fill(low)]) {
+    const bad = packet(invalid);
+    render(bad);
+    check(!ink(column),"Invalid reservation retained ink");
+    render({...bad,reserved:[]});
+    check(!ink(column),"Reused sequence");
+    render(packet([]));
+    check(ink(usual),"Fresh recovery");
+  }
+  let visible = 0;
+  const displacement = [], horizontal = [], tips = new Map();
+  const line = ctx.lineTo, text = ctx.fillText;
+  let lastTip;
+  ctx.lineTo = function(x,y) { lastTip=[x,y]; line.call(ctx,x,y); };
+  ctx.fillText = function(label,x,y) {
+    if (palette.has(label)) tips.set(label,lastTip);
+    text.call(ctx,label,x,y);
+  };
+  for (let step=0;step<15;step++) {
+    const moving = [.70-step*.045,.48,.23,.22];
+    const cross = [{id:"a",name:"Nova",box:[.10+step*.047,.68,.1,.1]},
+                   {id:"b",name:"Cosmo",box:[.78-step*.047,.68,.1,.1]}];
+    tips.clear();
+    render(packet([moving],cross));
+    for (const animal of cross) {
+      const point = tips.get(animal.name);
+      if (!point) continue;
+      const [x,y] = anchor(animal.box);
+      const dx = Math.abs(point[0]-x*width);
+      horizontal.push(dx);
+      displacement.push(Math.hypot(dx,point[1]-y*height));
+      check(dx <= Math.min(32,width*.025)+.001,"Pointer detached horizontally");
+    }
+    check(!ink(moving) && !ink(fixed),"Occupied a reserved pixel");
+    if (ink([0,.15,1,.65])) visible++;
+  }
+  check(visible>=10,"Excess suppression, visible " + visible);
+  renderFrame(performance.now()+900);
+  check(!ink([0,.15,1,.65]),"Watchdog failure");
+  ctx.lineTo = line;
+  ctx.fillText = text;
+  displacement.sort((a,b)=>a-b);
+  const quantile = q => +displacement[Math.ceil(displacement.length*q)-1].toFixed(2);
+  return {width,height,frames:15,visible,violations:0,tags:displacement.length,
+    median_px:quantile(.5),p95_px:quantile(.95),max_horizontal_px:+Math.max(...horizontal).toFixed(2)};
+};
+"""
+
+
+def shutdown_trials(base, folder):
+    """Measure the first marker-only draw following termination of each isolated demo."""
+    path = Path(folder)/"geometry.json"
+    geometry = json.loads((ROOT/"overlay_geometry.example.json").read_text())
+    path.write_text(json.dumps(geometry | {"require_dynamic":True}))
+
+    def js(code):
+        return request(base+"/execute/sync","POST",{"script":code,"args":[]})["value"]
+
+    for size in [(500,506),(1920,1166),(500,506)]:
+        request(base+"/window/rect","POST",dict(zip(["width","height"],size)))
+        op=port()
+        with process([sys.executable,'overlay.py','--demo','--geometry',str(path),'--port',str(op)]) as server:
+            root=f"http://127.0.0.1:{op}"
+            wait_for(lambda:request(root+"/geometry"),"no overlay")
+            request(base+"/url","POST",{"url":root+"/"})
+            time.sleep(.3)
+            if js("""const c=document.querySelector("canvas");
+                  return c.getContext("2d").getImageData(0,0,c.width,c.height).data.some(v=>v!==0);"""):
+                raise RuntimeError("Synthetic pixels reached the root")
+            request(base+"/url","POST",{"url":root+"/preview"})
+            js("""
+              const c=document.querySelector('canvas'), ctx=c.getContext('2d');
+              const paint=ctx.fillText, reset=ctx.clearRect;
+              let seen=false, named=false;
+              window.emptyAt=null;
+              ctx.clearRect=function(...args){ named=false; return reset.apply(this,args); };
+              ctx.fillText=function(...args){
+                const result=paint.apply(this,args);
+                if(args[0]==='SIMULATION · PRIVATE'){
+                  if(seen && !named && !window.emptyAt) window.emptyAt=Date.now();
+                  if(named) {window.lastName=Date.now(); seen=true; window.emptyAt=null;}
+                } else named=true;
+                return result;
+              };
+            """)
+            wait_for(lambda:js('return !!window.lastName && !window.emptyAt'),"no tags")
+            killed=time.time_ns()//1000000
+            server.terminate()
+            server.wait(timeout=5)
+            wait_for(lambda:js('return !!window.emptyAt'),"no clear",3)
+            timing=js("""const c=document.querySelector('canvas'),ctx=c.getContext("2d");
+              const data=ctx.getImageData(0,34,c.width,c.height-34).data;
+              for(let i=3;i<data.length;i+=4) if(data[i]) throw Error("unexpected ink");
+              return [innerWidth,innerHeight,window.lastName,window.emptyAt];""")
+            delay=timing[-1]-killed
+            print(json.dumps({"viewport":timing[:2],"clear_ms":delay}),flush=True)
+            if not 0 <= delay < 1000:
+                raise RuntimeError("Clear outside the one-second target")
+
+
+def main():
+    driver_port = port()
+    driver = f"http://127.0.0.1:{driver_port}"
+    command = ["geckodriver","--port",str(driver_port)]
+    snap = Path.home()/"snap/firefox/common"
+    if snap.is_dir():
+        command.extend(["--profile-root",str(snap)])
+    (ROOT/"local").mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=ROOT/"local") as folder, process(command):
+        page = Path(folder)/"zones.html"
+        renderer = (ROOT/"overlay_static/overlay.js").read_text()
+        page.write_text('<!doctype html><meta charset="utf-8"><canvas></canvas><script>' +
+                        renderer + HARNESS + '</script>')
+        wait_for(lambda: request(driver+"/status"), "Firefox unavailable")
+        caps = {"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"]}}
+        session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
+        base = driver+"/session/"+session["value"]["sessionId"]
+        try:
+            request(base+"/url","POST",{"url":page.as_uri()})
+            for size in ((512,288),(1920,1080)):
+                data = request(base+"/execute/sync","POST",{"args":size,
+                    "script":"try {return window.exercise(...arguments)} catch(e) {return {error:String(e)}}"})
+                if "error" in data["value"]:
+                    raise RuntimeError(data["value"]["error"])
+                print(json.dumps(data["value"]),flush=True)
+            shutdown_trials(base, folder)
+        finally:
+            request(base,"DELETE")
+
+
+if __name__ == "__main__":
+    main()

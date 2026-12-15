@@ -10,9 +10,11 @@ const palette = new Map([
 let geometry;
 let ordering;
 let active;
+let expiryTimer;
 let positions = new Map();
 
 function clear() {
+  clearTimeout(expiryTimer);
   active = undefined;
   positions.clear();
 }
@@ -32,16 +34,7 @@ function accept(packet) {
         .every((value) => Number.isSafeInteger(value) && value >= 0) ||
       packet.epoch_ms > packet.frame_ms || packet.frame_ms > now + 100 ||
       packet.expires_ms <= now || packet.expires_ms <= packet.frame_ms ||
-      packet.expires_ms - packet.frame_ms > 850 ||
-      !Array.isArray(packet.tracks) || packet.tracks.length > 5) return;
-  const ids = new Set();
-  const names = new Set();
-  for (const track of packet.tracks) {
-    if (!track || typeof track.id !== "string" || !track.id || track.id.length > 64 ||
-        !palette.has(track.name) || !rect(track.box) || ids.has(track.id) || names.has(track.name)) return;
-    ids.add(track.id);
-    names.add(track.name);
-  }
+      packet.expires_ms - packet.frame_ms > 850) return;
   if (ordering && packet.epoch === ordering.epoch) {
     if (packet.epoch_ms !== ordering.epoch_ms || packet.seq <= ordering.seq ||
         packet.frame_ms < ordering.frame_ms) return;
@@ -50,8 +43,28 @@ function accept(packet) {
     clear();
   }
   ordering = packet;
-  active = {...packet, deadline: performance.now() + Math.min(850, packet.expires_ms - now)};
+  // Consume this sequence even if its transient exclusions are unusable.
+  // A delayed packet must not restore a label over an animation.
+  const reserved = packet.reserved === undefined && !geometry?.require_dynamic ? [] : packet.reserved;
+  if (!Array.isArray(reserved) || reserved.length > 16 || !reserved.every(rect)) return clear();
+  if (!Array.isArray(packet.tracks) || packet.tracks.length > 5) return clear();
+  const ids = new Set();
+  const names = new Set();
+  for (const track of packet.tracks) {
+    if (!track || typeof track.id !== "string" || !track.id || track.id.length > 64 ||
+        !palette.has(track.name) || !rect(track.box) || ids.has(track.id) || names.has(track.name)) return clear();
+    ids.add(track.id);
+    names.add(track.name);
+  }
+  active = {...packet, reserved, deadline: performance.now() + Math.min(850, packet.expires_ms - now)};
+  clearTimeout(expiryTimer);
+  const accepted = active;
   if (!packet.tracks.length) positions.clear();
+  else expiryTimer = setTimeout(() => {
+    if (active !== accepted) return;
+    clear();
+    renderFrame(performance.now());
+  }, Math.max(0, accepted.deadline - performance.now()));
 }
 
 function anchor(box) {
@@ -69,7 +82,7 @@ function overlaps(a, b) {
     a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
 }
 
-function draw(timestamp) {
+function renderFrame(timestamp) {
   const scale = window.devicePixelRatio || 1;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -81,7 +94,9 @@ function draw(timestamp) {
   ctx.clearRect(0, 0, width, height);
   if (active && (timestamp >= active.deadline || Date.now() >= active.expires_ms)) clear();
   if (geometry && width && height) {
-    const blocked = geometry.reserved.map(([x, y, w, h]) => [x * width, y * height, w * width, h * height]);
+    // Allow for antialiasing where a normalized boundary falls between device pixels.
+    const blocked = geometry.reserved.concat(active?.reserved ?? []).map(([x, y, w, h]) =>
+      [x * width - 2, y * height - 2, w * width + 4, h * height + 4]);
     const size = Math.max(12, Math.min(28, Math.round(width / 70)));
     const occupied = new Map();
     ctx.font = `bold ${size}px system-ui`;
@@ -91,23 +106,38 @@ function draw(timestamp) {
       const target = anchor(track.box);
       if (!target) continue;
       const previous = positions.get(track.id) ?? target;
-      const x = previous[0] * 0.78 + target[0] * 0.22;
-      const y = previous[1] * 0.78 + target[1] * 0.22;
+      // Limit smoothing lag during crossings. A tag must follow its own current box.
+      const dx = previous[0] - target[0], dy = previous[1] - target[1];
+      const distance = Math.hypot(dx * width, dy * height);
+      const lag = Math.min(0.78, Math.min(18, width * 0.01) / (distance || 1));
+      const x = target[0] + dx * lag;
+      const y = target[1] + dy * lag;
       occupied.set(track.id, [x, y]);
       const w = ctx.measureText(track.name).width + 18;
-      const left = Math.max(1, Math.min(width - w - 1, x * width - w / 2));
+      const preferred = Math.max(1, Math.min(width - w - 1, x * width - w / 2));
       const pointer = 6;
+      const tolerance = Math.min(32, track.box[2] * geometry.scene[2] / geometry.crop[2] * width / 4);
       for (const row of [0, 1, 2]) {
         const top = y * height - (row + 1) * (heightTag + pointer);
+        if (top < 0 || top + heightTag + pointer > height) continue;
+        // Try the closest clear edge of a blocker before raising the tag.
+        const edges = [preferred];
+        for (const [bx, by, bw, bh] of blocked) {
+          if (top < by + bh && top + heightTag + pointer > by) edges.push(bx - w - 1, bx + bw + 1);
+        }
+        edges.sort((a,b) => Math.abs(a-preferred) - Math.abs(b-preferred));
+        const tipAt = left => Math.max(left + pointer, Math.min(left + w - pointer, x * width));
+        const left = edges.find(candidate => candidate >= 1 && candidate + w < width &&
+          Math.abs(tipAt(candidate) - target[0]*width) <= Math.max(pointer + 1,tolerance) &&
+          !blocked.some(other => overlaps(other, [candidate, top, w, heightTag + pointer])));
+        if (left === undefined) continue;
         const bounds = [left, top, w, heightTag + pointer];
-        if (top < 0 || left + w > width || top + heightTag + pointer > height ||
-            blocked.some((other) => overlaps(other, bounds))) continue;
         blocked.push(bounds);
         ctx.fillStyle = "#172019";
         ctx.fillRect(left, top, w, heightTag);
         ctx.fillStyle = palette.get(track.name);
         ctx.fillRect(left, top + heightTag - 2, w, 2);
-        const tip = Math.max(left + pointer, Math.min(left + w - pointer, x * width));
+        const tip = tipAt(left);
         ctx.beginPath();
         ctx.moveTo(tip - pointer, top + heightTag);
         ctx.lineTo(tip + pointer, top + heightTag);
@@ -128,5 +158,9 @@ function draw(timestamp) {
       ctx.fillText("SIMULATION · PRIVATE", 13, 24);
     }
   }
+}
+
+function draw(timestamp) {
+  renderFrame(timestamp);
   requestAnimationFrame(draw);
 }

@@ -24,6 +24,7 @@ def synthetic_snapshot(epoch, epoch_ms, seq, elapsed):
     return {"version": 1, "epoch": epoch, "epoch_ms": epoch_ms, "seq": seq,
             "frame_ms": epoch_ms + int(elapsed * 1000),
             "expires_ms": epoch_ms + int(elapsed * 1000) + 650,
+            "reserved": [[0.7 * abs(elapsed % 6 - 3) / 3, 0.35, 0.3, 0.20]],
             "simulated": True, "tracks": [
                 {"id": str(track["id"]), "name": track["name"],
                  "box": [track["x"] - 0.045, track["y"] - 0.06, 0.09, 0.12]}

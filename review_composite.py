@@ -61,7 +61,7 @@ if (location.protocol === "file:") {{
   function update() {{
     const now = Date.now();
     accept({{version:1, epoch:"reviewed-still", epoch_ms:start, seq:sequence++,
-             frame_ms:now, expires_ms:now+650, simulated:true, tracks:reviewed}});
+             frame_ms:now, expires_ms:now+650, simulated:true, reserved:[], tracks:reviewed}});
   }}
   update();
   setInterval(update, 200);

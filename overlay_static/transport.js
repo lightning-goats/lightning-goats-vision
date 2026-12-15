@@ -14,6 +14,7 @@ async function poll() {
 
 fetch("/geometry").then((response) => response.json()).then((configured) => {
   if (!rect(configured.crop) || !rect(configured.scene) || typeof configured.mirror !== "boolean" ||
+      (configured.require_dynamic !== undefined && typeof configured.require_dynamic !== "boolean") ||
       !Array.isArray(configured.reserved) || !configured.reserved.every(rect)) return;
   geometry = configured;
   poll();

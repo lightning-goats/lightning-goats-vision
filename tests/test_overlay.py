@@ -16,6 +16,14 @@ class OverlayTest(unittest.TestCase):
         for elapsed in (13.0, 17.0):
             self.assertEqual(synthetic_snapshot("epoch", 1000, 100, elapsed)["tracks"], [])
 
+    def test_simulated_animated_exclusions_stay_inside_scene(self):
+        samples = [synthetic_snapshot("test",1000,i,i/10)["reserved"] for i in range(61)]
+        self.assertNotEqual(samples[0],samples[30])
+        self.assertEqual(samples[0],samples[60])
+        for (rect,) in samples:
+            x,y,w,h = rect
+            self.assertTrue(0 <= x < x+w <= 1 and 0 <= y < y+h <= 1)
+
     def test_snapshot_file_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "snapshot.json"
