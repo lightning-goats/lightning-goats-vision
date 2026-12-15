@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T20:33:16+00:00",
+  "updated": "2026-12-15T20:33:53+00:00",
   "summary": "137 tests passed · offline model rollback rehearsed · no public labels",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
@@ -9,7 +9,8 @@
     "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
-    "M7 · Optional integration deferred until the overlay is stable."
+    "M7 · Optional integration deferred until the overlay is stable.",
+    "M8 · Optional wallet scores are hidden. The payment service must supply verified per-goat totals. Name-only release can proceed independently."
   ],
   "health": [
     "Measured · OBS 32.2.0 with NVIDIA NVENC H.264 at 1920 × 1080 and 30 fps.",
@@ -19,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Audit training evidence and independent day assignments. Verify rollback with a reviewed candidate after validation data arrives. Measure camera delay when paired recordings are available."
+  "next": "Test optional score placement with synthetic crossings and mobile layouts. Verify rollback with a reviewed candidate once independent validation days are available."
 }
