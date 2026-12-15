@@ -3438,5 +3438,29 @@
     "result": "7/17 overlapping targets and 19/43 remaining targets matched. 24 of 34 misses occurred outside the overlap group. No disjoint predictions. Firefox displayed the overlap denominator and marked absent groups untested. 186 tests passed per environment.",
     "decision": "Crowding alone cannot explain the misses. Keep testing small and distant goats and report the overlap group in future validation.",
     "next": "Collect independent annotated frames, including empty scenes. Run paired detector validation after off-air fitting."
+  },
+  {
+    "id": "m1-scheduled-cuda-215243",
+    "title": "Did the next scheduled snapshot import coincide with OBS frame errors?",
+    "timestamp": "2026-12-15T21:53:39Z",
+    "revision": "0c60937",
+    "status": "Measured single cycle",
+    "recipe": "Observe the scheduled import service state and read the existing OBS counters every two seconds. Retain one window before the service and one including its entire run. Private observation file review-import-observation-214856.json.",
+    "input": "Channel 13 snapshot at 21:48 UTC. Automatic CUDA worker ran 21:52:43–21:53:25 UTC. No extra capture or inference.",
+    "result": "OBS at 30 fps. Before, 0/1857 rendering and encoding errors, 0/1856 network drops over 61.866 s. Covering import, 0/1863 for all three over 62.1 s. GPU processed 230 convolutions with 228 MiB sampled additional VRAM. Detection took 25.478 s including waits, with 5.868 s in model calls. Two crops added.",
+    "decision": "Keep guarded GPU imports. This short observation cannot establish sustained stability or a real-time rate.",
+    "next": "Collect sustained and busy-period evidence under the existing broadcast constraints."
+  },
+  {
+    "id": "m2-tile-4315e646",
+    "title": "Can a larger low-confidence box correct an apparent tile-edge fragment?",
+    "timestamp": "2026-12-15T21:55:19Z",
+    "revision": "c8f2e6c",
+    "status": "Exploratory replay only",
+    "recipe": "Run python3 tile_audit.py with the saved operator training records, then separately with --provisional local/provisional-scenes-10.json. Run both project test environments.",
+    "input": "Paired report set 4315e646 with 16 reviewed scenes and 55 goats. Separate four-box draft 1098245b. Channel 13, CUDA model c00ad2ae, cutoffs 0.40 and 0.30.",
+    "result": "No replacements on reviewed scenes, 25/55 hits at both cutoffs. The broader cutoff added one unmatched box. On the motivating draft, a 0.928 prediction ended at the tile edge. A 0.397 alternative raised overlap from 0.392 to 0.899. Draft hits rose from one to two. 188 tests passed in both environments. Archive 9dcbea4d contains 70 named reviews and one Unknown after the latest edits.",
+    "decision": "Keep the original operating threshold. Do not use one motivating draft as evidence of generalization.",
+    "next": "Check more reviewed examples at interior tile boundaries. Collect independent validation and empty frames."
   }
 ]
