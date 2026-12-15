@@ -1,0 +1,15 @@
+[Unit]
+Description=Collect one private INSTAR pen snapshot
+ConditionPathExists=%h/lightning-goats-vision/local/instar.json
+ConditionPathExists=%h/.config/lightning-goats-vision/instar-password
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/lightning-goats-vision
+ExecStart=%h/lightning-goats-vision/.venv/bin/python instar.py --scheduled
+Nice=15
+CPUQuota=25%
+MemoryMax=160M
+TimeoutStartSec=20
+NoNewPrivileges=yes
+UMask=0077

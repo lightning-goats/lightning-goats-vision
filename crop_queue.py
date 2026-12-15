@@ -1,6 +1,6 @@
 """Local crop storage and revision history for the operator review queue."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
 import shutil
@@ -196,6 +196,25 @@ class CropQueue:
         return {"goats": goats, "initial_target": 200, "recorded": recorded,
                 "pending": pending, "synthetic": synthetic, "used_bytes": used,
                 "quota_bytes": quota, "free_bytes": free, "reserve_bytes": reserve}
+
+    def expire_camera_crops(self, days=7):
+        """Recycle SQLite pages for unattended proposals that never received a review."""
+        if type(days) is not int or days < 1:
+            raise ValueError("Capture retention must be at least one day")
+        cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute("""
+                SELECT id FROM crops WHERE revision=0 AND label IS NULL
+                  AND json_extract(provenance, '$.origin')='instar-snapshot'
+                  AND julianday(json_extract(provenance, '$.queued_utc')) < julianday(?)
+                  AND NOT EXISTS(SELECT 1 FROM crop_events WHERE crop_id=crops.id)
+                  AND NOT EXISTS(SELECT 1 FROM segment_starts WHERE crop_id=crops.id)
+                LIMIT 16
+            """, (cutoff,)).fetchall()
+            db.executemany("DELETE FROM crop_context WHERE crop_id=?", rows)
+            db.executemany("DELETE FROM crops WHERE id=?", rows)
+        return len(rows)
 
     def edit(self, crop_id, label, revision, updated, undo=False):
         if type(revision) is not int or revision < 0 or (not undo and label not in self.labels):

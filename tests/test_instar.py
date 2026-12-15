@@ -1,0 +1,94 @@
+from email.message import Message
+from hashlib import sha256
+from importlib.util import find_spec
+from io import BytesIO
+import os
+from pathlib import Path
+import tempfile
+import time
+from unittest import TestCase, skipUnless
+from unittest.mock import Mock, patch
+
+from dashboard import Store
+from recognition_demo import png
+
+
+@skipUnless(find_spec("PIL"), "Install detector.lock for JPEG support")
+class SnapshotTest(TestCase):
+    def setUp(self):
+        from PIL import Image
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+        self.config = {"channel": 13, "user": "test", "reserve_bytes": 1024}
+        encoded = BytesIO()
+        Image.new("RGB", (64, 36), "teal").save(encoded, "JPEG")
+        self.data = encoded.getvalue()
+        self.client = Mock()
+        self.response = self.client.getresponse.return_value
+        self.response.headers = Message()
+        self.response.headers["Content-Type"] = "image/jpeg"
+        self.response.status = 200
+        self.response.read.return_value = self.data
+        client = patch("instar.connection", return_value=self.client)
+        client.start()
+        self.addCleanup(client.stop)
+
+    def test_one_read_no_password_in_path_and_no_duplicate(self):
+        from instar import capture
+        result = capture(self.config, b"mock-password", self.folder)
+        self.assertEqual((result["width"], result["height"]), (64, 36))
+        self.assertFalse(result["duplicate"])
+        self.client.request.assert_called_once()
+        self.assertEqual(self.client.request.call_args.args, ("GET", "/snap.cgi?chn=13"))
+        self.assertTrue(capture(self.config, b"mock-password", self.folder)["duplicate"])
+        self.assertEqual(len(list(self.folder.iterdir())), 1)
+
+    def test_invalid_input_never_saved(self):
+        from instar import capture, Unavailable
+        for status in (401, 403, 302):
+            self.response.status = status
+            with self.assertRaises(Unavailable):
+                capture(self.config, b"x", self.folder)
+        self.response.status = 200
+        self.response.read.return_value = b"invalid JPEG"
+        with self.assertRaises(Unavailable):
+            capture(self.config, b"x", self.folder)
+        self.assertFalse(list(self.folder.iterdir()))
+
+    def test_cleanup_preserves_unmanaged_files_and_stops_before_quota(self):
+        from instar import capture, remaining_space, Unavailable
+        old = time.time() - 8 * 86400
+        managed = self.folder / f"instar-20250301T010101000000Z-13-{sha256(self.data).hexdigest()}.jpg"
+        unrelated = self.folder / "instar-original.jpg"
+        for file in (managed, unrelated):
+            file.write_bytes(self.data)
+            os.utime(file, (old, old))
+        remaining_space(self.folder, self.config)
+        self.assertFalse(managed.exists())
+        self.assertTrue(unrelated.exists())
+        for limits in ({"snapshot_quota_bytes": 1}, {"reserve_bytes": 2**60}):
+            with self.assertRaisesRegex(Unavailable, "reserve"):
+                capture(self.config | limits, b"x", self.folder)
+        self.client.request.assert_not_called()
+
+
+class QueueRetentionTest(TestCase):
+    def test_expire_only_untouched_automated_proposals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / "test.sqlite3")
+            when = "2025-01-01T10:00:00Z"
+            meta = {"source": "approved-recording", "origin": "instar-snapshot",
+                    "track": "a", "session": "1", "captured_utc": when, "queued_utc": when}
+            a, b, c, d = [store.crops.add(
+                png((i, 0, 80)), meta if i < 4 else meta | {"origin": "manual"}, 100000, 0,
+                context=png((2, 3, 4)))[0] for i in range(1, 5)]
+            store.crops.edit(b, "Defer", 0, when)
+            store.crops.edit(c, "Newton", 0, when)
+            self.assertEqual(store.crops.expire_camera_crops(), 1)
+            self.assertIsNone(store.crops.review(a))
+            self.assertIsNone(store.crops.image(a, context=True))
+            for crop in (b, c, d):
+                self.assertIsNotNone(store.crops.review(crop))
+                self.assertIsNotNone(store.crops.image(crop, context=True))

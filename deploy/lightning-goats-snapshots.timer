@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect a private camera still every ten minutes
+
+[Timer]
+OnActiveSec=10min
+OnUnitInactiveSec=10min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
