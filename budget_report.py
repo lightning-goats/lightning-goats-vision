@@ -22,14 +22,23 @@ def summary(rows):
         result = measurement(observed,*fields)
         metrics[name] = {key:result[key] for key in ("count","total")}
     counts = [row["cpu"]["throttle_total"] for row in rows]
-    increasing = None
+    increasing = longest = idle_longest = None
     if None not in counts:
         if any(type(n) is not int or n<0 for n in counts) or any(a>b for a,b in zip(counts,counts[1:])):
             raise ValueError("Invalid thermal counters")
         increasing = sum(a<b for a,b in zip(counts,counts[1:]))
+        longest = current = idle_longest = idle_run = 0
+        for i,(a,b) in enumerate(zip(counts,counts[1:])):
+            current = current+1 if a<b else 0
+            longest = max(longest,current)
+            quiet = all(rows[j][k]=="inactive" for j in (i,i+1) for k in UNITS)
+            idle_run = idle_run+1 if quiet and a<b else 0
+            idle_longest = max(idle_longest,idle_run)
     return dict(duration_s=observed["duration_s"],metrics=metrics,intervals=len(rows)-1,
                 throttle_intervals=increasing,peak_cpu_c=max(r["cpu"]["cpu_c"] for r in rows),
                 peak_gpu_c=max(r["gpu"]["gpu_c"] for r in rows),
+                longest_rise=longest,longest_idle_rise=idle_longest,
+                max_free_mib=max(r["gpu"]["free_mib"] for r in rows),
                 min_free_mib=min(r["gpu"]["free_mib"] for r in rows))
 
 
@@ -89,6 +98,29 @@ def analyze(rows):
                 observed=entire,activations=seen,pairs=pairs)
 
 
+def stage_totals(pairs):
+    """Pool raw counts for confirmed disjoint pairs. Preserve individual failures."""
+    def pool(rows):
+        thermal = [r["throttle_intervals"] for r in rows]
+        return dict(duration_s=round(sum(r["duration_s"] for r in rows),3),
+                    intervals=sum(r["intervals"] for r in rows),
+                    throttle_intervals=None if None in thermal else sum(thermal),
+                    metrics={key:{field:sum(r["metrics"][key][field] for r in rows)
+                                  for field in ("count","total")} for key in METRICS})
+    totals = []
+    for stage in UNITS:
+        selected = [p for p in pairs if p["stage"]==stage and p.get("corroborated") is True]
+        if not selected:
+            continue
+        before = pool([p["before"] for p in selected])
+        during = pool([p["during"] for p in selected])
+        totals.append(dict(stage=stage,pairs=len(selected),before=before,during=during,
+                           lag_exceeded=sum(not p["lag_target_met"] for p in selected),
+                           max_free_drop_mib=max(max(0,p["before"]["max_free_mib"]-p["during"]["min_free_mib"])
+                                                 for p in selected)))
+    return totals
+
+
 def evidence(store, result):
     """Corroborate activations by time only. No journal, image, or model access."""
     pairs = result.get("pairs",[])
@@ -128,6 +160,7 @@ def evidence(store, result):
             except (ValueError,TypeError,OverflowError):
                 continue
         pair["corroborated"] = len(matches)==1
+    result["stages"] = stage_totals(pairs)
     return result
 
 

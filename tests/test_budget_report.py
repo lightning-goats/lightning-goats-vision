@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from budget_report import analyze,evidence,latest_report,LIMIT
+from budget_report import analyze,evidence,latest_report,stage_totals,LIMIT
 from dashboard import Store,dispatch
 
 
@@ -22,6 +22,31 @@ def recording(count=60):
 
 
 class BudgetTest(unittest.TestCase):
+    def test_confirmed_disjoint_pairs_retain_a_single_failed_window(self):
+        rows = recording(94)
+        rows[78]["snapshots"]="activating"
+        rows[12]["gpu"]["free_mib"]=3600
+        rows[16]["gpu"]["free_mib"]=3350
+        rows[75]["cpu"]["throttle_total"]=None
+        result = analyze(rows)
+        self.assertIsNone(result["observed"]["longest_rise"])
+        pairs = result["pairs"]
+        self.assertEqual(len(pairs),3)
+        self.assertEqual(stage_totals(pairs),[])
+        pairs[0]["corroborated"]=pairs[2]["corroborated"]=True
+        total, = stage_totals(pairs)
+        self.assertEqual((total["pairs"],total["lag_exceeded"],total["max_free_drop_mib"]),(2,1,250))
+        self.assertEqual(total["during"]["metrics"]["rendering_lag"],dict(count=2,total=3600))
+        self.assertEqual(total["during"]["duration_s"],120)
+        self.assertIsNone(total["before"]["throttle_intervals"])
+        self.assertEqual(total["during"]["throttle_intervals"],12)
+        self.assertEqual(pairs[0]["before"]["longest_rise"],1)
+        for i,row in enumerate(rows):
+            row["cpu"]["throttle_total"]=min(i,8)+max(0,i-90)
+        self.assertEqual(analyze(rows)["observed"]["longest_rise"],8)
+        rows[4]["snapshots"]="activating"
+        self.assertEqual(analyze(rows)["observed"]["longest_idle_rise"],3)
+
     def test_pair_evidence_needs_one_timed_receipt_or_profiled_cuda_result(self):
         with TemporaryDirectory() as tmp:
             store = Store(Path(tmp)/"demo.sqlite3")

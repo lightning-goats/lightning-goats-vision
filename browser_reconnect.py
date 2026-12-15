@@ -98,14 +98,17 @@ def check(folder):
                   const counts = {rendering_lag:{count:0,total:1800},encoding_lag:{count:0,total:1800},
                     network_drops:{count:2,total:1800}};
                   const row = {duration_s:60,metrics:counts,intervals:12,throttle_intervals:5,
-                    peak_cpu_c:97,peak_gpu_c:73,min_free_mib:3400};
+                    peak_cpu_c:97,peak_gpu_c:73,min_free_mib:3400,longest_rise:3};
                   showObservation({start:new Date(),end:new Date(),state:'historical',observed:row,
+                    stages:[{stage:'review-import',pairs:1,before:row,during:row,lag_exceeded:0,max_free_drop_mib:212}],
                     activations:{snapshots:0,'review-import':1},pairs:[{stage:'review-import',corroborated:true,
                     start:new Date(),before:row,during:row,lag_target_met:true,
                     change_pp:{rendering_lag:0,encoding_lag:0}}]});
                 """)
                 if not js("""return el('budget-state').textContent.includes('Historical samples') &&
                     el('budget-pairs').textContent.includes('CUDA result found') &&
+                    el('budget-pairs').textContent.includes('212 MiB across the host') &&
+                    el('budget-host').textContent.includes('3 consecutive intervals') &&
                     el('budget-pairs').textContent.includes('2/1800') &&
                     el('budget-host').textContent.includes('5/12')"""):
                     raise RuntimeError("Incorrect historical budget display")

@@ -744,6 +744,21 @@ function showObservation(data) {
     " °C · minimum free GPU memory " + total.min_free_mib + " MiB · CPU throttle counters rose in " +
     thermal(total) + " intervals · " + data.activations.snapshots + " capture starts observed · " +
     data.activations["review-import"] + " import starts observed · " + data.pairs.length + " matched pairs";
+  if (Number.isInteger(total.longest_rise)) host.textContent +=
+    " · longest run of increases " + total.longest_rise + " consecutive intervals";
+  if (Number.isInteger(total.longest_idle_rise)) host.textContent +=
+    " · longest with both workers sampled inactive " + total.longest_idle_rise + " intervals";
+  for (const group of data.stages || []) {
+    const label = group.stage==="snapshots" ? "Capture" : "CUDA import";
+    append("budget-pairs","li",label + " · " + group.pairs +
+      (group.pairs===1 ? " confirmed pair" : " confirmed pairs") + " · combined idle " +
+      group.before.duration_s.toFixed(1) + " s · " + counts(group.before) + " · combined worker windows " +
+      group.during.duration_s.toFixed(1) + " s · " + counts(group.during) +
+      " · pairs over lag limit " + group.lag_exceeded + " · throttle intervals " +
+      thermal(group.before) + " → " + thermal(group.during) +
+      " · largest sampled decrease in free GPU memory " + group.max_free_drop_mib +
+      " MiB across the host");
+  }
   for (const pair of data.pairs.slice().reverse()) {
     const pp = key => pair.change_pp[key].toFixed(3);
     const receipt = pair.stage==="snapshots";
