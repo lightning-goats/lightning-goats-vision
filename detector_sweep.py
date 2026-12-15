@@ -39,9 +39,9 @@ def check_sample(db, session, annotation):
         raise ValueError("Only previously assigned training images can be swept")
 
 
-def run(path, annotation, db):
+def run(path, annotation, db, *, tight=False):
     from PIL import Image
-    from detection import Detector
+    from detection import Detector, views
     from snapshot_review import SnapshotGuard
 
     if path.parent.resolve() != (LOCAL / "recordings/instar").resolve():
@@ -68,8 +68,9 @@ def run(path, annotation, db):
     guard = SnapshotGuard()
     detector = Detector(LOCAL / "models/mdv6.onnx", snapshot_guard=guard)
     proposals = [{"box": p.box, "score": p.score}
-                 for p in detector.detect(image, threshold=min(CUTOFFS), tiled=True)]
+                 for p in detector.detect(image, threshold=min(CUTOFFS), tiled=not tight, tight=tight)]
     return {"timestamp": datetime.now(UTC).isoformat(), "session": info["session"],
+            "views": views(*image.size, tiled=not tight, tight=tight),
             "detector": detector.checksum, "backend": detector.backend, "targets": targets,
             "annotation_kind": annotation.get("kind", "unspecified"), "iou": .50,
             "trace": detector.trace, "forward_ms": detector.forward_ms,
@@ -81,9 +82,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("annotations", type=Path)
+    parser.add_argument("--tight", action="store_true", help="Try four smaller central squares after the full view")
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     args = parser.parse_args()
     database = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
-        report = run(args.receipt, json.loads(args.annotations.read_text()), db)
+        report = run(args.receipt, json.loads(args.annotations.read_text()), db, tight=args.tight)
     print(json.dumps(report, indent=2))

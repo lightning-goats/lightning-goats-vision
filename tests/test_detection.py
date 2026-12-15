@@ -7,6 +7,19 @@ available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onn
 
 @unittest.skipUnless(available, "Install detector.lock for offline detector tests")
 class DetectionTest(unittest.TestCase):
+    def test_central_strip_coordinates_and_budget(self):
+        from detection import views, source_box
+        full, *strip = views(1280, 720, tight=True)
+        self.assertEqual(full, (0, 0, 1280, 720))
+        self.assertEqual(len(strip), 4)
+        self.assertEqual([r[0] for r in strip], [0, 277, 555, 832])
+        self.assertEqual(strip[-1], (832, 136, 1280, 584))
+        for region in strip:
+            self.assertEqual(source_box((0, 0, 640, 640), (0, 0, 640, 640), region), region)
+        self.assertEqual(views(1280, 720, tiled=True)[1], (0, 0, 854, 480))
+        with self.assertRaises(ValueError):
+            views(1280, 720, tiled=True, tight=True)
+
     def test_forward_times_exclude_guard_and_reset_each_image(self):
         from unittest.mock import Mock, patch
         from PIL import Image

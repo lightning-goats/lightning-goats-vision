@@ -59,6 +59,23 @@ def source_box(corners, padding, region):
             min(y2, round(y1 + (bottom_edge - top) * sy)))
 
 
+def views(width, height, *, tiled=False, tight=False):
+    """Always retain the full view. The optional central strip is a saved-image trial."""
+    regions = [(0, 0, width, height)]
+    if tight:
+        if tiled:
+            raise ValueError("Choose one tile layout")
+        side = min(height, max(1, round(width * .35)))
+        top = (height - side) // 2
+        for index in range(4):
+            x = round(index * (width - side) / 3)
+            regions.append((x, top, x + side, top + side))
+    elif tiled:
+        regions.extend((x, y, x + width - width // 3, y + height - height // 3)
+                       for x in (0, width // 3) for y in (0, height // 3))
+    return regions
+
+
 def create_session(weights, backend, profile_prefix=None):
     options = ort.SessionOptions()
     options.intra_op_num_threads = options.inter_op_num_threads = 1
@@ -129,13 +146,8 @@ class Detector:
                 corners = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
                 yield corners, float(scores[index])
 
-    def detect(self, image, threshold=0.2, tiled=False):
-        width, height = image.size
-        regions = [(0, 0, width, height)]
-        if tiled:
-            # A full view retains animals cut by tile boundaries.
-            regions.extend((x, y, x + width - width // 3, y + height - height // 3)
-                           for x in (0, width // 3) for y in (0, height // 3))
+    def detect(self, image, threshold=0.2, tiled=False, *, tight=False):
+        regions = views(*image.size, tiled=tiled, tight=tight)
         proposals = []
         self.forward_ms = []
         for region in regions:
