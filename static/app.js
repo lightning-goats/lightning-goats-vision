@@ -1013,6 +1013,43 @@ function showMergeCases(cases) {
   render();
 }
 
+function showIdentityCases(cases) {
+  append("experiment","h4","Conflicting identities · synthetic replay at 5 Hz");
+  const select = append("experiment","select","");
+  select.setAttribute("aria-label","Identity scenario");
+  for (const scenario of cases) select.add(new Option(scenario.title));
+  const panel = append("experiment","div","");
+  panel.setAttribute("aria-live","polite");
+  function render() {
+    const {before,after,rows} = cases[select.selectedIndex];
+    const note = document.createElement("p");
+    note.textContent = "Wrong-name time " + before.wrong_ms + " → " + after.wrong_ms +
+      " ms · correct observations " + before.correct + " → " + after.correct + " of " + rows.length +
+      " · displayed name changes " + before.switches + " → " + after.switches;
+    const table = document.createElement("table");
+    table.className = "motion-table";
+    const header = table.insertRow();
+    for (const title of ["Time","Track","Expected","Original","Revised"]) {
+      const cell = document.createElement("th");
+      cell.textContent = title;
+      header.append(cell);
+    }
+    for (const [ms,track,truth,old,current] of rows) {
+      const row = table.insertRow();
+      for (const value of [(ms/1000).toFixed(1)+" s",track,truth]) row.insertCell().textContent = value;
+      for (const name of [old,current]) {
+        const cell = row.insertCell();
+        const wrong = name && name!==truth;
+        cell.textContent = wrong ? name + " · wrong" : name ?? "Hidden";
+        if (wrong) cell.className = "missing";
+      }
+    }
+    panel.replaceChildren(note,table);
+  }
+  select.onchange = render;
+  render();
+}
+
 async function showExperiment() {
   byId("experiment").replaceChildren();
   if (!location.hash.startsWith("#run=")) return;
@@ -1027,6 +1064,7 @@ async function showExperiment() {
     }
     if (run.merge_cases?.length) showMergeCases(run.merge_cases);
     if (run.motion_cases?.length) showMotionCases(run.motion_cases);
+    if (run.identity_cases?.length) showIdentityCases(run.identity_cases);
     byId("experiment").scrollIntoView({block:"start"});
   } catch {
     append("experiment", "p", "Experiment could not be loaded.");

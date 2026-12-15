@@ -113,6 +113,21 @@ def check(folder):
                 if not js("return !el('budget-pairs').children.length && !el('budget-host').textContent"):
                     raise RuntimeError("Stale budget readings remained after interruption")
                 print("Historical service comparison cleared on interruption.")
+                from identity_replay import comparison
+                js("showIdentityCases("+json.dumps(comparison())+")")
+                summary = js("""
+                  const section=el('experiment');
+                  const select=section.querySelector('select');
+                  const first=section.textContent;
+                  select.selectedIndex=1;
+                  select.dispatchEvent(new Event('change'));
+                  return [first,section.textContent,
+                    Array.from(section.querySelectorAll('tr')).slice(1)
+                      .filter(r=>r.cells[4].textContent.includes('wrong')).length];
+                """)
+                if "600 → 0 ms" not in summary[0] or "1600 → 1000 ms" not in summary[1] or summary[2]!=5:
+                    raise RuntimeError("Incorrect synthetic identity comparison")
+                print("Identity comparison retained the five wrong updates in the longer burst.")
                 js("el('labels').children[1].click()")
                 if server.wait(timeout=10) != 73:
                     raise RuntimeError("Fault was not injected after commit")
