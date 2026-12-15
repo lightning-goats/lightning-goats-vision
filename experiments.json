@@ -1371,5 +1371,17 @@
     "result": "Each view matched 7/13 at 0.40, with six shared. The crop separated a possible merge and missed a resting goat. Both found the two boundary animals. At 0.20 the crop matched 8/13. Both views missed four appearances behind mesh across two similar stills.",
     "decision": "Keep live full-frame detection. No evidence yet for consistent improvement. Ten editable training scene drafts are available. The detector export still has zero approved scenes.",
     "next": "Prioritize review of misses behind mesh and obtain empty and right-edge examples. Check performance on independent days."
+  },
+  {
+    "id": "m2-misses-queue",
+    "title": "Review training stills with zero proposals",
+    "timestamp": "2026-12-15T20:03:49Z",
+    "status": "LAN listing and isolated Firefox verified",
+    "recipe": "Open /#misses. Compare GET /api/stills?mode=misses against completed imports. Rehearse review, refresh, reload and withdrawal on a temporary synthetic database.",
+    "revision": "2a31061",
+    "input": "15 retained receipts at the time of inspection. 10 completed training imports. Synthetic Firefox rehearsal used a separate temporary green image.",
+    "result": "Three unreviewed training receipts had zero proposals, each with an editable draft. Firefox loaded the filter via direct link, removed the reviewed item on refresh, retained its saved revision under All saved stills, and allowed withdrawal. No real labels changed.",
+    "decision": "Prioritize this queue for missed goats and confirmed empty scenes. Keep zero proposals distinct from operator-confirmed absence. Freeze known day assignments at import.",
+    "next": "Collect more examples under different light and verify whole-scene reviews before detector training."
   }
 ]
