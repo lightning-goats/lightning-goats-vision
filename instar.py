@@ -10,7 +10,6 @@ from ipaddress import IPv4Address, IPv4Network
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import socket
 import ssl
@@ -21,6 +20,7 @@ from PIL import Image
 from dashboard import Store
 from crop_queue import DEFAULT_RESERVE
 from host_pressure import defer_reason
+from snapshot_archive import MAX_JPEG, MAX_PREVIEW, SNAPSHOT
 
 
 ROOT = Path(__file__).resolve().parent
@@ -28,9 +28,6 @@ SETTINGS = ROOT / "local" / "instar.json"
 PASSWORD = Path.home() / ".config" / "lightning-goats-vision" / "instar-password"
 FOLDER = ROOT / "local" / "recordings" / "instar"
 STATUS = ROOT / "local" / "instar-status.json"
-MAX_JPEG = 8 * 1024**2
-MAX_PREVIEW = 512 * 1024
-SNAPSHOT = re.compile(r"instar-(\d{8}T\d{12}Z)-(11|12|13)-([a-f0-9]{64})\.jpg")
 PRIVATE_LANS = tuple(IPv4Network(cidr) for cidr in ("192.168.0.0/16", "172.16.0.0/12", "10.0.0.0/8"))
 
 

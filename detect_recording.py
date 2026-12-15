@@ -14,7 +14,8 @@ from PIL import Image
 
 from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
 from dashboard import ROOT, Store, utc_now
-from detection import Detector, iou
+from detection import Detector
+from regions import iou, padded_box, thumbnail
 
 
 def read_frame(path, offset):
@@ -28,24 +29,6 @@ def read_frame(path, offset):
         raise ValueError(f"No video frame at {offset} seconds")
     with Image.open(BytesIO(result.stdout), formats=["PNG"]) as frame:
         return frame.convert("RGB")
-
-
-def thumbnail(frame, max_edge, budget):
-    image = frame.copy()
-    while max_edge >= 64:
-        image.thumbnail((max_edge, max_edge), Image.Resampling.BILINEAR)
-        data = BytesIO()
-        image.save(data, "PNG", compress_level=2)
-        if data.tell() <= budget:
-            return data.getvalue()
-        max_edge = max_edge * 3 // 4
-    raise ValueError("Could not encode bounded thumbnail")
-
-
-def padded_box(box, size, scale):
-    left, top, right, bottom = box
-    dx, dy = round((right - left) * scale), round((bottom - top) * scale)
-    return (max(0, left - dx), max(0, top - dy), min(size[0], right + dx), min(size[1], bottom + dy))
 
 
 class TrackSampler:

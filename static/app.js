@@ -131,13 +131,25 @@ function describeReview(prefix) {
   byId("context").hidden = !review.has_context;
   if (meta) {
     const type = meta.source === "synthetic" ? "Synthetic" : "Recording";
-    byId("crop-source").textContent = meta.origin === "instar-snapshot"
+    byId("crop-source").textContent = meta.origin?.startsWith("instar-")
       ? "INSTAR · Channel " + meta.channel + " · Crop " + meta.track : type + " · Track " + meta.track;
     const details = [new Date(meta.captured_utc).toLocaleString()];
     if (meta.timestamp_basis === "estimated") details.push("Time estimated");
     if (meta.timestamp_basis === "received") details.push("Dell receipt time");
     if (Number.isFinite(meta.score)) details.push(`${meta.category} score ${meta.score.toFixed(2)}`);
+    if (meta.proposal) details.push(meta.proposal);
+    if (meta.conditions?.length) details.push(meta.conditions.join(", "));
     byId("crop-time").textContent = details.join(" · ");
+    if (meta.context_box && meta.box) {
+      const [left, top, right, bottom] = meta.context_box;
+      const [x1, y1, x2, y2] = meta.box;
+      const target = byId("context-target");
+      target.style.left = 100 * (x1 - left) / (right - left) + "%";
+      target.style.top = 100 * (y1 - top) / (bottom - top) + "%";
+      target.style.width = 100 * (x2 - x1) / (right - left) + "%";
+      target.style.height = 100 * (y2 - y1) / (bottom - top) + "%";
+      target.hidden = false;
+    }
   }
 }
 
@@ -173,6 +185,7 @@ function selectCrop() {
   byId("crop").hidden = true;
   byId("history").hidden = true;
   byId("context").hidden = true;
+  byId("context-target").hidden = true;
   byId("context").open = false;
   byId("context-image").removeAttribute("src");
   byId("retry-review").hidden = true;
@@ -217,7 +230,7 @@ function optionTitle(item) {
   const meta = item.provenance;
   const source = meta.source === "synthetic" ? "Synthetic" : "Recording";
   const time = new Date(meta.captured_utc).toLocaleString();
-  if (meta.origin === "instar-snapshot") return `INSTAR · ${time} · Crop ${meta.track} · ${item.label ?? "Unreviewed"}`;
+  if (meta.origin?.startsWith("instar-")) return `INSTAR · ${time} · Crop ${meta.track} · ${item.label ?? "Unreviewed"}`;
   return `${source} · ${time} · Track ${meta.track} · ${item.label ?? "Unreviewed"}`;
 }
 
@@ -466,6 +479,7 @@ byId("undo").addEventListener("click", () => save(null, "undo"));
 byId("retry-review").addEventListener("click", () => loadQueue(queueOffset, true));
 document.addEventListener("keydown", (event) => {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.target.matches("select,input,textarea")) return;
+  if (event.target.closest("#stills")) return;
   const pane = byId("review").getBoundingClientRect();
   if (pane.bottom < 0 || pane.top > window.innerHeight) return;
   const label = labels[Number(event.key) - 1];

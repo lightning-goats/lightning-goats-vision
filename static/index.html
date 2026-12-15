@@ -6,11 +6,12 @@
 <title>Lightning Goats Vision</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
+<script src="/stills.js" defer></script>
 </head>
 <body>
 <main>
 <header><h1>Lightning Goats Vision</h1><p id="summary"></p>
-<nav aria-label="Dashboard"><a href="#review">Review</a><a href="#dataset">Dataset</a>
+<nav aria-label="Dashboard"><a href="#review">Review</a><a href="#stills">Camera stills</a><a href="#dataset">Dataset</a>
 <a href="#replay">Replay</a><a href="#experiments-view">Experiments</a>
 <a href="#operations">Roadmap</a><a href="#broadcast">Broadcast health</a></nav></header>
 <section id="review"><h2>Dataset review</h2>
@@ -40,7 +41,9 @@
 <button id="retry-review" hidden>Reload saved state</button>
 <details id="history" hidden><summary>Label history</summary><ol id="revisions"></ol></details>
 </div></div>
-<details id="context" hidden><summary>View surrounding frame</summary><img id="context-image" alt="Surrounding view at the same capture time"></details>
+<details id="context" hidden><summary>View surrounding frame</summary>
+<div class="context-frame"><img id="context-image" alt="Surrounding view at the same capture time"><span id="context-target" hidden></span></div>
+</details>
 <details id="track" hidden><summary>Review track segment</summary>
 <p id="track-state" role="status"></p>
 <div id="track-members"></div>
@@ -51,6 +54,21 @@
 <button id="batch-undo" disabled>Undo segment edit</button>
 </div></details>
 </section>
+<section id="stills"><details id="still-browser">
+<summary>Choose a goat from saved camera stills</summary>
+<p>Drag a box around one goat. Open the crop in Dataset review to give it a name or mark it unknown.</p>
+<div class="queue-bar">
+<button id="still-newer" disabled>Newer</button>
+<select id="still-choice" aria-label="Snapshot receipt time" disabled></select>
+<button id="still-older" disabled>Older</button>
+<button id="still-refresh">Refresh</button>
+</div>
+<p id="still-message" role="status"></p>
+<canvas id="still-canvas" aria-label="Drag to select an animal from the saved camera image" hidden></canvas>
+<fieldset id="still-conditions"><legend>Conditions in this crop (optional)</legend></fieldset>
+<div class="actions"><button id="still-add" disabled>Open crop for review</button>
+<button id="still-reset" disabled>Clear selection</button></div>
+</details></section>
 <section id="dataset"><h2>Verified examples</h2>
 <p id="dataset-status" role="status"></p><div id="progress"></div><p id="storage"></p></section>
 <section id="replay"><h2>Replay preview <span class="badge">SIMULATION</span></h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>

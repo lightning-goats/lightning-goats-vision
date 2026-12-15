@@ -101,6 +101,8 @@ a selected crop and the right arrow to skip. The wider view, when
 available, comes from the same recorded frame. The detector score is
 for the reported object class. Only manual labels count toward each
 goat's dataset. Coverage gaps reflect missing condition tags.
+Use [Camera stills](CAMERA.md#review-while-the-broadcaster-is-running)
+to draw a crop on a saved frame even when automatic detection is paused.
 The manifest includes sample IDs,
 provenance and label revisions. Synthetic crops are ineligible for
 training. The sample ID also identifies the image in the database.

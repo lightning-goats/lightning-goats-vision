@@ -9,6 +9,8 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
+from regions import iou
+
 
 OPEN_IMAGES = "049523517a23eece99f654cb4ccce8568df8881fdc16b7b457986733a60bedba"
 MEGADETECTOR = "c00ad2ae8213c1d108dfdb91269f9dbcf50590f70d902c1a29183829dac5d4e5"
@@ -20,14 +22,6 @@ class Proposal:
     # Source pixels, with exclusive right and bottom edges.
     box: tuple[int, int, int, int]
     score: float
-
-
-def iou(first, second):
-    x1, y1, x2, y2 = first
-    u1, v1, u2, v2 = second
-    intersection = max(0, min(x2, u2) - max(x1, u1)) * max(0, min(y2, v2) - max(y1, v1))
-    union = (x2 - x1) * (y2 - y1) + (u2 - u1) * (v2 - v1) - intersection
-    return intersection / union if union else 0
 
 
 def suppress(proposals, threshold=0.45):

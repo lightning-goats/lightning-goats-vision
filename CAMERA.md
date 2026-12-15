@@ -84,6 +84,29 @@ The capture timestamp is the Dell receipt time. The camera's own exposure
 time is unknown. Each still is independent. No track ID is carried across
 the ten-minute gap. It uses the [MegaDetector weights and license](M2.md).
 
+## Review while the broadcaster is running
+
+Open **Camera stills** on the dashboard. This browser reads the Dell's
+saved JPEGs. Select a receipt time, drag a box around one animal and
+optionally mark visible conditions. Choose **Open crop for review**.
+Use the larger surrounding view to check the highlighted target. Save a
+label only when confident. Use **Unknown** for a visible animal without
+enough identity clues and **Defer** to revisit a difficult view.
+
+The page lists 24 receipts at a time and requests one preview up to
+960 × 540 pixels on demand. The Dell checks the selected original's
+checksum and maps the rectangle back to full source pixels for the crop
+and context. It never substitutes a later frame. A crop is a new,
+unlabelled item until someone saves an edit. A near-identical box on the
+same JPEG (intersection over union of 0.85 or higher) reopens the
+existing item with its original details. This can also match an earlier
+detector proposal. Verify the target before editing.
+
+This workflow needs Pillow in the dashboard's Python environment. The
+tested Dell interpreter has Pillow 12.1.1. The [detector environment](M2.md)
+also pins it. Use that interpreter to launch the dashboard if needed.
+The replay and previously stored crop review still work without Pillow.
+
 ## Storage and status
 
 - Inspect **Broadcast health → INSTAR snapshots** on the operator dashboard.
@@ -91,10 +114,11 @@ the ten-minute gap. It uses the [MegaDetector weights and license](M2.md).
   matching receipt. It expires from view after 20 minutes. Raw camera
   files remain on the Dell under `local/recordings/instar/`.
 - The collector removes its own checksum-matching originals after seven
-  days and reclaims the SQLite pages of unattended camera crops after
+  days and reclaims the SQLite pages of unattended camera proposals after
   seven days in the queue. It keeps edited samples, label history, saved
-  track splits and reviewed contexts. Original operator recordings and
-  manual imports are outside this cleanup. SQLite may reuse released pages
+  track splits and reviewed contexts. Original operator recordings,
+  operator-drawn boxes and manual imports are outside this cleanup.
+  They still count toward the crop limit when imported. SQLite may reuse released pages
   on the next insert without shrinking the database file.
 - The default caps are 512 MiB of raw stills and 256 MiB of crop and
   context payloads. The default disk reserve is 10 GiB. Adjust

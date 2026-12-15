@@ -14,6 +14,7 @@ from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
 from dashboard import ROOT, Store, utc_now
 from instar import FOLDER, SETTINGS, SNAPSHOT
 from host_pressure import defer_reason
+from regions import padded_box, thumbnail
 
 
 def obs_running():
@@ -29,8 +30,6 @@ def obs_running():
 
 
 def process(store, path, detector, threshold):
-    from detect_recording import padded_box, thumbnail
-
     match = SNAPSHOT.fullmatch(path.name)
     if not match or path.is_symlink():
         raise ValueError("Expected a collector-owned JPEG")
@@ -47,15 +46,17 @@ def process(store, path, detector, threshold):
     inserted = 0
     for index, proposal in enumerate(proposals, 1):
         crop_box = padded_box(proposal.box, image.size, 0.08)
+        surroundings = padded_box(proposal.box, image.size, 0.6)
         meta = {
             "source": "approved-recording", "origin": "instar-snapshot", "channel": int(channel),
             "captured_utc": received.isoformat(), "timestamp_basis": "received", "queued_utc": utc_now(),
             "session": checksum, "track": str(index), "frame_size": image.size,
             "category": detector.category, "score": round(proposal.score, 5),
-            "box": proposal.box, "crop_box": crop_box, "detector": detector.checksum,
+            "box": proposal.box, "crop_box": crop_box, "context_box": surroundings,
+            "detector": detector.checksum,
         }
         crop = thumbnail(image.crop(crop_box), 320, MAX_IMAGE)
-        context = thumbnail(image.crop(padded_box(proposal.box, image.size, 0.6)), 448, MAX_CONTEXT)
+        context = thumbnail(image.crop(surroundings), 448, MAX_CONTEXT)
         _, added = store.crops.add(
             crop, meta, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
             store.config.get("reserve_bytes", DEFAULT_RESERVE), context=context)

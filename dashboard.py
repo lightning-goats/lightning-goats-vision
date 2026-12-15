@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
 from host_pressure import cpu_state
+import snapshot_archive
 
 ROOT = Path(__file__).resolve().parent
 NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
@@ -24,6 +25,7 @@ LABELS = NAMES + ("Unknown", "Not a goat", "Defer")
 FIXTURE = {"id": "synthetic-track-1-frame-0", "source": "synthetic",
            "session": "deterministic-replay-v1", "track": 1, "frame": 0}
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+          "/stills.js": ("stills.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
 
 
@@ -198,6 +200,34 @@ class Store:
 def dispatch(store, method, target, body=b"", tick=0):
     url = urlsplit(target)
     path = url.path
+    if method == "GET" and path == "/api/stills":
+        try:
+            offset = int(parse_qs(url.query).get("offset", ["0"])[0])
+            return json_response(200, snapshot_archive.listing(store.path.parent, offset))
+        except (OSError, TypeError, ValueError, AttributeError):
+            return json_response(400, {"error": "Still index unavailable"})
+    if method in ("POST", "GET") and path.startswith("/api/stills/"):
+        if not snapshot_archive.image_lock.acquire(blocking=False):
+            return json_response(503, {"error": "Image processing busy. Try again."})
+        try:
+            name = path.removeprefix("/api/stills/")
+            if method == "GET":
+                return 200, "image/jpeg", snapshot_archive.review_image(store, name)
+            selection = json.loads(body)
+            if not isinstance(selection, dict) or set(selection) - {"box", "conditions"}:
+                raise ValueError("Invalid crop request")
+            return json_response(200, snapshot_archive.review_image(store, name, selection))
+        except ImportError:
+            return json_response(503, {"error": "Install Pillow for archived image review"})
+        except OSError:
+            return json_response(404, {"error": "Still unavailable. Reload the list."})
+        except (TypeError, KeyError, AttributeError, ValueError) as error:
+            message = str(error) if str(error) in (
+                "Crop collection storage limit reached", "Select at least twelve source pixels per side",
+                "Crop already exists on another frame") else "Invalid selection or unavailable image"
+            return json_response(400, {"error": message})
+        finally:
+            snapshot_archive.image_lock.release()
     if method == "GET" and path == "/api/camera":
         return json_response(200, camera_status(store.path.parent / "instar-status.json") | {"cpu": cpu_state()})
     if method == "GET" and path == "/api/camera/preview":

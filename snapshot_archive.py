@@ -1,0 +1,114 @@
+"""Review already saved stills without contacting a camera or running a detector."""
+
+from datetime import UTC, datetime
+from hashlib import sha256
+from io import BytesIO
+import json
+import re
+from threading import Lock
+import time
+
+from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
+from regions import padded_box, thumbnail
+
+MAX_JPEG = 8 * 1024**2
+MAX_PREVIEW = 512 * 1024
+SNAPSHOT = re.compile(r"instar-(\d{8}T\d{12}Z)-(11|12|13)-([a-f0-9]{64})\.jpg")
+PAGE_SIZE = 24
+image_lock = Lock()
+
+
+def cutoff(root):
+    # Do not serve an expired image between cleanup passes.
+    settings = root / "instar.json"
+    days = json.loads(settings.read_text()).get("snapshot_days", 7) if settings.exists() else 7
+    if type(days) is not int or days < 1:
+        raise ValueError("Invalid retention")
+    return time.time() - 86400 * days
+
+
+def describe(path, oldest):
+    match = SNAPSHOT.fullmatch(path.name)
+    if not match or path.is_symlink() or not path.is_file():
+        return None
+    stamp, channel, checksum = match.groups()
+    received = datetime.strptime(stamp, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+    if received.timestamp() < oldest or path.stat().st_size > MAX_JPEG:
+        return None
+    return {"id": path.name, "received": received.isoformat(), "channel": int(channel),
+            "session": checksum}
+
+
+def listing(root, offset):
+    if not 0 <= offset <= 1_000_000:
+        raise ValueError("Invalid offset")
+    folder = root / "recordings" / "instar"
+    oldest = cutoff(root)
+    files = []
+    for path in sorted(folder.glob("instar-*.jpg"), reverse=True):
+        try:
+            info = describe(path, oldest)
+        except (ValueError, OSError):
+            continue
+        if info:
+            files.append(info)
+        if len(files) > offset + PAGE_SIZE:
+            break
+    return {"items": files[offset:offset + PAGE_SIZE], "more": len(files) > offset + PAGE_SIZE,
+            "previous": max(0, offset - PAGE_SIZE)}
+
+
+def review_image(store, filename, selection=None, *, proposed=False):
+    """A selection is a rectangle in ten-thousandths of the uncropped image."""
+    from PIL import Image
+
+    if not SNAPSHOT.fullmatch(filename):
+        raise FileNotFoundError
+    root = store.path.parent
+    path = root / "recordings" / "instar" / filename
+    info = describe(path, cutoff(root))
+    if not info:
+        raise FileNotFoundError
+    with path.open("rb") as source:
+        raw = source.read(MAX_JPEG + 1)
+    if len(raw) > MAX_JPEG or sha256(raw).hexdigest() != info["session"]:
+        raise FileNotFoundError
+    with Image.open(BytesIO(raw), formats=["JPEG"]) as image:
+        if image.width * image.height > 4_000_000 or image.mode != "RGB":
+            raise ValueError("Unsupported image")
+        if selection is None:
+            image.thumbnail((960, 540), Image.Resampling.BILINEAR)
+            result = BytesIO()
+            image.save(result, "JPEG", quality=78)
+            if result.tell() > MAX_PREVIEW:
+                raise ValueError("Oversized preview")
+            return result.getvalue()
+
+        rect = selection["box"]
+        if (not isinstance(rect, list) or len(rect) != 4 or
+                any(type(n) is not int or not 0 <= n <= 10000 for n in rect)):
+            raise ValueError("Invalid box")
+        box = tuple(round(n * edge / 10000) for n, edge in zip(rect, image.size * 2))
+        if min(box[2] - box[0], box[3] - box[1]) < 12:
+            raise ValueError("Select at least twelve source pixels per side")
+        crop_box = padded_box(box, image.size, 0.08)
+        surroundings = padded_box(box, image.size, 0.6)
+        meta = {
+            "source": "approved-recording", "origin": "instar-manual", "channel": info["channel"],
+            "captured_utc": info["received"], "timestamp_basis": "received",
+            "session": info["session"], "track": "manual-" + sha256(str(box).encode()).hexdigest()[:10],
+            "frame_size": image.size, "box": box, "crop_box": crop_box, "context_box": surroundings,
+            "conditions": selection.get("conditions", []),
+        }
+        if proposed:
+            meta.update(origin="instar-snapshot", proposal="visual inspection",
+                        queued_utc=datetime.now(UTC).isoformat())
+        crop = thumbnail(image.crop(crop_box), 320, MAX_IMAGE)
+        context = thumbnail(image.crop(surroundings), 448, MAX_CONTEXT)
+    crop_id, added = store.crops.add(crop, meta, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
+                                     store.config.get("reserve_bytes", DEFAULT_RESERVE), context=context)
+    item = store.crops.review(crop_id)
+    if item is None or item["provenance"]["session"] != meta["session"]:
+        raise ValueError("Crop already exists on another frame")
+    return {"id": crop_id, "added": added}
+

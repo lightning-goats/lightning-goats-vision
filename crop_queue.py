@@ -7,6 +7,8 @@ import shutil
 import struct
 from uuid import uuid4
 
+from regions import iou
+
 
 MAX_IMAGE = 256 * 1024
 MAX_EDGE = 512
@@ -110,6 +112,17 @@ class CropQueue:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM crops WHERE id = ?", (crop_id,)).fetchone():
                 return crop_id, False
+            # Manual and automatic proposals on the same JPEG can describe the same goat.
+            if provenance.get("origin") in ("instar-snapshot", "instar-manual") and "box" in provenance:
+                for item in db.execute("""
+                    SELECT id, provenance FROM crops
+                    WHERE json_extract(provenance, '$.source') = ?
+                      AND json_extract(provenance, '$.session') = ?
+                      AND json_extract(provenance, '$.origin') IN ('instar-snapshot', 'instar-manual')
+                """, (provenance["source"], provenance["session"])):
+                    other = json.loads(item["provenance"]).get("box")
+                    if other and iou(other, provenance["box"]) >= 0.85:
+                        return item["id"], False
             extra = len(image) + len(context or b"")
             free = shutil.disk_usage(self.path.parent).free
             if payload_bytes(db) + extra > quota or free < reserve + extra + MAX_IMAGE:
