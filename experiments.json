@@ -1503,5 +1503,17 @@
     "result": "At 0, 180 and 400 ms delay each size showed 60/105 ticks. Age p95 was 167, 367 and 567 ms. Pointer distance p95 stayed 8.02 px at 1080p and 2.14 px mobile. At exactly 650 ms, zero tags appeared.",
     "decision": "No synchronization offset selected. Little movement and injected timing cannot establish real camera or broadcast delay.",
     "next": "Measure matched reference events on independent camera and program recordings before compensation."
+  },
+  {
+    "id": "m6-private-rollback",
+    "title": "Offline model recovery across database reopens",
+    "timestamp": "2026-12-15T20:33:05Z",
+    "status": "isolated synthetic rehearsal",
+    "recipe": "python3 model_registry.py rehearse and python3 -m unittest discover -s tests -q",
+    "revision": "ba47cdc",
+    "input": "Temporary SQLite archive and synthetic validation vector for Nova. Margin 0.08.",
+    "result": "The initial validation-only run rejected extra holdout vectors. After excluding them, 0.98 still named Nova. With 0.60 and 0.99 the sequence was Nova, abstain, Nova, off. Restored checksum a68696808a4f. All 137 tests passed in each project environment including stale commands, changed manifests and damaged archives.",
+    "decision": "Offline rollback verified. No model selected on the Dell. Synthetic thresholds demonstrate recovery only. No deployment or OBS changes.",
+    "next": "Verify rollback against a reviewed validation candidate when independent days are available. Rehearse actual scene rollback before public activation."
   }
 ]
