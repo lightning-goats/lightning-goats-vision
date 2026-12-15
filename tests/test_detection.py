@@ -7,6 +7,27 @@ available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onn
 
 @unittest.skipUnless(available, "Install detector.lock for offline detector tests")
 class DetectionTest(unittest.TestCase):
+    def test_forward_times_exclude_guard_and_reset_each_image(self):
+        from unittest.mock import Mock, patch
+        from PIL import Image
+        from detection import Detector, MEGADETECTOR
+
+        detector = Detector.__new__(Detector)
+        detector.checksum = MEGADETECTOR
+        detector.input_name = "image"
+        detector.workspace = None
+        detector.check_enabled = Mock()
+        detector.session = Mock()
+        detector.session.run.return_value = [[[]]]
+        image = Image.new("RGB", (128, 72))
+        with patch("detection.prepare", return_value=(None, None)), \
+                patch("detection.time.monotonic", side_effect=[1, 1.1, 3, 3.2] + [4, 4.05] * 4):
+            detector.detect(image)
+            self.assertEqual(detector.forward_ms, [100])
+            detector.detect(image, tiled=True)
+            self.assertEqual(detector.forward_ms, [200, 50, 50, 50, 50])
+            self.assertEqual(detector.check_enabled.call_count, 6)
+
     def test_letterbox_and_tile_mapping(self):
         from detection import prepare, source_box
         from PIL import Image

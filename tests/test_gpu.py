@@ -71,7 +71,10 @@ class ProbeTest(unittest.TestCase):
         copy = node("CUDAExecutionProvider", "MemcpyFromHost")
         with self.assertRaisesRegex(RuntimeError, "no CUDA convolution"):
             bench.trace_summary([cpu, copy])
-        trace = bench.trace_summary([copy, node("CUDAExecutionProvider", "FusedConv"), cpu])
+        cuda = node("CUDAExecutionProvider", "FusedConv")
+        with self.assertRaisesRegex(RuntimeError, "outside CUDA"):
+            bench.trace_summary([copy, cuda, cpu])
+        trace = bench.trace_summary([copy, cuda, node("CPUExecutionProvider", "Shape")])
         self.assertEqual(trace["convolutions"]["CUDAExecutionProvider"], 1)
         self.assertEqual(trace["nodes"]["CUDAExecutionProvider"], 2)
 

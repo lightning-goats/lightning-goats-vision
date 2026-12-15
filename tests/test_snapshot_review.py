@@ -76,12 +76,15 @@ class IntakeTest(unittest.TestCase):
             raw = encoded.getvalue()
             path = folder / f"instar-20260101T100000000000Z-13-{sha256(raw).hexdigest()}.jpg"
             path.write_bytes(raw)
-            model = Mock(category="animal", checksum="test", backend="cuda", trace={"nodes": {}})
+            model = Mock(category="animal", checksum="test", backend="cuda", trace={"nodes": {}},
+                         forward_ms=[123, 45, 45, 44, 46])
             model.detect.return_value = [Proposal((15, 10, 145, 115), .86)]
             self.assertEqual(pending(store, folder, 11), [])
             self.assertEqual(pending(store, folder, 13), [path])
             saved = process(store, path, model, threshold=.4)
             self.assertEqual(saved["inserted"], 1)
+            self.assertEqual(saved["forward_ms"], model.forward_ms)
+            self.assertEqual(saved["detections"], [{"box": (15, 10, 145, 115), "score": .86}])
             self.assertEqual(pending(store, folder, 13), [])
             item, = store.crops.page(status="pending")
             self.assertIsNone(item["label"])

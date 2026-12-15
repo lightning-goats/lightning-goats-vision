@@ -63,6 +63,8 @@ def process(store, path, detector, threshold):
     report = {"channel": int(channel), "received": received.isoformat(), "processed": utc_now(),
               "proposals": len(proposals), "inserted": inserted, "detector": detector.checksum,
               "threshold": threshold, "backend": detector.backend, "inference_ms": elapsed,
+              "forward_ms": detector.forward_ms,
+              "detections": [{"box": p.box, "score": round(p.score, 5)} for p in proposals],
               "provider_trace": detector.trace}
     with store.connect() as db:
         db.execute("INSERT OR IGNORE INTO snapshot_runs VALUES (?, ?)", (checksum, json.dumps(report)))

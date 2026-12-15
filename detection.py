@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 
 import numpy as np
 import onnxruntime as ort
@@ -136,10 +137,13 @@ class Detector:
             regions.extend((x, y, x + width - width // 3, y + height - height // 3)
                            for x in (0, width // 3) for y in (0, height // 3))
         proposals = []
+        self.forward_ms = []
         for region in regions:
             self.check_enabled()
             tensor, padding = prepare(image.crop(region))
+            started = time.monotonic()
             prediction = self.session.run(None, {self.input_name: tensor})[0][0]
+            self.forward_ms.append(round((time.monotonic() - started) * 1000, 2))
             if self.workspace is not None and self.trace is None:
                 try:
                     trace = Path(self.session.end_profiling())

@@ -17,4 +17,6 @@ def trace_summary(events):
                 convolutions[provider] += 1
     if not convolutions["CUDAExecutionProvider"]:
         raise RuntimeError("Profile contains no CUDA convolution. Rejecting GPU timing")
+    if set(convolutions) != {"CUDAExecutionProvider"}:
+        raise RuntimeError("Detector convolution executed outside CUDA")
     return {"nodes": dict(counts), "convolutions": dict(convolutions)}
