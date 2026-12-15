@@ -1335,5 +1335,29 @@
     "result": "All strong detections reproduced. Extra boxes at 0.30 and 2.90 s matched the reference at IoU 0.937 and 0.935. Only the second could extend a track. Overlap ID changes fell from one to zero. Motion and appearance already had zero. All methods retained 15 strong hits.",
     "decision": "Keep weak continuation offline. It gave no improvement over motion here. Never start tracks or supply identity evidence from these boxes.",
     "next": "Compare matched and unmatched weak proposals on crowded training scenes."
+  },
+  {
+    "id": "m2-paired-full",
+    "title": "Full-frame confidence on crowded training stills",
+    "timestamp": "2026-12-15T19:54:53Z",
+    "status": "provisional training comparison",
+    "recipe": "Run proposal_probe.py on the five marked scenes with --bands. Match at IoU 0.50. Compare with scheduled five-view assignments by receipt.",
+    "revision": "550f412",
+    "input": "20 provisional targets across five nonempty channel 13 training receipts. One CUDA pass per frame, 230 profiled convolution nodes on CUDA.",
+    "result": "3/20 hits at 0.40 and 4/20 at 0.20. Extra hit scored 0.24 with IoU 0.81. No duplicates, unmatched boxes or suspected merges. All four were among nine hits from five views at 0.40.",
+    "decision": "Keep thresholds unchanged. No empty scenes were tested and both full-view settings missed most goats.",
+    "next": "Test a single enlarged region while counting losses outside it."
+  },
+  {
+    "id": "m2-enlarged-pen",
+    "title": "Enlarged pen view at one GPU pass per image",
+    "timestamp": "2026-12-15T19:57:01Z",
+    "status": "provisional training comparison",
+    "recipe": "Run proposal_probe.py with --pen on the same five training receipts as the paired full-view trial. Compare one-to-one assignments at IoU 0.50.",
+    "revision": "9c10d17",
+    "input": "One fixed 768 × 720 region chosen from training annotations. 19 of 20 marked goats fully inside. All 20 scored.",
+    "result": "At 0.40, retained all three full-view hits and added four. At 0.20, gained four and lost one. Seven hits, 13 misses, zero unmatched boxes and one potential merge at both thresholds. Warm calls took 84–96 ms. Sampled OBS counters showed zero lag and drops.",
+    "decision": "Keep the full frame live. The crop excludes part of the pen and this small training set influenced its selection.",
+    "next": "Test on separately annotated training scenes including animals near the omitted edges and difficult negatives."
   }
 ]
