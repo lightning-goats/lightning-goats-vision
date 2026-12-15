@@ -27,9 +27,15 @@ def freeze_scene_roles(db, days, zone):
     )""")
     # Empty scenes and missed animals may never produce an identity crop.
     # Freeze their receipt roles here without including any pixels in the manifest.
-    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_reviews'").fetchone():
-        rows = db.execute("""SELECT session, json_extract(record, '$.received')
-            FROM scene_reviews WHERE revision=1""")
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    queries = []
+    if "scene_reviews" in tables:
+        queries.append("""SELECT session, json_extract(record, '$.received')
+                          FROM scene_reviews WHERE revision=1""")
+    if "snapshot_runs" in tables:
+        queries.append("SELECT checksum, json_extract(report, '$.received') FROM snapshot_runs")
+    for query in queries:
+        rows = db.execute(query)
         for session, received in rows:
             day = datetime.fromisoformat(received).astimezone(zone).date().isoformat()
             if day not in days:

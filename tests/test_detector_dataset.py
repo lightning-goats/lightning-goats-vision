@@ -69,6 +69,23 @@ class DetectorDatasetTest(TestCase):
         updated = snapshot(self.store, self.days)
         self.assertEqual((updated["unavailable"], updated["samples"]), (1, []))
 
+    def test_freeze_unreviewed_receipts_without_creating_training_examples(self):
+        from detector_sweep import check_sample
+        with self.store.connect() as db:
+            db.execute("CREATE TABLE snapshot_runs(checksum TEXT PRIMARY KEY, report TEXT)")
+            for i in range(1,5):
+                db.execute("INSERT INTO snapshot_runs VALUES (?, ?)", (str(i), json.dumps({
+                    "received": f"2026-12-0{i+1}T03:00:00+00:00","proposals":0})))
+        days = {"2026-12-01":"train", "2026-12-02":"validation", "2026-12-03":"holdout"}
+        self.assertEqual(snapshot(self.store,days)["samples"], [])
+        with self.store.connect() as db:
+            check_sample(db,"1",{"source":"1"})
+            for key in ("2","3","4"):
+                with self.assertRaises(ValueError):
+                    check_sample(db,key,{"source":key})
+        with self.assertRaisesRegex(ValueError,"must remain"):
+            snapshot(self.store,dict.fromkeys(days,"train"))
+
     def test_integrity_reserve_and_role_conflicts(self):
         a = self.review("train", "red", [])
         initial = export(self.store, self.days)
