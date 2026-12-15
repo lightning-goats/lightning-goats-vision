@@ -14,6 +14,7 @@ MAX_ANIMALS = 8
 class Detection:
     box: tuple
     appearance: tuple = ()
+    composite: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,7 +148,8 @@ class Tracker:
                             if iou(box,old) >= .50 and area(box) >= floor), None)
             # Two overlapping but still separate detections already trigger the
             # ordinary obstruction rule. Never latch both sides of a crossing.
-            if minimum is None and not blocked[index] and spans_pair(box,self.previous_boxes):
+            if minimum is None and (observations[index].composite or
+                                    (not blocked[index] and spans_pair(box,self.previous_boxes))):
                 minimum = .75*area(box)
             flags.append(minimum is not None)
             if minimum is not None:

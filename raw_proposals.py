@@ -115,13 +115,15 @@ def run(db, record):
             if not per_view:
                 trace = trace_summary(json.loads(Path(session.end_profiling()).read_text()))
             metrics = raw_metrics(boxes[0],scores[0,:,0],filtered[0,:,0],padding,region,targets)
-            per_view.append(dict(region=region, targets=metrics))
+            view_boxes = []
+            per_view.append(dict(region=region, targets=metrics, predictions=view_boxes))
             for a,c,d,e,score,label in final[0]:
                 if label != 0:
                     continue
                 box = source_box((a,c,d,e),padding,region)
                 if box[0] < box[2] and box[1] < box[3]:
                     proposals.append(Proposal(box,float(score)))
+                    view_boxes.append(dict(box=box,score=float(score)))
     kept = suppress([p for p in proposals if p.score >= .4])
     replay = [dict(box=list(p.box), score=round(p.score,5)) for p in kept]
     if replay != saved["detections"]:
