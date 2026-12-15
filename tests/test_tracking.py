@@ -52,4 +52,3 @@ class TrackingTest(unittest.TestCase):
                 self.assertEqual(record["wrong_ms"], 0)
                 self.assertGreater(record["unnamed_ms"], 0)
                 self.assertLess(record["unnamed_ms"], record["visible"] * 200)
-

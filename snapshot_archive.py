@@ -111,4 +111,3 @@ def review_image(store, filename, selection=None, *, proposed=False):
     if item is None or item["provenance"]["session"] != meta["session"]:
         raise ValueError("Crop already exists on another frame")
     return {"id": crop_id, "added": added}
-

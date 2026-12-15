@@ -102,4 +102,3 @@ class StillArchiveTest(TestCase):
         self.path.symlink_to(old)
         self.assertEqual(self.post(self.selection)[0], 404)
         self.assertFalse(self.store.crops.page())
-

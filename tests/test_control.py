@@ -112,4 +112,3 @@ class ControlTest(unittest.TestCase):
         fetch.assert_not_called()
         self.assertFalse(image.exists())
         self.assertEqual(json.loads(status.read_text())["state"], "authentication paused")
-
