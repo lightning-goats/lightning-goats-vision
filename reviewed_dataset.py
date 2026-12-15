@@ -73,10 +73,12 @@ def features(png):
         return [v for channel in small.tobytes() for v in (channel, 255 - channel)]
 
 
-def extract(store, manifest, final=False):
+def extract(store, manifest, final=False, checkpoint=None):
     split_membership(manifest)
     embeddings = {}
-    for sample in manifest["samples"]:
+    for index, sample in enumerate(manifest["samples"]):
+        if checkpoint and index % 8 == 0:
+            checkpoint()
         if sample["split"] == "holdout" and not final:
             continue
         crop = store.crops.image(sample["id"])

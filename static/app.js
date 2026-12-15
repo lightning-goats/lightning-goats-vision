@@ -431,6 +431,11 @@ async function loadSummary() {
   try {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
     showConflicts(data);
+    const jobs = data.training && Object.entries(data.training)
+      .filter(([, count]) => count > 0).map(([state, count]) => count + " " + state);
+    byId("training-status").textContent = jobs
+      ? "Dell training jobs · " + (jobs.join(" · ") || "No jobs submitted")
+      : "Training status unavailable";
     byId("dataset-status").textContent = `${data.pending} pending of ${data.recorded} recorded crops · ${data.synthetic} synthetic crops excluded`;
     byId("progress").replaceChildren();
     for (const [name, counts] of Object.entries(data.goats)) {
@@ -454,6 +459,7 @@ async function loadSummary() {
     byId("storage").textContent = `Images use ${mib(data.used_bytes)} / ${mib(data.quota_bytes)} MiB · ${gib(data.free_bytes)} GiB free · ${gib(data.reserve_bytes)} GiB reserved`;
   } catch {
     byId("dataset-status").textContent = "Stale · dataset counts unavailable";
+    byId("training-status").textContent = "Stale · training status unavailable";
   }
 }
 

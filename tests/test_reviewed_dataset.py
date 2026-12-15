@@ -3,10 +3,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from dashboard import Store
+from dashboard import Store, training_summary
 from recognition import run
 from recognition_demo import png
 from reviewed_dataset import backup, extract, snapshot
+from training_jobs import Jobs
 
 
 class ReviewedDatasetTest(unittest.TestCase):
@@ -39,6 +40,59 @@ class ReviewedDatasetTest(unittest.TestCase):
         self.assertEqual(corrected["samples"][0]["revision"], 2)
         with self.assertRaisesRegex(ValueError, "must remain in train"):
             snapshot(self.store, {"2025-03-04": "holdout"}, self.timezone)
+
+    @patch("training_jobs.collection_allowed", return_value=True)
+    @patch("training_jobs.obs_running", return_value=False)
+    def test_local_job_controls_and_validation_only(self, obs, _allowed):
+        jobs = Jobs(self.store)
+        config = {"minimum_similarity": .6, "margin": .10}
+        self.add(4, 1, "Nova")
+        self.add(4, 2, "Newton")
+        with self.assertRaisesRegex(ValueError, "validation"):
+            jobs.enqueue(self.days, config)
+        self.add(5, 3, "Nova")
+        held = self.add(6, 4, "Newton")
+        key = jobs.enqueue(self.days, config)
+        obs.return_value = True
+        self.assertEqual(jobs.execute(key, "fixture"), "deferred")
+        self.assertEqual(jobs.get(key)["state"], "queued")
+        self.assertEqual(training_summary(jobs.root)["queued"], 1)
+        self.assertEqual(jobs.control(key, "pause"), "paused")
+        self.assertEqual(jobs.control(key, "resume"), "queued")
+        obs.return_value = False
+        with patch("reviewed_dataset.features", return_value=[1, 2]), \
+                patch.object(self.store.crops, "image", wraps=self.store.crops.image) as reader:
+            self.assertEqual(jobs.execute(key, "fixture"), "completed")
+            self.assertNotIn(held, [call.args[0] for call in reader.call_args_list])
+        report = self.store.experiments(jobs.get(key)["experiment"])
+        self.assertEqual(report["recognition"]["split"], "validation")
+        self.assertEqual(training_summary(jobs.root)["completed"], 1)
+        with self.assertRaises(ValueError):
+            jobs.control(key, "resume")
+
+    @patch("training_jobs.collection_allowed", return_value=True)
+    @patch("training_jobs.obs_running", return_value=False)
+    def test_job_interrupted_or_relabelled(self, obs, _allowed):
+        jobs = Jobs(self.store)
+        first = self.add(4, 1, "Cosmo")
+        self.add(4, 2, "Nova")
+        self.add(5, 3, "Cosmo")
+        key = jobs.enqueue(self.days, {"minimum_similarity": .5, "margin": .2})
+        obs.side_effect = [False, False, True]
+        self.assertEqual(jobs.execute(key, "test"), "paused")
+        obs.side_effect = None
+        jobs.control(key, "resume")
+        def cancel(*a, **kw):
+            jobs.control(key, "cancel")
+            return {}
+        with patch("training_jobs.extract", side_effect=cancel):
+            self.assertEqual(jobs.execute(key, "test"), "cancelled")
+        self.assertFalse((jobs.root / "results").exists())
+        key = jobs.enqueue(self.days, {"minimum_similarity": .5, "margin": .2})
+        self.store.crops.edit(first, "Rowan", 1, "2026-01-01T12:34:56Z")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            jobs.execute(key, "test")
+        self.assertEqual(jobs.get(key)["state"], "failed")
 
     def test_validation_does_not_read_reserved_pixels(self):
         for day in (4, 5):

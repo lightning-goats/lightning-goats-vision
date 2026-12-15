@@ -37,6 +37,19 @@ def utc_now():
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def training_summary(folder):
+    counts = dict.fromkeys(("queued", "running", "paused", "cancelled", "failed", "completed"), 0)
+    try:
+        for path in folder.glob("*.json"):
+            if path.is_symlink() or path.stat().st_size > 256*1024:
+                return None
+            state = json.loads(path.read_text())["state"]
+            counts[state] += 1
+        return counts
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return None
+
+
 def inference_status(path):
     try:
         record = json.loads(path.read_text())
@@ -274,7 +287,8 @@ def dispatch(store, method, target, body=b"", tick=0):
     if method == "GET" and path == "/api/dataset":
         return json_response(200, store.crops.summary(
             NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
-            store.config.get("reserve_bytes", DEFAULT_RESERVE)))
+            store.config.get("reserve_bytes", DEFAULT_RESERVE)) |
+            {"training": training_summary(store.path.parent / "training")})
     if method == "GET" and path == "/api/crops":
         query = parse_qs(url.query)
         try:

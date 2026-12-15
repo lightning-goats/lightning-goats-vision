@@ -135,7 +135,7 @@ def evaluate(rows, model, config):
             "unknown_support": unknown}
 
 
-def run(manifest, embeddings, config, revision, *, final=None):
+def run(manifest, embeddings, config, revision, *, final=None, checkpoint=None):
     started = time.monotonic()
     if final is None:
         final = manifest["synthetic"]
@@ -144,6 +144,8 @@ def run(manifest, embeddings, config, revision, *, final=None):
                                       for value in config.values()):
         raise ValueError("Specify minimum_similarity and margin in [0, 1]")
     partitions = validate(manifest, embeddings, final=final)
+    if checkpoint:
+        checkpoint()
     model = train(partitions["train"])
     if len(model) < 2:
         raise ValueError("Train at least two identities for the baseline")
@@ -184,7 +186,13 @@ def main():
     try:
         inputs = [json.loads(path.read_text()) for path in
                   (args.manifest, args.embeddings, args.configuration)]
-        print(json.dumps(run(*inputs, revision, final=args.final), indent=2, allow_nan=False))
+        def safe_to_fit():
+            from host_pressure import obs_running
+            from vision_control import collection_allowed
+            if not inputs[0]["synthetic"] and (obs_running() or not collection_allowed()):
+                raise ValueError("Real training deferred while OBS is open or vision disabled")
+        print(json.dumps(run(*inputs, revision, final=args.final, checkpoint=safe_to_fit),
+                         indent=2, allow_nan=False))
     except (ValueError, TypeError, KeyError, OverflowError, OSError) as exc:
         parser.error(str(exc))
 
