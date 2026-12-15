@@ -81,7 +81,7 @@ def snapshot(store, days, timezone="America/Denver"):
     return data | {"version": digest(data), "unavailable": unavailable}
 
 
-def examples(store, manifest, split):
+def examples(store, manifest, split, *, chronological=False):
     """Revalidate each selected review before yielding JPEG bytes and normalized labels."""
     from PIL import Image
 
@@ -93,9 +93,10 @@ def examples(store, manifest, split):
     root = store.path.parent
     seen = set()
     zone = ZoneInfo(manifest["timezone"])
-    for sample in manifest["samples"]:
-        if sample["split"] != split:
-            continue
+    samples = (s for s in manifest["samples"] if s["split"] == split)
+    if chronological:
+        samples = sorted(samples, key=lambda s: s["receipt"])
+    for sample in samples:
         session = sample["session"]
         if session in seen:
             raise ValueError("Duplicate receipt")

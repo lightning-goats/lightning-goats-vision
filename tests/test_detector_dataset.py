@@ -34,9 +34,9 @@ class DetectorDatasetTest(TestCase):
         self.folder.mkdir(parents=True)
         self.days = {}
 
-    def review(self, split, color, boxes):
+    def review(self, split, color, boxes, instant=None):
         from PIL import Image
-        instant = datetime.now(UTC) - timedelta(days=len(self.days))
+        instant = instant or datetime.now(UTC) - timedelta(days=len(self.days))
         day = instant.astimezone(ZoneInfo("America/Denver")).date().isoformat()
         self.days[day] = split
         out = BytesIO()
@@ -46,6 +46,51 @@ class DetectorDatasetTest(TestCase):
         path.write_bytes(raw)
         scene(self.store, path.name, {"state": "complete" if boxes else "empty", "boxes": boxes, "revision": 0})
         return path
+
+    def test_training_selection_revalidates_omitted_reviews_and_preserves_negatives(self):
+        from scene_diversity import plan, training_examples
+        start = (datetime.now(ZoneInfo("America/Denver")) - timedelta(days=1)).replace(hour=12)
+        start = start.astimezone(UTC)
+        box = [[0,2500,10000,7500]]
+        files = [self.review("train",(level,level,level),box if i < 4 else [],
+                             start + timedelta(minutes=i*10))
+                 for i,level in enumerate([5,15,26,200,204,208])]
+        self.review("validation","yellow",[],start-timedelta(days=1)).write_bytes(b"invalid")
+        data = export(self.store,self.days)
+        result = plan(self.store,data)
+        self.assertEqual(result["summary"]["kept"],5)
+        self.assertEqual(result["summary"]["empty"],2)
+        self.assertEqual(result["excluded"][0]["reference"],sha256(files[0].read_bytes()).hexdigest())
+        self.assertCountEqual([raw for raw,_ in training_examples(self.store,data,result)],
+                              [p.read_bytes() for i,p in enumerate(files) if i != 1])
+        self.assertEqual(len(list(examples(self.store,data,"train"))),6)
+        with self.assertRaisesRegex(ValueError,"modified"):
+            list(training_examples(self.store,data,plan(self.store,data,25)))
+        scene(self.store, files[1].name, {"state":"unreviewed","boxes":[],"revision":1})
+        with self.assertRaisesRegex(ValueError,"changed"):
+            list(training_examples(self.store,data,result))
+
+    def test_scene_pairing_requires_distinct_matches_and_each_region_must_pass(self):
+        from scene_diversity import compare
+        from PIL import Image
+        a,b = (0,0,.5,.5), (.5,.5,1,1)
+        frame = Image.new("RGB",(100,100))
+        for previous in ([a], [a,a], [a,(0,0,.51,.51)]):
+            self.assertIsNone(compare([a,b],frame,previous,frame))
+        self.assertIsNone(compare([a,a],frame,[a,b],frame))
+        self.assertEqual(compare([a,b],frame,[b,a],frame),0)
+        changed = frame.copy()
+        changed.paste((120,120,120),(50,50,100,100))
+        self.assertEqual(compare([a,b],frame,[b,a],changed),120)
+
+    def test_identical_view_beyond_window_or_different_channel_is_retained(self):
+        from scene_diversity import plan
+        start = datetime.now(UTC)
+        rows = [(start+timedelta(minutes=m),("day",channel,[100,100]),str(i),[(0,0,1,1)],None)
+                for i,(m,channel) in enumerate([(0,13),(1,12),(31,13)])]
+        with patch("scene_diversity.views",return_value=rows), patch("scene_diversity.compare") as compare:
+            self.assertEqual(plan(None,{"version":"a"})["sessions"],["0","1","2"])
+            compare.assert_not_called()
 
     def test_split_empty_retention_and_withdrawal(self):
         a = self.review("train", "red", [[0,2500,10000,7500]])
