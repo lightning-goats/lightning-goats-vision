@@ -3318,5 +3318,41 @@
     "result": "No additional hits. All five boxes at 0.40 and seven at 0.20 overlapped saved detections. First pass 4991 ms, warm 86–102 ms. All 230 traced convolutions used CUDA. The 62.3 s OBS sample ending 21:24:12 UTC showed zero rendering lag, encoding lag and network drops.",
     "decision": "Do not add an extra pass to the scheduled GPU importer.",
     "next": "Collect more diverse training scenes and evaluate detector adaptation."
+  },
+  {
+    "id": "m2-frozen-head-b6c7c44c",
+    "title": "Can the existing detector supply boxes for a goat classifier?",
+    "timestamp": "2026-12-15T21:27:14Z",
+    "revision": "34bed48",
+    "status": "CUDA feature check passed",
+    "recipe": "Run detector_features.py --limit 5 in the guarded GPU environment with local graph tools. No fitting.",
+    "input": "Training export a92f3858, subset b6c7c44c, graph 3e5e9612. Five frames with 18 marked targets, including six small ones. One frame later flagged for a possible missing annotation.",
+    "result": "Each marked target had at least 15 raw candidates reaching 0.50 IoU. Lowest best overlap 0.756. Maximum class logit reconstruction error 0.000046. 230 traced convolutions on CUDA. Forward calls 4412 ms cold and 77–102 ms warm. OBS sample ending 21:27:24 UTC showed zero rendering lag, encoding lag and network drops.",
+    "decision": "Test adaptation of the three final classifiers while preserving localization. Raw candidate availability is not recall.",
+    "next": "Run a paired validation comparison after independent review and outside broadcast hours."
+  },
+  {
+    "id": "m2-private-head-847c4db",
+    "title": "Off-air detector job and graph reconstruction",
+    "timestamp": "2026-12-15T21:29:06Z",
+    "revision": "847c4db",
+    "status": "pipeline tested, no camera training",
+    "recipe": "Use training_jobs.py queue-detector with the fixed Denver day map. Verify classifier round trip on the pinned parent, then check a disposable bias change with the ONNX checker.",
+    "input": "MegaDetector c00ad2ae. One day of reviewed detector images. Synthetic numerical and job tests.",
+    "result": "Restoring all three original animal classifiers yielded a byte-identical parent. The modified in-memory graph passed structural checks with 899 nodes. The real queue refused to run without independent validation. No candidate selected.",
+    "decision": "Keep all fitting off-air and separate from automatic imports. The synthetic job checks cannot establish accuracy.",
+    "next": "Verify small and large target recall and negative scenes on the first independent validation set."
+  },
+  {
+    "id": "m2-scene-identity-consistency-9d008c89",
+    "title": "Cross-check named crops before detector fitting",
+    "timestamp": "2026-12-15T21:32:26Z",
+    "revision": "a15223c",
+    "status": "one scene needs review",
+    "recipe": "Run detector_dataset.check_annotations on the reviewed scene export. Verify withdrawal and correction on disposable fixtures.",
+    "input": "18 training scenes and refreshed crop archive 9d008c89. 67 named reviews eligible for export plus one Unknown. 66 named inputs after feature filtering.",
+    "result": "Two overlapping manual Dexter selections on one image had no overlap with the approved scene boxes. The detector job rejected the inconsistency. Both same-name selections are held out of identity training. All 179 tests passed in the two project environments.",
+    "decision": "Preserve both histories and keep that scene out of fitting until the operator resolves the discrepancy.",
+    "next": "Confirm the missing animal and duplicate selections. Continue independent training and validation preparation."
   }
 ]
