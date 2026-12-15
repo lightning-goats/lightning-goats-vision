@@ -109,17 +109,27 @@ function renderFrame(timestamp) {
       // Limit smoothing lag during crossings. A tag must follow its own current box.
       const dx = previous[0] - target[0], dy = previous[1] - target[1];
       const distance = Math.hypot(dx * width, dy * height);
-      const lag = Math.min(0.78, Math.min(18, width * 0.01) / (distance || 1));
+      const bodyWidth = track.box[2] * geometry.scene[2] / geometry.crop[2] * width;
+      const bodyHeight = track.box[3] * geometry.scene[3] / geometry.crop[3] * height;
+      const lag = Math.min(0.78, Math.min(18, width * 0.01, bodyWidth/4, bodyHeight/4) / (distance || 1));
       const x = target[0] + dx * lag;
       const y = target[1] + dy * lag;
       occupied.set(track.id, [x, y]);
       const w = ctx.measureText(track.name).width + 18;
       const preferred = Math.max(1, Math.min(width - w - 1, x * width - w / 2));
       const pointer = 6;
-      const tolerance = Math.min(32, track.box[2] * geometry.scene[2] / geometry.crop[2] * width / 4);
-      for (const row of [0, 1, 2]) {
-        const top = y * height - (row + 1) * (heightTag + pointer);
-        if (top < 0 || top + heightTag + pointer > height) continue;
+      const tolerance = Math.min(32, bodyWidth / 4);
+      // Raise only enough to clear an actual edge. Don't point from beyond one body height.
+      const maxRise = Math.min(bodyHeight, 2 * (heightTag + pointer));
+      const desired = Math.min(y, target[1]) * height;
+      const levels = [desired];
+      for (const [,by] of blocked) {
+        if (by <= desired && by >= target[1] * height - maxRise) levels.push(by);
+      }
+      levels.sort((a,b) => b-a);
+      for (const level of levels) {
+        const top = level - heightTag - pointer;
+        if (top < 0 || level > height) continue;
         // Try the closest clear edge of a blocker before raising the tag.
         const edges = [preferred];
         for (const [bx, by, bw, bh] of blocked) {

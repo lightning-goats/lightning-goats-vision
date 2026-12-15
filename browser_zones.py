@@ -71,6 +71,17 @@ window.exercise = function(width, height) {
     if (palette.has(label)) tips.set(label,lastTip);
     text.call(ctx,label,x,y);
   };
+  // Vary only the height of a shallow obstruction so both renderers have clear space above.
+  const rises = [];
+  for (let step=1;step<=8;step++) {
+    const shallow = [.34,.68-step/100,.32,.12];
+    tips.clear();
+    render(packet([shallow]));
+    check(tips.has("Nova") && !ink(shallow),"Shallow obstruction lost a clear placement");
+    const rise = .68*height - tips.get("Nova")[1];
+    check(Math.abs(rise - (step*height/100 + 2)) < .01,"Unnecessary vertical shift");
+    rises.push(+rise.toFixed(2));
+  }
   for (let step=0;step<15;step++) {
     const moving = [.70-step*.045,.48,.23,.22];
     const cross = [{id:"a",name:"Nova",box:[.10+step*.047,.68,.1,.1]},
@@ -82,6 +93,7 @@ window.exercise = function(width, height) {
       if (!point) continue;
       const [x,y] = anchor(animal.box);
       const dx = Math.abs(point[0]-x*width);
+      check(y*height-point[1] <= animal.box[3]*height+.001,"Pointer detached vertically");
       horizontal.push(dx);
       displacement.push(Math.hypot(dx,point[1]-y*height));
       check(dx <= Math.min(32,width*.025)+.001,"Pointer detached horizontally");
@@ -92,12 +104,22 @@ window.exercise = function(width, height) {
   check(visible>=10,"Excess suppression, visible " + visible);
   renderFrame(performance.now()+900);
   check(!ink([0,.15,1,.65]),"Watchdog failure");
+  // Failing closed under occlusion must not prevent ordinary movement in a clear area.
+  const openCounts = [];
+  for (let step=0;step<15;step++) {
+    const tracks = [{id:"a",name:"Nova",box:[.25+step*.015,.47,.1,.1]},
+                    {id:"b",name:"Cosmo",box:[.8-step*.015,.47,.1,.1]}];
+    tips.clear();
+    render(packet([],tracks));
+    openCounts.push(tips.size);
+    check(tips.size===2 && !ink(fixed),"Clear movement lost a tag");
+  }
   ctx.lineTo = line;
   ctx.fillText = text;
   displacement.sort((a,b)=>a-b);
   const quantile = q => +displacement[Math.ceil(displacement.length*q)-1].toFixed(2);
   return {width,height,frames:15,visible,violations:0,tags:displacement.length,
-    median_px:quantile(.5),p95_px:quantile(.95),max_horizontal_px:+Math.max(...horizontal).toFixed(2)};
+    unobstructed_tags:openCounts.reduce((a,b)=>a+b,0),shallow_rise_px:rises, median_px:quantile(.5),p95_px:quantile(.95),max_horizontal_px:+Math.max(...horizontal).toFixed(2)};
 };
 """
 
