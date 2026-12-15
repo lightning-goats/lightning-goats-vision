@@ -1,7 +1,6 @@
 [Unit]
 Description=Collect one private INSTAR pen snapshot
 ConditionPathExists=%h/lightning-goats-vision/local/instar.json
-ConditionPathExists=%h/.config/lightning-goats-vision/instar-password
 
 [Service]
 Type=oneshot

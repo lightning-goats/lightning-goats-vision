@@ -99,7 +99,7 @@ def fetch(config, password):
         raise Unavailable("Unreadable camera image") from error
 
 
-def remaining_space(folder, config):
+def remaining_space(folder, config, report=None):
     quota = config.get("snapshot_quota_bytes", 512 * 1024**2)
     reserve = config.get("reserve_bytes", 10 * 1024**3)
     max_age = config.get("snapshot_days", 7)
@@ -109,7 +109,7 @@ def remaining_space(folder, config):
     preview = folder / "latest-preview.jpg"
     if preview.is_file() and not preview.is_symlink() and preview.stat().st_mtime < cutoff:
         preview.unlink()
-    total = 0
+    total = count = expired = reclaimed = 0
     for path in folder.glob("instar-*.jpg"):
         if not SNAPSHOT.fullmatch(path.name) or path.is_symlink() or not path.is_file():
             continue
@@ -117,8 +117,14 @@ def remaining_space(folder, config):
         if (info.st_mtime < cutoff and info.st_size <= MAX_JPEG
                 and sha256(path.read_bytes()).hexdigest() == path.stem[-64:]):
             path.unlink()
+            expired += 1
+            reclaimed += info.st_size
         else:
+            count += 1
             total += info.st_size
+    if report is not None:
+        report.update(snapshot_count=count, used_bytes=total, quota_bytes=quota, days=max_age,
+                      expired_snapshots=expired, reclaimed_bytes=reclaimed)
     return min(quota - total, shutil.disk_usage(folder).free - reserve)
 
 
@@ -150,6 +156,16 @@ def capture(config, password, folder):
             "preview": sha256(thumbnail).hexdigest(), "duplicate": existing is not None}
 
 
+def cleanup(folder, config, database):
+    report = {"expired_crops": 0}
+    if folder.exists():
+        remaining_space(folder, config, report)
+    if database.exists():
+        report["expired_crops"] = Store(database).crops.expire_camera_crops(
+            config.get("unreviewed_days", 7))
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scheduled", action="store_true", help="Respect the prior authentication failure latch")
@@ -163,14 +179,15 @@ def main():
             settings = ROOT / "config.example.json"
         review = json.loads(settings.read_text())
         config["reserve_bytes"] = review.get("reserve_bytes", DEFAULT_RESERVE)
-        if FOLDER.exists():
-            remaining_space(FOLDER, config)
-        database = ROOT / review["database"]
-        if database.exists():
-            status["expired_crops"] = Store(database).crops.expire_camera_crops(
-                config.get("unreviewed_days", 7))
+        maintenance = cleanup(FOLDER, config, ROOT / review["database"])
         if args.prune:
-            print(json.dumps(status.get("expired_crops", 0)))
+            print(json.dumps(maintenance))
+            return
+        status.update(maintenance)
+        if args.scheduled and not PASSWORD.exists():
+            status.update(state="deferred", reason="Camera password pending")
+            save(STATUS, json.dumps(status).encode())
+            print(json.dumps(status))
             return
         if args.scheduled and STATUS.exists():
             previous = json.loads(STATUS.read_text())
@@ -203,7 +220,8 @@ def main():
             status["state"] = "authentication paused"
     except (HTTPException, OSError, KeyError, TypeError, ValueError, AttributeError) as error:
         status["reason"] = f"Snapshot failed ({type(error).__name__})"
-    save(STATUS, json.dumps(status).encode())
+    if not args.prune:
+        save(STATUS, json.dumps(status).encode())
     print(json.dumps(status))
     if status["state"] != "received":
         raise SystemExit(1)

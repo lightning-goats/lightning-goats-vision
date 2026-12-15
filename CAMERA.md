@@ -102,8 +102,12 @@ the ten-minute gap. It uses the [MegaDetector weights and license](M2.md).
   configuration. At the limits, collection stops before spending the
   reserve. Review archived data before raising limits.
 - Run `.venv/bin/python instar.py --prune` to perform one cleanup pass
-  without contacting the camera. The collector expires up to 16
-  unreviewed crops per pass, bounding the size of a cleanup transaction.
+  without contacting the camera or replacing its last receipt. It reports
+  the count and size of removed originals and the remaining inventory.
+  The collector expires up to 16 unreviewed crops per pass, bounding the
+  size of a cleanup transaction. Scheduled cleanup runs before checking
+  the password, camera availability or CPU temperature. Leave the timer
+  and its settings file in place for unattended expiry.
 
 Inspect the user logs or stop collection and pending imports from the Dell.
 

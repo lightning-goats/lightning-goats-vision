@@ -31,6 +31,8 @@ def defer_reason(max_wait=5):
         state = cpu_state() if second else initial
         if not state:
             return "CPU temperature unavailable"
+        if state["throttle_total"] is None:
+            return "CPU throttle counters unavailable"
         if state["cpu_c"] >= state["critical_c"] - 8:
             cause = "CPU near thermal limit"
             quiet = 0

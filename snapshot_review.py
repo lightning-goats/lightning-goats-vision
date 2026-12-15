@@ -12,8 +12,6 @@ from PIL import Image
 
 from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
 from dashboard import ROOT, Store, utc_now
-from detect_recording import padded_box, thumbnail
-from detection import Detector
 from instar import FOLDER, SETTINGS, SNAPSHOT
 from host_pressure import defer_reason
 
@@ -31,6 +29,8 @@ def obs_running():
 
 
 def process(store, path, detector, threshold):
+    from detect_recording import padded_box, thumbnail
+
     match = SNAPSHOT.fullmatch(path.name)
     if not match or path.is_symlink():
         raise ValueError("Expected a collector-owned JPEG")
@@ -111,6 +111,7 @@ def main():
         if not path.is_file():
             continue
         if detector is None:
+            from detection import Detector
             detector = Detector(args.model)
         print(json.dumps(process(store, path, detector, threshold=0.40)), flush=True)
 

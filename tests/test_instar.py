@@ -98,6 +98,44 @@ class SnapshotTest(TestCase):
                 capture(self.config | limits, b"x", self.folder)
         self.client.request.assert_not_called()
 
+    def test_expiry_without_camera_access_and_prune_keeps_receipt(self):
+        import instar
+        config = self.folder / "instar.json"
+        config.write_text(json.dumps(self.config))
+        (self.folder / "config.json").write_text(json.dumps({"database": "test.db"}))
+        folder = self.folder / "recordings"
+        folder.mkdir()
+        digest = sha256(self.data).hexdigest()
+        expired = folder / f"instar-20250301T010101000000Z-13-{digest}.jpg"
+        modified = folder / f"instar-20250302T010101000000Z-13-{digest}.jpg"
+        recent = folder / f"instar-20250303T010101000000Z-13-{digest}.jpg"
+        link = folder / f"instar-20250304T010101000000Z-13-{digest}.jpg"
+        old = time.time() - 8 * 86400
+        for file in (expired, modified, folder / "latest-preview.jpg"):
+            file.write_bytes(b"user change" if file == modified else self.data)
+            os.utime(file, (old, old))
+        recent.write_bytes(self.data)
+        link.symlink_to(recent)
+        status = self.folder / "status.json"
+        with patch.multiple(instar, ROOT=self.folder, SETTINGS=config, STATUS=status, FOLDER=folder,
+                            PASSWORD=self.folder / "missing"), patch("builtins.print"):
+            with patch("sys.argv", ["instar.py", "--scheduled"]):
+                instar.main()
+            receipt = json.loads(status.read_text())
+            self.assertEqual(receipt["state"], "deferred")
+            self.assertEqual(receipt["expired_snapshots"], 1)
+            self.assertEqual(receipt["reclaimed_bytes"], len(self.data))
+            self.assertEqual(receipt["snapshot_count"], 2)
+            self.assertFalse(expired.exists())
+            self.assertFalse((folder / "latest-preview.jpg").exists())
+            self.assertEqual(modified.read_bytes(), b"user change")
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(recent.read_bytes(), self.data)
+            with patch("sys.argv", ["instar.py", "--prune"]):
+                instar.main()
+            self.assertEqual(json.loads(status.read_text()), receipt)
+        self.client.request.assert_not_called()
+
 
 class QueueRetentionTest(TestCase):
     def test_expire_only_untouched_automated_proposals(self):
@@ -128,6 +166,8 @@ class CaptureThermalTest(TestCase):
             self.assertEqual(defer_reason(), "CPU near thermal limit")
         with patch("host_pressure.cpu_state", return_value=None):
             self.assertEqual(defer_reason(), "CPU temperature unavailable")
+        with patch("host_pressure.cpu_state", return_value=cool | {"throttle_total": None}):
+            self.assertEqual(defer_reason(), "CPU throttle counters unavailable")
         with patch("host_pressure.cpu_state", side_effect=[hot] + [cool] * 6):
             self.assertIsNone(defer_reason(max_wait=6))
         with patch("host_pressure.cpu_state", side_effect=[cool] * 5 + [cool | {"throttle_total": 1}]):
