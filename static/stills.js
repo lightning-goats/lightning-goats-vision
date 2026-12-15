@@ -216,6 +216,7 @@
         return;
       }
       scene = data;
+      loadSummary();
       dirty = false;
       reset();
       message.textContent = "Scene saved. Identity reviews are unchanged.";

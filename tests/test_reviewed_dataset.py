@@ -162,3 +162,17 @@ class ReviewedDatasetTest(unittest.TestCase):
         self.store.crops.edit(second, "Rowan", 1, "2026-01-01T12:34:56Z")
         self.assertEqual(len(snapshot(self.store, self.days, self.timezone)["samples"]), 6)
         self.assertEqual(self.store.crops.summary(("Nova", "Cosmo", "Rowan"), 10000, 0)["held"], 0)
+
+    def test_empty_scene_session_is_frozen_without_identity(self):
+        self.add(4, 1, "Nova")
+        with self.store.connect() as db:
+            db.execute("CREATE TABLE scene_reviews(session, revision, record)")
+            db.execute("""INSERT INTO scene_reviews VALUES ('empty',1,
+                       '{"state":"empty","received":"2025-03-06T03:30:00Z"}')""")
+        result = snapshot(self.store, self.days, self.timezone)
+        self.assertEqual(len(result["samples"]), 1)
+        with self.store.connect() as db:
+            role = db.execute("SELECT split FROM dataset_roles WHERE identifier='empty'").fetchone()
+            self.assertEqual(role[0], "validation")
+        with self.assertRaisesRegex(ValueError, "must remain"):
+            snapshot(self.store, {**self.days, "2025-03-05": "train"}, self.timezone)

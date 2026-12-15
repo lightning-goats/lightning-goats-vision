@@ -427,10 +427,30 @@ function showConflicts(data) {
   }
 }
 
+function showSceneAudit(audit) {
+  byId("scene-results").replaceChildren();
+  byId("scene-audit").textContent = !audit ? "Scene results unavailable" : !audit.scored
+    ? "No scored scenes yet. A saved whole-scene review, assigned training day and session, and saved predictions are required."
+    : audit.scored + " operator-reviewed training scenes · one match per goat at 50% IoU · unmatched boxes include partial detections.";
+  for (const row of audit?.runs || []) {
+    const pair = row.paired_baseline;
+    const item = append("scene-results", "li",
+      row.detector.slice(0, 8) + " · channel " + row.channel + " · " + row.backend +
+      " · cutoff " + row.threshold.toFixed(2) + " · " + row.frames + " scenes · " +
+      row.hits + " of " + row.targets + " goats matched · " + row.misses + " missed · " +
+      row.unmatched + " unmatched boxes · " + row.possible_merges + " possible merges");
+    item.append(row.empty ? " · " + row.empty_detections + " boxes on " + row.empty + " empty scenes"
+                          : " · no empty scenes tested");
+    if (pair) item.append(" · same scenes at " + pair.threshold.toFixed(2) +
+      " had " + pair.hits + " matches and " + pair.unmatched + " unmatched boxes");
+  }
+}
+
 async function loadSummary() {
   try {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
     showConflicts(data);
+    showSceneAudit(data.scenes);
     const jobs = data.training && Object.entries(data.training)
       .filter(([, count]) => count > 0).map(([state, count]) => count + " " + state);
     byId("training-status").textContent = jobs
@@ -458,6 +478,7 @@ async function loadSummary() {
     const gib = (value) => (value / 2**30).toFixed(1);
     byId("storage").textContent = `Images use ${mib(data.used_bytes)} / ${mib(data.quota_bytes)} MiB · ${gib(data.free_bytes)} GiB free · ${gib(data.reserve_bytes)} GiB reserved`;
   } catch {
+    showSceneAudit(null);
     byId("dataset-status").textContent = "Stale · dataset counts unavailable";
     byId("training-status").textContent = "Stale · training status unavailable";
   }

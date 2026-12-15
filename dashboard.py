@@ -18,6 +18,7 @@ from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
 from host_pressure import broadcast_state, cpu_state
 from broadcast_window import public_stats
+import scene_audit
 import snapshot_archive
 import vision_control
 
@@ -293,7 +294,7 @@ def dispatch(store, method, target, body=b"", tick=0):
         return json_response(200, store.crops.summary(
             NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
             store.config.get("reserve_bytes", DEFAULT_RESERVE)) |
-            {"training": training_summary(store.path.parent / "training")})
+            {"training": training_summary(store.path.parent / "training"), "scenes": scene_audit.summary(store)})
     if method == "GET" and path == "/api/crops":
         query = parse_qs(url.query)
         try:

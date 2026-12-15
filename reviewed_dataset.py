@@ -51,6 +51,21 @@ def snapshot(store, days, timezone):
         db.execute("""CREATE TABLE IF NOT EXISTS dataset_roles (
             kind TEXT, identifier TEXT, split TEXT NOT NULL, PRIMARY KEY(kind, identifier)
         )""")
+        # Empty scenes and missed animals may never produce an identity crop.
+        # Freeze their receipt roles here without including any pixels in the manifest.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_reviews'").fetchone():
+            rows = db.execute("""SELECT session, json_extract(record, '$.received')
+                FROM scene_reviews WHERE revision=1""")
+            for session, received in rows:
+                day = datetime.fromisoformat(received).astimezone(zone).date().isoformat()
+                if day not in days:
+                    continue
+                for kind, identifier in (("day", day), ("session", session)):
+                    db.execute("INSERT OR IGNORE INTO dataset_roles VALUES (?, ?, ?)", (kind, identifier, days[day]))
+                    role = db.execute("SELECT split FROM dataset_roles WHERE kind=? AND identifier=?",
+                                      (kind, identifier)).fetchone()
+                    if role["split"] != days[day]:
+                        raise ValueError(f"Previously assigned {kind} must remain in {role['split']}")
         for sample in samples:
             for field in ("day", "session", "related_group", "id"):
                 key = field, sample[field]
