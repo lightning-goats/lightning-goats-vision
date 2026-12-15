@@ -1,0 +1,45 @@
+import unittest
+from motion_audit import compare
+
+
+class MotionAuditTest(unittest.TestCase):
+    def setUp(self):
+        self.reference = {"source":"example", "boxes":[[10,10,60,60]]*18}
+        self.report = {"source":"example", "hz":5, "status":"measured", "frames":[
+            {"timestamp":(t+.5)/5, "items":[{"box":[10,10,60,60], "appearance":[.2]}]}
+            for t in range(18)]}
+
+    def test_gap_and_epoch_distinction(self):
+        result = compare(self.report, self.reference)
+        self.assertEqual(result["observed"]["motion"]["matches"],18)
+        self.assertEqual(result["one_hz"]["overlap"]["matches"],4)
+        self.assertEqual(result["two_misses"]["overlap"]["changes"],1)
+        self.assertEqual(result["two_misses"]["motion"]["changes"],0)
+        self.assertEqual(result["three_misses"]["motion"]["changes"],1)
+        reset = result["new_epoch"]["appearance"]
+        self.assertEqual(reset["changes"],0)
+        self.assertEqual(reset["events"],[dict(index=9,missing=0,reset=True,new_id=True)])
+
+    def test_no_match_or_misaligned_input(self):
+        for frame in self.report["frames"]:
+            frame["items"] = []
+        result = compare(self.report,self.reference)["observed"]["appearance"]
+        self.assertEqual(result["matches"],0)
+        self.assertIsNone(result["median_iou"])
+        for change in ({"status":"failed"},{"source":"other"},{"hz":2},{"frames":[]}):
+            with self.assertRaises(ValueError):
+                compare(self.report | change,self.reference)
+        self.report["frames"][5]["timestamp"] += .1
+        with self.assertRaises(ValueError):
+            compare(self.report,self.reference)
+
+    def test_gate_clears_on_miss_and_waits_for_three_fresh_hits(self):
+        self.report["frames"][9]["items"] = []
+        result = compare(self.report,self.reference)
+        gate = result["observed"]["motion"]["scripted_gate"]["180"]
+        self.assertIn(1700,gate["eligible_at_ms"])
+        self.assertFalse({1900,2100,2300}.intersection(gate["eligible_at_ms"]))
+        self.assertIn(2500,gate["eligible_at_ms"])
+        self.assertEqual(gate["visible_ms"]+gate["unnamed_ms"],3500)
+        slow = result["one_hz"]["motion"]["scripted_gate"]["180"]
+        self.assertEqual(slow["visible_ms"],690)
