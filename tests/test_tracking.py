@@ -82,3 +82,45 @@ class TrackingTest(unittest.TestCase):
             fresh, = tracker.step(epoch,tick,group)
             self.assertFalse(fresh.obstructed)
             self.assertFalse(tracker.merges)
+
+    def test_overlap_before_merge_retains_warning_across_track_expiry(self):
+        from merge_replay import replay
+        for method in ("motion","appearance","overlap"):
+            for case in ("tight","tight-drop","tight-long"):
+                result = replay(case,True,method)
+                self.assertEqual(result["unsafe_ms"],0)
+                self.assertEqual(result["recovery_ms"],400)
+                self.assertTrue(all(blocked for _,name,_,blocked,_ in result["timeline"] if not name))
+            self.assertGreater(replay("tight-entry",True,method)["unsafe_ms"],0)
+            self.assertLess(replay("tight-departure",True,method)["clean_correct"],
+                            replay("tight-departure",False,method)["clean_correct"])
+
+    def test_suppressed_neighbor_and_departure_have_identical_observations(self):
+        from merge_replay import replay, scenario
+        def boxes(case):
+            return [[box for _,box in frame] for frame in scenario(case)]
+        self.assertEqual(boxes("suppressed"),boxes("suppressed-departure"))
+        self.assertEqual([len(frame) for frame in boxes("suppressed")],[2]*5+[1]*10+[2]*5)
+        for method in ("motion","appearance","overlap"):
+            guarded = replay("suppressed",True,method)
+            self.assertGreater(replay("suppressed",False,method)["unsafe_ms"],0)
+            self.assertEqual(guarded["unsafe_ms"],0)
+            self.assertEqual(guarded["recovery_ms"],400)
+            self.assertLess(replay("suppressed-departure",True,method)["clean_correct"],
+                            replay("suppressed-departure",False,method)["clean_correct"])
+
+    def test_tight_pair_memory_is_local_bounded_and_discarded(self):
+        from merge_replay import scenario
+        for reset in ("cut","gap","distant","expired"):
+            tracker = Tracker()
+            for tick,points in enumerate(list(scenario("tight"))[:5]):
+                tracker.step("a",tick,[Detection(box) for _,box in reversed(points)])
+            self.assertEqual(len(tracker.close_pairs),1)
+            if reset=="expired":
+                for tick in range(5,8):
+                    tracker.step("a",tick,[])
+            frame = 8 if reset in ("gap","expired") else 5
+            box = (500,0,570,80) if reset=="distant" else (30,0,100,80)
+            m, = tracker.step("b" if reset=="cut" else "a",frame,[Detection(box)])
+            self.assertFalse(m.obstructed)
+            self.assertFalse(tracker.close_pairs)

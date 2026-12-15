@@ -1004,13 +1004,9 @@ function showMergeCases(cases) {
   function render() {
     const scenario = cases[select.selectedIndex];
     const note = document.createElement("p");
-    note.textContent = "Unsafe naming on merged boxes fell from " + scenario.before +
-      " ms to " + scenario.after + " ms. Correct names on separate animals changed from " +
-      scenario.oldCorrect + " to " + scenario.correct + " of " + scenario.total + ".";
-    if (scenario.before === scenario.after)
-      note.textContent = "Unsafe naming on merged boxes stayed at " + scenario.after +
-        " ms. Both versions correctly named " + scenario.correct + " of " + scenario.total +
-        " separate observations.";
+    note.textContent = "Unsafe naming on merged boxes " + scenario.before +
+      " → " + scenario.after + " ms · correct names on separate animals " +
+      scenario.oldCorrect + " → " + scenario.correct + " of " + scenario.total + ".";
     const table = document.createElement("table");
     table.className = "motion-table";
     const header = table.insertRow();

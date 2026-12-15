@@ -2,13 +2,44 @@
 
 import argparse
 import json
+from collections import namedtuple
 
 from identity import IdentityGate, Observation
 from identity_replay import STEP_MS
 from tracking import Detection, Tracker
+from regions import suppress
+
+Box = namedtuple("Box","box score")
 
 
 def scenario(case):
+    if case in ("suppressed","suppressed-departure"):
+        separated = [("Nova",(0,0,60,80)),("Cosmo",(80,0,140,80))]
+        close = [("Nova",(16,0,76,80)),("Cosmo",(64,0,124,80))]
+        for tick in range(20):
+            if tick<3 or tick>=15:
+                yield separated
+            elif tick<5:
+                yield close
+            else:
+                proposals = [Box((36,0,96,80),.91)]
+                if case=="suppressed":
+                    proposals.append(Box((44,0,104,80),.89))
+                yield [(None if case=="suppressed" else "Nova",p.box) for p in suppress(proposals)]
+        return
+    if case in ("tight","tight-drop","tight-departure","tight-entry","tight-long"):
+        separated = [("Nova",(0,0,60,80)),("Cosmo",(80,0,140,80))]
+        close = [("Nova",(30,0,90,80)),("Cosmo",(40,0,100,80))]
+        for tick in range(20):
+            if tick>=15 or (tick<3 and case not in ("tight-entry","tight-long")):
+                yield separated
+            elif tick<5:
+                yield separated if case=="tight-long" and tick==0 else close
+            elif tick==5 and case=="tight-drop":
+                yield []
+            else:
+                yield [("Nova" if case=="tight-departure" else None,(30,0,100,80))]
+        return
     pair = [("Nova",(0,0,80,90)), ("Cosmo",(90,0,130,75))]
     group = (0,0,130,90)
     if case == "balanced":
@@ -45,7 +76,8 @@ def replay(case, enabled, method="motion"):
             timeline.append([tick*STEP_MS,name,m.track,m.obstructed,shown.get(m.track)])
     ambiguous = [row for row in timeline if row[1] is None]
     clean = [row for row in timeline if row[1] is not None]
-    recovery = next((ms-10*STEP_MS for ms in range(10*STEP_MS,15*STEP_MS,STEP_MS)
+    split = 15 if case.startswith(("tight","suppressed")) else 10
+    recovery = next((ms-split*STEP_MS for ms in range(split*STEP_MS,(split+5)*STEP_MS,STEP_MS)
                      if all(row[1]==row[4] for row in clean if row[0]==ms)),None)
     return dict(merged_frames=len(ambiguous),
                 unsafe_ms=sum(row[4] is not None for row in ambiguous)*STEP_MS,
@@ -57,7 +89,8 @@ def replay(case, enabled, method="motion"):
 def compare():
     return {case: {mode:replay(case,mode=="guarded") for mode in ("baseline","guarded")}
             for case in ("unequal","balanced","drift","arrival","interruption","departure",
-                         "single-growth","starts-merged")}
+                         "single-growth","starts-merged","tight","tight-drop","tight-departure",
+                         "tight-entry","tight-long","suppressed","suppressed-departure")}
 
 
 def timeline(results):
@@ -65,7 +98,12 @@ def timeline(results):
     for case,title in (("unequal","Two unequal animals"), ("starts-merged","Merged on entry"),
                        ("balanced","Equal size"), ("drift","Moving together"),
                        ("arrival","Another animal enters"), ("interruption","Two missed updates"),
-                       ("departure","Single departure"), ("single-growth","One expanding box")):
+                       ("departure","Single departure"), ("single-growth","One expanding box"),
+                       ("tight","Tight overlap before merge"),("tight-drop","Miss after tight overlap"),
+                       ("tight-departure","One leaves during overlap"),("tight-entry","Enter overlapping"),
+                       ("tight-long","Prolonged overlap before merge"),
+                       ("suppressed","One box survives suppression"),
+                       ("suppressed-departure","One survivor after departure")):
         prior, current = results[case]["baseline"], results[case]["guarded"]
         rows = []
         for a,b in zip(prior["timeline"],current["timeline"],strict=True):

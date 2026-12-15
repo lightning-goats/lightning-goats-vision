@@ -128,6 +128,12 @@ def check(folder):
                 if "600 → 0 ms" not in summary[0] or "1600 → 1000 ms" not in summary[1] or summary[2]!=5:
                     raise RuntimeError("Incorrect synthetic identity comparison")
                 print("Identity comparison retained the five wrong updates in the longer burst.")
+                from merge_replay import timeline, compare
+                cases = timeline(compare())[-1:]
+                js("el('experiment').replaceChildren();showMergeCases("+json.dumps(cases)+")")
+                if not js("return el('experiment').textContent.includes('17 → 8 of 30')"):
+                    raise RuntimeError("Merge comparison hid the departure coverage loss")
+                print("Departure coverage loss shown even with zero unsafe names.")
                 js("el('labels').children[1].click()")
                 if server.wait(timeout=10) != 73:
                     raise RuntimeError("Fault was not injected after commit")

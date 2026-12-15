@@ -29,6 +29,7 @@ class Track:
     tick: int
     velocity: tuple
     appearance: tuple
+    clean: bool = True
 
 
 def center(box):
@@ -97,14 +98,18 @@ def overlapping(boxes):
             if any(i!=j and iou(box,other)>=.10 for j,other in enumerate(boxes))}
 
 
+def covers(box,other,fraction=.60):
+    a,b,c,d = box
+    x,y,r,s = other
+    overlap = max(0,min(c,r)-max(a,x))*max(0,min(d,s)-max(b,y))
+    return overlap >= fraction*area(other)
+
+
 def spans_pair(box, previous):
     """One detection covers most of two distinct boxes seen together."""
     inside = []
-    a,b,c,d = box
     for other in previous:
-        x,y,r,s = other
-        overlap = max(0,min(c,r)-max(a,x))*max(0,min(d,s)-max(b,y))
-        if overlap >= .60*area(other):
+        if covers(box,other):
             if any(iou(other, neighbor) < .50 for neighbor in inside):
                 return True
             inside.append(other)
@@ -117,6 +122,7 @@ class Tracker:
             raise ValueError("Unknown tracker")
         self.guard_merges = guard_merges
         self.previous_boxes = ()
+        self.close_pairs = []
         self.merges = []
         self.last_boxes_tick = None
         self.method = method
@@ -133,6 +139,7 @@ class Tracker:
     def reset(self):
         self.tracks.clear()
         self.previous_boxes = ()
+        self.close_pairs = []
         self.merges = []
         self.last_boxes_tick = None
 
@@ -142,6 +149,7 @@ class Tracker:
             return [False]*len(boxes)
         if self.last_boxes_tick is None or tick-self.last_boxes_tick > 3:
             self.previous_boxes = ()
+            self.close_pairs = []
             self.merges = []
         flags = []
         retained = []
@@ -154,8 +162,9 @@ class Tracker:
                             if iou(box,old) >= .50 and area(box) >= floor), None)
             # Two overlapping but still separate detections already trigger the
             # ordinary obstruction rule. Never latch both sides of a crossing.
+            close = any(covers(box,a,.50) and covers(box,b,.50) for a,b in self.close_pairs)
             if minimum is None and (observations[index].composite or
-                                    (not blocked[index] and spans_pair(box,self.previous_boxes))):
+                                    (not blocked[index] and (spans_pair(box,self.previous_boxes) or close))):
                 minimum = .75*area(box)
             flags.append(minimum is not None)
             if minimum is not None:
@@ -208,8 +217,29 @@ class Tracker:
                 velocity = ((x-a)/gap, (y-b)/gap)
             # Never replace motion or appearance with a merged observation.
             if not (uncertain and old):
-                active[track_id] = Track(item.box, tick, velocity, () if uncertain else item.appearance)
+                active[track_id] = Track(item.box, tick, velocity, () if uncertain else item.appearance,
+                                         clean=not uncertain)
             matches.append(Match(track_id, uncertain))
+        if observations and self.guard_merges:
+            # Preserve a tight pair as a merge warning only when both tracks
+            # were independently clear together before the overlap.
+            prior = self.close_pairs
+            self.close_pairs = []
+            for i,m in enumerate(matches):
+                a = active.get(m.track)
+                if not blocked[i] or not a:
+                    continue
+                for j in range(i):
+                    b = active.get(matches[j].track)
+                    x,y = observations[i].box,observations[j].box
+                    if not b or iou(x,y)<.10:
+                        continue
+                    distinct = a.clean and b.clean and a.tick==b.tick and iou(a.box,b.box)<.10
+                    # Continue the warning geometrically when old track IDs expire.
+                    # Never carry a name, clean feature or track ID through this path.
+                    if distinct or any((iou(x,u)>=.50 and iou(y,v)>=.50) or
+                                       (iou(x,v)>=.50 and iou(y,u)>=.50) for u,v in prior):
+                        self.close_pairs.append((x,y))
         assigned = {match.track for match in matches}
         ranked = sorted(active, key=lambda key: (key in assigned, active[key].tick), reverse=True)
         self.tracks = {key: active[key] for key in ranked[:MAX_ANIMALS]}

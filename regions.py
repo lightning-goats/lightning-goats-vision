@@ -3,6 +3,15 @@
 from io import BytesIO
 
 
+def suppress(proposals, threshold=0.45):
+    """Greedy suppression shared by the detector and anonymous replay."""
+    selected = []
+    for proposal in sorted(proposals, key=lambda p: p.score, reverse=True):
+        if all(iou(proposal.box, kept.box) < threshold for kept in selected):
+            selected.append(proposal)
+    return selected
+
+
 def iou(first, second):
     x1, y1, x2, y2 = first
     u1, v1, u2, v2 = second

@@ -12,7 +12,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
-from regions import iou
+from regions import suppress
 from gpu_trace import trace_summary
 from host_pressure import obs_running
 from vision_control import collection_allowed
@@ -28,14 +28,6 @@ class Proposal:
     # Source pixels, with exclusive right and bottom edges.
     box: tuple[int, int, int, int]
     score: float
-
-
-def suppress(proposals, threshold=0.45):
-    selected = []
-    for proposal in sorted(proposals, key=lambda p: p.score, reverse=True):
-        if all(iou(proposal.box, kept.box) < threshold for kept in selected):
-            selected.append(proposal)
-    return selected
 
 
 def prepare(image):
