@@ -1563,5 +1563,29 @@
     "result": "9/10 small misses had zero overlap and one was below 0.10 IoU. 7/12 larger misses had no overlap, two were below 0.10, one below 0.30 and two reached 0.30 but fell short of 0.50.",
     "decision": "Retain 0.50 IoU. No small miss would be recovered at 0.30 IoU. Saved boxes cannot establish whether filtering, suppression or the model is responsible.",
     "next": "Inspect proposal scores before suppression in a guarded offline training-only probe."
+  },
+  {
+    "id": "m2-raw-proposals",
+    "title": "Small misses before confidence filtering",
+    "timestamp": "2026-12-15T20:44:55Z",
+    "status": "guarded CUDA · provisional training targets",
+    "recipe": "Use the raw_proposals.py command from M2.md for the two local draft digests. Reports retained under local/raw-*.json.",
+    "revision": "d809d98",
+    "input": "Two deliberately contrasting training scenes 90e2a659d989 and 8acaa82c2abc. Eight provisional targets, five views each scene. Instrumented ONNX ee40522ac5a2.",
+    "result": "Both final reports reproduced saved detections exactly. All 230 profiled convolutions ran on CUDA per first pass. For the three misses the strongest raw animal scores at IoU ≥ 0.50 were 0.000192, 0.001098 and 0.002300. Size filtering preserved all peaks. One small hit rose from 0.111031 full-frame to 0.735257 tiled. OBS sample ending 20:44:57 UTC showed 0/1860 rendering lag, encoding lag and network drops over 62 seconds.",
+    "decision": "These three misses are below the graph’s 0.20 cutoff before suppression. Retain still tiling and 0.40 application threshold. No live detector change. No general recall estimate.",
+    "next": "Check training support for partially visible and resting animals before preparing a specialized detector."
+  },
+  {
+    "id": "m3-coverage-1f004ddb",
+    "title": "Four more identity reviews archived",
+    "timestamp": "2026-12-15T20:45:35Z",
+    "status": "training export",
+    "recipe": "reviewed_dataset.py --extract --backup with Dell day plan, followed by shortcut_audit.py on the resulting folder.",
+    "revision": "d809d98",
+    "input": "Training export 1f004ddb. 54 named reviews plus one Unknown.",
+    "result": "53 named inputs after repeated-view exclusion. Of 51 camera samples across 17 sessions, only one falls in the right third. All ten Dexter examples remain centered in the middle third.",
+    "decision": "Preserve the split. No validation or final holdout inspected.",
+    "next": "Collect more varied poses and days. Compare context bias as the dataset expands."
   }
 ]

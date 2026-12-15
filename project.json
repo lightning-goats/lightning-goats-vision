@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T20:42:10+00:00",
-  "summary": "142 tests passed · 9 of 10 small misses had no overlapping prediction · public labels disabled",
+  "updated": "2026-12-15T20:45:52+00:00",
+  "summary": "145 tests passed · both instrumented GPU replays reproduced stored detections · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
-    "M2 · 22/44 provisional matches across 13 scorable scenes. Only 2/12 small targets matched. 14 editable drafts, no approved scenes yet.",
-    "M3 · Backup fb6b4eed has 50 named reviews and one Unknown. 49 named inputs after repeated-view exclusion. Only 1/47 camera views in the right third. Validation pending.",
+    "M2 · Three selected misses scored below 0.003 before filtering. Tiling rescued a small animal on a comparison frame. 14 drafts, no approved complete scenes yet.",
+    "M3 · Backup 1f004ddb includes 54 named reviews plus one Unknown. 53 usable named inputs. Independent validation pending.",
     "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Inspect small-target proposals before suppression using training scenes only. Maintain the current cutoff and continue independent collection."
+  "next": "Check coverage of partially visible and resting animals and prepare a reproducible detector training export. Keep independent evaluation days reserved."
 }
