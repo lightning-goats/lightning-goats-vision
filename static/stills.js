@@ -149,14 +149,7 @@
       message.textContent = result.added ? "Added to review." : "Reopened matching crop. Saved details preserved.";
       reset();
       loadSummary();
-      if (saving || loadingQueue || disconnected) return;
-      if (![...queue.options].some(item => item.value === result.id)) {
-        queue.add(new Option("Selected camera crop · outside current list", result.id));
-      }
-      queue.value = result.id;
-      selectCrop();
-      location.hash = "review";
-      byId("review").scrollIntoView();
+      openForReview(result.id);
     } catch {
       message.textContent = "Save unconfirmed. Retry the same box to reopen a saved crop.";
     } finally {

@@ -7,6 +7,7 @@ const context = preview.getContext("2d");
 let review;
 let saving = false;
 let selectedCrop = "";
+let heldCrops = new Set();
 let queueOffset = 0;
 let queueRequest = 0;
 const reviewPath = () => selectedCrop ? "/api/crops/" + selectedCrop : "/api/review";
@@ -173,6 +174,7 @@ async function refreshReview(prefix = "Saved state") {
 
 function selectCrop() {
   selectedCrop = queue.value;
+  showConflict();
   segmentRequest++;
   segment = undefined;
   byId("track").hidden = !selectedCrop;
@@ -374,9 +376,57 @@ async function changeSegment(action) {
   }
 }
 
+function showConflict() {
+  const notice = byId("duplicate-alert");
+  notice.hidden = !heldCrops.has(selectedCrop);
+  if (!notice.hidden) {
+    notice.textContent = "Another crop in this frame has the same name. Both are excluded until reviewed. ";
+    const link = document.createElement("a");
+    link.href = "#dataset";
+    link.textContent = "Compare crops";
+    notice.append(link);
+  }
+}
+
+function openForReview(id) {
+  if (saving || loadingQueue || disconnected) return;
+  if (![...queue.options].some(item => item.value === id)) {
+    queue.add(new Option("Selected crop · outside current list", id));
+  }
+  queue.value = id;
+  selectCrop();
+  location.hash = "review";
+  byId("review").scrollIntoView();
+}
+
+function showConflicts(data) {
+  const panel = byId("conflicts");
+  heldCrops = new Set((data.conflicts ?? []).flatMap(item => item.ids));
+  panel.hidden = !data.held;
+  panel.replaceChildren();
+  showConflict();
+  if (!data.held) return;
+  append("conflicts", "strong", data.held + " crops excluded because a name repeats in one frame");
+  append("conflicts", "p", "Check each target and its context. Correct the name or choose Defer if uncertain.");
+  for (const group of data.conflicts) {
+    append("conflicts", "p", group.label + " · " + new Date(group.captured_utc).toLocaleString());
+    group.ids.slice(0, 6).forEach((id, i) => {
+      const button = document.createElement("button");
+      const image = new Image();
+      image.loading = "lazy";
+      image.alt = "";
+      image.src = "/api/crops/" + id + "/image";
+      button.append(image, "Review " + (i + 1));
+      button.addEventListener("click", () => openForReview(id));
+      panel.append(button);
+    });
+  }
+}
+
 async function loadSummary() {
   try {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
+    showConflicts(data);
     byId("dataset-status").textContent = `${data.pending} pending of ${data.recorded} recorded crops · ${data.synthetic} synthetic crops excluded`;
     byId("progress").replaceChildren();
     for (const [name, counts] of Object.entries(data.goats)) {

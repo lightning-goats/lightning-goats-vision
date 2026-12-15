@@ -48,6 +48,21 @@ def review_fields(row):
     return item
 
 
+def identity_conflicts(samples, labels):
+    """Withhold all claims when two crops represent one name on the same source frame."""
+    grouped = {}
+    for item in samples:
+        meta, name = item["provenance"], item["label"]
+        if (meta["source"] != "approved-recording" or name not in labels
+                or name in ("Unknown", "Not a goat", "Defer")):
+            continue
+        timestamp = datetime.fromisoformat(meta["captured_utc"]).isoformat()
+        key = meta["session"], timestamp, name
+        grouped.setdefault(key, []).append(item["id"])
+    return [{"label": name, "captured_utc": timestamp, "ids": ids}
+            for (_, timestamp, name), ids in grouped.items() if len(ids) > 1]
+
+
 def validate_png(image, byte_limit, edge_limit):
     png_header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
     if len(image) > byte_limit or len(image) < 33 or not image.startswith(png_header):
@@ -190,8 +205,11 @@ class CropQueue:
         with self.connect() as db:
             db.execute("BEGIN")
             used = payload_bytes(db)
-            for row in db.execute("SELECT label, provenance FROM crops"):
-                meta = json.loads(row["provenance"])
+            items = [review_fields(row) for row in db.execute("SELECT id, label, provenance FROM crops")]
+            conflicts = identity_conflicts(items, names)
+            held = {key for group in conflicts for key in group["ids"]}
+            for row in items:
+                meta = row["provenance"]
                 if meta["source"] != "approved-recording":
                     synthetic += 1
                     continue
@@ -199,7 +217,7 @@ class CropQueue:
                 name = row["label"]
                 if name in (None, "Defer"):
                     pending += 1
-                if name in counts:
+                if name in counts and row["id"] not in held:
                     counts[name] += 1
                     days[name].add(meta["captured_utc"][:10])
                     missing[name].difference_update(meta.get("conditions", []))
@@ -207,6 +225,7 @@ class CropQueue:
         goats = {name: {"verified": counts[name], "days": len(days[name]),
                         "missing_conditions": sorted(missing[name])} for name in names}
         return {"goats": goats, "initial_target": 200, "recorded": recorded,
+                "conflicts": conflicts[:12], "held": len(held),
                 "pending": pending, "synthetic": synthetic, "used_bytes": used,
                 "quota_bytes": quota, "free_bytes": free, "reserve_bytes": reserve}
 
@@ -315,7 +334,11 @@ class CropQueue:
             samples = [review_fields(row) for row in db.execute(
                 "SELECT id, provenance, label, revision, updated FROM crops "
                 "WHERE label IS NOT NULL AND label <> 'Defer' ORDER BY id")]
+        held = {key for group in identity_conflicts(samples, self.labels) for key in group["ids"]}
         for sample in samples:
-            sample["training_eligible"] = sample["provenance"]["source"] == "approved-recording"
+            sample["training_eligible"] = (sample["provenance"]["source"] == "approved-recording"
+                                           and sample["id"] not in held)
+            if sample["id"] in held:
+                sample["withheld_reason"] = "Conflicting identity on the same frame"
         manifest = {"schema": 1, "samples": samples}
         return manifest | {"dataset_version": sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()}

@@ -28,6 +28,7 @@
 <button id="queue-prev" type="button" disabled>Previous page</button><button id="queue-next" type="button" disabled>Next page</button>
 </div>
 <p id="queue-status" role="status"></p>
+<p id="duplicate-alert" role="status" hidden></p>
 <div class="workspace">
 <div class="subject">
 <img id="review-image" alt="Goat review crop" hidden>
@@ -70,7 +71,8 @@
 <button id="still-reset" disabled>Clear selection</button></div>
 </details></section>
 <section id="dataset"><h2>Verified examples</h2>
-<p id="dataset-status" role="status"></p><div id="progress"></div><p id="storage"></p></section>
+<p id="dataset-status" role="status"></p><div id="conflicts" hidden></div>
+<div id="progress"></div><p id="storage"></p></section>
 <section id="replay"><h2>Replay preview <span class="badge">SIMULATION</span></h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>
 <section id="operations"><h2>Roadmap and operations</h2>
 <p id="control-state" role="status">Checking local mode…</p>

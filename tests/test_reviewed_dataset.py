@@ -70,3 +70,22 @@ class ReviewedDatasetTest(unittest.TestCase):
             snapshot(self.store, self.days, self.timezone)
         manifest = snapshot(self.store, {"2025-03-04": "holdout", "2025-03-07": "train"}, self.timezone)
         self.assertEqual(len(manifest["samples"]), 2)
+
+    def test_duplicate_identity_in_one_frame_withheld_until_corrected(self):
+        first = self.add(4, 1, "Nova")
+        second = self.add(4, 2, "Nova")
+        valid = self.add(4, 3, "Cosmo")
+        other_day = self.add(5, 2, "Nova")
+        self.add(4, 4, "Unknown")
+        self.add(4, 5, "Unknown")
+        summary = self.store.crops.summary(("Nova", "Cosmo"), 10000, 0)
+        self.assertEqual(summary["held"], 2)
+        self.assertEqual(summary["goats"]["Nova"]["verified"], 1)
+        self.assertEqual(set(summary["conflicts"][0]["ids"]), {first, second})
+        export = self.store.crops.export()["samples"]
+        self.assertEqual({s["id"] for s in export if not s["training_eligible"]}, {first, second})
+        samples = snapshot(self.store, self.days, self.timezone)["samples"]
+        self.assertEqual({s["id"] for s in samples if s["label"] != "Unknown"}, {valid, other_day})
+        self.store.crops.edit(second, "Rowan", 1, "2026-01-01T12:34:56Z")
+        self.assertEqual(len(snapshot(self.store, self.days, self.timezone)["samples"]), 6)
+        self.assertEqual(self.store.crops.summary(("Nova", "Cosmo", "Rowan"), 10000, 0)["held"], 0)

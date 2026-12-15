@@ -75,3 +75,7 @@ details { margin-top:12px; }
 #still-canvas { width:100%; margin:auto; touch-action:none; cursor:crosshair; }
 #still-conditions { margin:16px 0; padding:10px; border:1px solid #587163; border-radius:8px; display:flex; flex-wrap:wrap; gap:8px 16px; }
 #still-message { color:#eed8a7; }
+#duplicate-alert, #conflicts { color:#ffdf95; }
+#conflicts { padding:0 0 18px; }
+#conflicts button { margin:0 10px 10px 0; }
+#conflicts img { width:128px; height:100px; display:block; object-fit:contain; margin-bottom:8px; }
