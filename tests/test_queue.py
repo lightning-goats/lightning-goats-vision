@@ -133,3 +133,29 @@ class ReviewQueueTest(unittest.TestCase):
             conflicts,duplicates = review_groups(samples,["Nova"])
             self.assertFalse(duplicates)
             self.assertEqual(len(conflicts[0]["ids"]),len(boxes))
+
+    def test_saved_scene_repeated_manual_label_requires_current_exact_unambiguous_box(self):
+        manual = self.provenance | dict(origin="instar-manual",box=[10,10,99,99],channel=13,frame_size=[400,300])
+        exact = manual | dict(box=[5,5,105,105],scene_number=1,scene_revision=1)
+        free,_ = self.store.crops.add(self.crop,manual,10000,0)
+        saved,_ = self.store.crops.add(self.context,exact,10000,0)
+        for key in (free,saved):
+            self.store.crops.edit(key,"Nova",0,"2026-12-10T00:00:00Z")
+        self.assertEqual(self.get("/api/dataset")["held"],2)
+        record = dict(kind="operator scene review",state="complete",revision=1,source=manual["session"],
+                      received=manual["captured_utc"],frame_size=manual["frame_size"],targets=[exact["box"]])
+        with self.store.connect() as db:
+            db.execute("CREATE TABLE scene_reviews(session, revision, record)")
+            db.execute("INSERT INTO scene_reviews VALUES (?,1,?)",(manual["session"],json.dumps(record)))
+        result = self.get("/api/dataset")
+        self.assertEqual((result["held"],result["duplicates"]),(0,1))
+        rows = {r["id"]:r for r in self.store.crops.export()["samples"]}
+        self.assertEqual(rows[free]["duplicate_of"],saved)
+        self.assertTrue(rows[saved]["training_eligible"])
+        self.store.crops.edit(free,"Newton",1,"2026-12-10T00:01:00Z")
+        self.assertEqual(self.get("/api/dataset")["held"],2)
+        self.store.crops.edit(free,None,2,"2026-12-10T00:02:00Z",undo=True)
+        for change in [dict(targets=[exact["box"],[30,30,80,80]]),dict(revision=2),dict(state="unreviewed")]:
+            with self.store.connect() as db:
+                db.execute("UPDATE scene_reviews SET record=?",(json.dumps(record|change),))
+            self.assertEqual(self.get("/api/dataset")["held"],2)

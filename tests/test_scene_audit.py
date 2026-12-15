@@ -126,3 +126,47 @@ class SceneTests(unittest.TestCase):
             counts = coverage(record,[dict(box=[0,0,width,100])])["larger"]
             self.assertEqual(counts[group],1)
             self.assertEqual(counts["hits"],int(width==50))
+
+    def test_identity_links_use_reviewed_scene_and_global_matches(self):
+        self.scene("a", [self.box,[30,10,50,30]], [[10,10,50,30]])
+        self.db.execute("CREATE TABLE crops(id,provenance,label,revision)")
+        record = json.loads(self.db.execute("SELECT record FROM scene_reviews").fetchone()[0])
+        record.update(kind="operator scene review",frame_size=[100,60])
+        self.db.execute("UPDATE scene_reviews SET record=?",(json.dumps(record),))
+        meta = dict(source="approved-recording",session="a",origin="instar-manual",
+                    timestamp_basis="received",captured_utc=record["received"],channel=13,
+                    box=self.box,frame_size=record["frame_size"])
+        self.db.execute("INSERT INTO crops VALUES ('first',?,'Nova',1)",(json.dumps(meta),))
+        other = dict(meta,box=record["targets"][1],scene_number=2,scene_revision=1)
+        self.db.execute("INSERT INTO crops VALUES ('second',?,'Cosmo',1)",(json.dumps(other),))
+        base,lower = audit(self.db)["runs"]
+        goats = base["linked"]["goats"]
+        self.assertEqual(sum(v["hits"] for v in goats.values()),1)
+        self.assertEqual(sum(v["targets"] for v in goats.values()),2)
+        self.assertEqual(goats["Cosmo"]["missed"],["second"])
+        self.assertEqual(lower["linked"]["goats"]["Cosmo"]["hits"],1)
+        self.assertNotIn("linked",audit(self.db,[record])["runs"][0])
+        self.db.execute("UPDATE crops SET label='Nova',revision=2 WHERE id='second'")
+        conflict = audit(self.db)["runs"][0]["linked"]
+        self.assertNotEqual(conflict["version"],base["linked"]["version"])
+        self.assertEqual(conflict["goats"]["Nova"]["targets"],0)
+        self.db.execute("UPDATE crops SET label='Cosmo' WHERE id='second'")
+        for change in [dict(scene_number=1),dict(scene_revision=2),dict(channel=11),
+                       dict(captured_utc="2026-12-16T03:00:01+00:00"),dict(frame_size=[200,100])]:
+            self.db.execute("UPDATE crops SET provenance=? WHERE id='second'",(json.dumps(other|change),))
+            self.assertEqual(audit(self.db)["runs"][0]["linked"]["goats"]["Cosmo"]["targets"],0)
+
+    def test_no_assignment_in_crowded_overlap_or_ambiguous_crop(self):
+        from scene_audit import reviewed_links
+        self.db.execute("CREATE TABLE crops(id,provenance,label,revision)")
+        stamp = "2026-12-16T03:00:00+00:00"
+        record = dict(source="a",targets=[self.box,[16,10,36,30]],received=stamp,frame_size=[100,60])
+        meta = dict(source="approved-recording",session="a",origin="instar-manual",
+                    timestamp_basis="received",captured_utc=stamp,channel=13,
+                    box=self.box,frame_size=record["frame_size"])
+        self.db.execute("INSERT INTO crops VALUES ('first',?,'Nova',1)",(json.dumps(meta),))
+        self.assertEqual(reviewed_links(self.db,record,13),{})
+        record["targets"].pop()
+        self.assertEqual(reviewed_links(self.db,record,13),{0:("Nova","first",1)})
+        self.db.execute("INSERT INTO crops VALUES ('second',?,'Cosmo',1)",(json.dumps(meta),))
+        self.assertEqual(reviewed_links(self.db,record,13),{})

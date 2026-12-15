@@ -453,6 +453,31 @@ function showSceneAudit(audit) {
                           : " · no empty scenes tested");
     if (pair) item.append(" · same scenes at " + pair.threshold.toFixed(2) +
       " had " + pair.hits + " matches and " + pair.unmatched + " unmatched boxes");
+    if (row.linked) {
+      const details = document.createElement("details");
+      details.className = "linked-targets";
+      const summary = document.createElement("summary");
+      const animals = Object.entries(row.linked.goats);
+      const linked = animals.reduce((sum,[,c]) => sum + c.targets, 0);
+      summary.textContent = "Detection by goat · " + linked + " of " + row.targets + " marked animals linked to identity reviews";
+      const note = document.createElement("p");
+      note.textContent = "Training observations only. Detected animals are more likely to have reviewed crops. " +
+        "The counts measure detections in this subset. Recognition remains untested. Up to five missed crops per goat are available below.";
+      details.append(summary,note);
+      for (const [name,c] of animals) {
+        const line = document.createElement("div");
+        line.textContent = name + (c.targets ? " · " + c.hits + "/" + c.targets + " matched " : " · no linked reviews");
+        c.missed.forEach((id,index) => {
+          const button = document.createElement("button");
+          button.textContent = "Inspect miss " + (index+1);
+          button.setAttribute("aria-label",name + " · missed crop " + (index+1));
+          button.onclick = () => openForReview(id);
+          line.append(button);
+        });
+        details.append(line);
+      }
+      item.append(details);
+    }
     if (row.coverage) {
       const details = document.createElement("details");
       const title = document.createElement("summary");

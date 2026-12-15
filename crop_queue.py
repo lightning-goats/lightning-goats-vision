@@ -66,7 +66,39 @@ def same_target(a, b):
     return overlap >= .90*area and iou(left,right) >= .60
 
 
-def review_groups(samples, labels):
+def scene_pair(db, first, second):
+    """Resolve a hand selection repeated via one current, unambiguous saved scene box."""
+    if db is None or not all(m.get("origin") == "instar-manual" for m in (first, second)):
+        return False
+    if ("scene_revision" in first) == ("scene_revision" in second):
+        return False
+    saved, free = (first,second) if "scene_revision" in first else (second,first)
+    if (not db.execute("SELECT 1 FROM sqlite_master WHERE name='scene_reviews'").fetchone()
+            or saved.get("channel") != free.get("channel") or saved.get("channel") is None):
+        return False
+    row = db.execute("SELECT record FROM scene_reviews WHERE session=? ORDER BY revision DESC LIMIT 1",
+                     (saved["session"],)).fetchone()
+    if not row:
+        return False
+    scene = json.loads(row[0])
+    number = saved.get("scene_number")
+    if (scene.get("state") != "complete" or scene.get("kind") != "operator scene review"
+            or scene.get("source") != saved["session"] or scene.get("revision") != saved["scene_revision"]
+            or scene.get("received") != saved["captured_utc"] or type(number) is not int
+            or not 1 <= number <= len(scene["targets"]) or saved.get("box") != scene["targets"][number-1]
+            or scene.get("frame_size") != saved.get("frame_size") or saved.get("frame_size") != free.get("frame_size")):
+        return False
+    box = free.get("box")
+    if not box or iou(box,saved["box"]) < .75:
+        return False
+    a,b,c,d = saved["box"]
+    x,y,r,s = box
+    return (a <= x < r <= c and b <= y < s <= d and
+            all(i == number or iou(other,box) < .10
+                for i,other in enumerate(scene["targets"],1)))
+
+
+def review_groups(samples, labels, db=None):
     """Separate duplicate views from incompatible claims. Preserve every stored edit."""
     frames = {}
     for item in samples:
@@ -85,7 +117,9 @@ def review_groups(samples, labels):
         for index, item in enumerate(items):
             by_name.setdefault(item["label"], []).append(item)
             for other in items[:index]:
-                if item["label"] != other["label"] and same_target(item["provenance"], other["provenance"]):
+                if item["label"] != other["label"] and (
+                        same_target(item["provenance"], other["provenance"]) or
+                        scene_pair(db,item["provenance"],other["provenance"])):
                     ids = [item["id"], other["id"]]
                     ambiguous.update(ids)
                     conflicts.append({"label":item["label"]+" / "+other["label"],
@@ -95,6 +129,10 @@ def review_groups(samples, labels):
                 continue
             ids = [item["id"] for item in group]
             if (len(group) == 2 and not ambiguous.intersection(ids) and
+                    scene_pair(db,group[0]["provenance"],group[1]["provenance"])):
+                free,saved = sorted(group,key=lambda item:"scene_revision" in item["provenance"])
+                duplicates[free["id"]] = saved["id"]
+            elif (len(group) == 2 and not ambiguous.intersection(ids) and
                     same_target(group[0]["provenance"], group[1]["provenance"])):
                 manual, auto = sorted(group,key=lambda item:item["provenance"]["origin"])
                 duplicates[auto["id"]] = manual["id"]
@@ -301,7 +339,7 @@ class CropQueue:
             db.execute("BEGIN")
             used = payload_bytes(db)
             items = [review_fields(row) for row in db.execute("SELECT id, label, provenance FROM crops")]
-            conflicts, duplicates = review_groups(items, names)
+            conflicts, duplicates = review_groups(items, names, db)
             held = {key for group in conflicts for key in group["ids"]}
             for row in items:
                 meta = row["provenance"]
@@ -426,10 +464,11 @@ class CropQueue:
 
     def export(self):
         with self.connect() as db:
+            db.execute("BEGIN")
             samples = [review_fields(row) for row in db.execute(
                 "SELECT id, provenance, label, revision, updated FROM crops "
                 "WHERE label IS NOT NULL AND label <> 'Defer' ORDER BY id")]
-        conflicts, duplicates = review_groups(samples, self.labels)
+            conflicts, duplicates = review_groups(samples, self.labels, db)
         held = {key for group in conflicts for key in group["ids"]}
         for sample in samples:
             sample["training_eligible"] = (sample["provenance"]["source"] == "approved-recording"

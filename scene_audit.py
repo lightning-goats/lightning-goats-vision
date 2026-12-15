@@ -10,7 +10,8 @@ import sqlite3
 from zoneinfo import ZoneInfo
 
 from detector_audit import match
-from recognition import digest
+from recognition import NAMES, digest
+from crop_queue import review_groups
 from regions import iou
 
 ROOT = Path(__file__).resolve().parent
@@ -65,6 +66,48 @@ def coverage(record, detections):
     return result
 
 
+def reviewed_links(db, record, channel):
+    """Associate existing reviewed crops with unambiguous boxes on this receipt only."""
+    rows = db.execute("""SELECT id, provenance, label, revision FROM crops
+        WHERE json_extract(provenance,'$.source')='approved-recording'
+        AND json_extract(provenance,'$.session')=? ORDER BY id""",(record["source"],))
+    items = [dict(id=k,provenance=json.loads(m),label=l,revision=v) for k,m,l,v in rows]
+    conflicts, duplicates = review_groups(items,NAMES,db)
+    excluded = set(duplicates) | {k for c in conflicts for k in c["ids"]}
+    candidates = defaultdict(list)
+    for item in items:
+        meta = item["provenance"]
+        if (item["id"] in excluded or item["label"] not in NAMES or
+                meta.get("origin") not in ("instar-manual","instar-snapshot") or
+                meta.get("channel") != channel or meta.get("timestamp_basis") != "received" or
+                meta.get("captured_utc") != record["received"] or
+                meta.get("frame_size") != record["frame_size"] or not meta.get("box")):
+            continue
+        overlaps = [iou(meta["box"],box) for box in record["targets"]]
+        if max(overlaps,default=0) < .75 or sum(v >= .30 for v in overlaps) != 1:
+            continue
+        index = overlaps.index(max(overlaps))
+        if "scene_revision" in meta and (meta["scene_revision"] != record["revision"] or
+                meta.get("scene_number") != index+1 or meta["box"] != record["targets"][index]):
+            continue
+        candidates[index].append((item["label"],item["id"],item["revision"]))
+    return {i:group[0] for i,group in candidates.items() if len(group)==1}
+
+
+def linked_summary(entries):
+    totals = {name:dict(hits=0,targets=0,missed=[]) for name in NAMES}
+    keys = []
+    for version,links,matched in entries:
+        keys.append([version,sorted(links.items())])
+        for index,(name,crop,_) in links.items():
+            totals[name]["targets"] += 1
+            if index in matched:
+                totals[name]["hits"] += 1
+            elif len(totals[name]["missed"]) < 5:
+                totals[name]["missed"].append(crop)
+    return dict(version=digest(keys), goats=totals)
+
+
 def audit(db, provisional=None):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     result = {"scope": "operator" if provisional is None else "provisional", "split": "train",
@@ -85,6 +128,7 @@ def audit(db, provisional=None):
     seen = set()
     groups = defaultdict(list)
     locations = defaultdict(list)
+    linked = defaultdict(list)
     zone = ZoneInfo("America/Denver")
     for record in records:
         session = record["source"]
@@ -121,8 +165,14 @@ def audit(db, provisional=None):
         baseline = scores(targets, base)
         groups[key + (None,)].append((version, baseline, baseline))
         locations[key + (None,)].append(coverage(record, base))
+        links = None
+        if provisional is None and "crops" in tables and record.get("kind") == "operator scene review":
+            links = reviewed_links(db,record,report["channel"])
+            linked[key + (None,)].append((version,links,match(targets,base)))
         extra = report.get("comparison")
         if extra and not extra["truncated"]:
+            if links is not None:
+                linked[key + (extra["threshold"],)].append((version,links,match(targets,base+extra["extra"])))
             locations[key + (extra["threshold"],)].append(coverage(record, base+extra["extra"]))
             groups[key + (extra["threshold"],)].append((version, scores(targets, base+extra["extra"]), baseline))
     for (model, backend, channel, threshold, lower), frames in groups.items():
@@ -133,6 +183,9 @@ def audit(db, provisional=None):
             totals["coverage"] = {
                 key: {metric: sum(v[key][metric] for v in located) for metric in located[0][key]}
                 for key in located[0]}
+        entries = linked[model,backend,channel,threshold,lower]
+        if entries:
+            totals["linked"] = linked_summary(entries)
         if lower is not None:
             totals["paired_baseline"] = {"threshold": threshold, **{
                 k: sum(row[k] for _,_,row in frames) for k in frames[0][1]}}
