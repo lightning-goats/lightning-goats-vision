@@ -48,19 +48,57 @@ def review_fields(row):
     return item
 
 
-def identity_conflicts(samples, labels):
-    """Withhold all claims when two crops represent one name on the same source frame."""
-    grouped = {}
+def same_target(a, b):
+    """Require a tightly overlapping manual and detector box in the same image."""
+    if {a.get("origin"), b.get("origin")} != {"instar-manual", "instar-snapshot"}:
+        return False
+    if a.get("proposal") or b.get("proposal") or not a.get("frame_size") or a["frame_size"] != b.get("frame_size"):
+        return False
+    boxes = [a.get("box"), b.get("box")]
+    if any(not isinstance(box, (tuple,list)) or len(box) != 4 or
+           not all(type(x) is int for x in box) or box[0] >= box[2] or box[1] >= box[3] for box in boxes):
+        return False
+    left, right = boxes
+    area = min((x2-x1)*(y2-y1) for x1,y1,x2,y2 in boxes)
+    overlap = max(0,min(left[2],right[2])-max(left[0],right[0])) * max(0,min(left[3],right[3])-max(left[1],right[1]))
+    return overlap >= .90*area and iou(left,right) >= .60
+
+
+def review_groups(samples, labels):
+    """Separate duplicate views from incompatible claims. Preserve every stored edit."""
+    frames = {}
     for item in samples:
         meta, name = item["provenance"], item["label"]
         if (meta["source"] != "approved-recording" or name not in labels
                 or name in ("Unknown", "Not a goat", "Defer")):
             continue
-        timestamp = datetime.fromisoformat(meta["captured_utc"]).isoformat()
-        key = meta["session"], timestamp, name
-        grouped.setdefault(key, []).append(item["id"])
-    return [{"label": name, "captured_utc": timestamp, "ids": ids}
-            for (_, timestamp, name), ids in grouped.items() if len(ids) > 1]
+        key = meta["session"], datetime.fromisoformat(meta["captured_utc"]).isoformat()
+        frames.setdefault(key, []).append(item)
+    conflicts, duplicates = [], {}
+    for (_, timestamp), items in frames.items():
+        if len(items) < 2:
+            continue
+        by_name = {}
+        ambiguous = set()
+        for index, item in enumerate(items):
+            by_name.setdefault(item["label"], []).append(item)
+            for other in items[:index]:
+                if item["label"] != other["label"] and same_target(item["provenance"], other["provenance"]):
+                    ids = [item["id"], other["id"]]
+                    ambiguous.update(ids)
+                    conflicts.append({"label":item["label"]+" / "+other["label"],
+                                      "captured_utc":timestamp,"ids":ids})
+        for name, group in by_name.items():
+            if len(group) < 2:
+                continue
+            ids = [item["id"] for item in group]
+            if (len(group) == 2 and not ambiguous.intersection(ids) and
+                    same_target(group[0]["provenance"], group[1]["provenance"])):
+                manual, auto = sorted(group,key=lambda item:item["provenance"]["origin"])
+                duplicates[auto["id"]] = manual["id"]
+            else:
+                conflicts.append({"label":name,"captured_utc":timestamp,"ids":ids})
+    return conflicts, duplicates
 
 
 def validate_png(image, byte_limit, edge_limit):
@@ -206,7 +244,7 @@ class CropQueue:
             db.execute("BEGIN")
             used = payload_bytes(db)
             items = [review_fields(row) for row in db.execute("SELECT id, label, provenance FROM crops")]
-            conflicts = identity_conflicts(items, names)
+            conflicts, duplicates = review_groups(items, names)
             held = {key for group in conflicts for key in group["ids"]}
             for row in items:
                 meta = row["provenance"]
@@ -217,7 +255,7 @@ class CropQueue:
                 name = row["label"]
                 if name in (None, "Defer"):
                     pending += 1
-                if name in counts and row["id"] not in held:
+                if name in counts and row["id"] not in held and row["id"] not in duplicates:
                     counts[name] += 1
                     days[name].add(meta["captured_utc"][:10])
                     missing[name].difference_update(meta.get("conditions", []))
@@ -225,7 +263,7 @@ class CropQueue:
         goats = {name: {"verified": counts[name], "days": len(days[name]),
                         "missing_conditions": sorted(missing[name])} for name in names}
         return {"goats": goats, "initial_target": 200, "recorded": recorded,
-                "conflicts": conflicts[:12], "held": len(held),
+                "conflicts": conflicts[:12], "held": len(held), "duplicates": len(duplicates),
                 "pending": pending, "synthetic": synthetic, "used_bytes": used,
                 "quota_bytes": quota, "free_bytes": free, "reserve_bytes": reserve}
 
@@ -334,10 +372,14 @@ class CropQueue:
             samples = [review_fields(row) for row in db.execute(
                 "SELECT id, provenance, label, revision, updated FROM crops "
                 "WHERE label IS NOT NULL AND label <> 'Defer' ORDER BY id")]
-        held = {key for group in identity_conflicts(samples, self.labels) for key in group["ids"]}
+        conflicts, duplicates = review_groups(samples, self.labels)
+        held = {key for group in conflicts for key in group["ids"]}
         for sample in samples:
             sample["training_eligible"] = (sample["provenance"]["source"] == "approved-recording"
-                                           and sample["id"] not in held)
+                                           and sample["id"] not in held and sample["id"] not in duplicates)
+            if sample["id"] in duplicates:
+                sample["duplicate_of"] = duplicates[sample["id"]]
+                sample["withheld_reason"] = "Duplicate of reviewed manual crop"
             if sample["id"] in held:
                 sample["withheld_reason"] = "Conflicting identity on the same frame"
         manifest = {"schema": 1, "samples": samples}

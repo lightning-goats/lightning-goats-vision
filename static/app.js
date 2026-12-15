@@ -384,7 +384,7 @@ function showConflict() {
   const notice = byId("duplicate-alert");
   notice.hidden = !heldCrops.has(selectedCrop);
   if (!notice.hidden) {
-    notice.textContent = "Another crop in this frame has the same name. Both are excluded until reviewed. ";
+    notice.textContent = "Conflicting identity claims on this frame. Affected crops are excluded until reviewed. ";
     const link = document.createElement("a");
     link.href = "#dataset";
     link.textContent = "Compare crops";
@@ -410,7 +410,7 @@ function showConflicts(data) {
   panel.replaceChildren();
   showConflict();
   if (!data.held) return;
-  append("conflicts", "strong", data.held + " crops excluded because a name repeats in one frame");
+  append("conflicts", "strong", data.held + " crops excluded due to conflicting same-frame reviews");
   append("conflicts", "p", "Check each target and its context. Correct the name or choose Defer if uncertain.");
   for (const group of data.conflicts) {
     append("conflicts", "p", group.label + " · " + new Date(group.captured_utc).toLocaleString());
@@ -456,7 +456,7 @@ async function loadSummary() {
     byId("training-status").textContent = jobs
       ? "Dell training jobs · " + (jobs.join(" · ") || "No jobs submitted")
       : "Training status unavailable";
-    byId("dataset-status").textContent = `${data.pending} pending of ${data.recorded} recorded crops · ${data.synthetic} synthetic crops excluded`;
+    byId("dataset-status").textContent = `${data.pending} pending of ${data.recorded} recorded crops · ${data.duplicates || 0} duplicate views excluded · ${data.synthetic} synthetic crops excluded`;
     byId("progress").replaceChildren();
     for (const [name, counts] of Object.entries(data.goats)) {
       const item = append("progress", "div", "");

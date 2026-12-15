@@ -102,3 +102,34 @@ class ReviewQueueTest(unittest.TestCase):
         self.assertEqual(self.change(middle, "label", split, "Nova")[0], 200)
         self.assertEqual(self.store.crops.review(first)["label"], "Cosmo")
         self.assertEqual(self.store.crops.review(last)["label"], "Nova")
+
+    def test_paired_manual_and_automatic_review_is_counted_once(self):
+        manual = self.provenance | {"origin":"instar-manual","box":[0,0,120,120],"frame_size":[400,300]}
+        automatic = manual | {"origin":"instar-snapshot","box":[10,10,110,110]}
+        auto_id, _ = self.store.crops.add(self.crop,automatic,10000,0)
+        manual_id, _ = self.store.crops.add(self.context,manual,10000,0)
+        for key in (auto_id,manual_id):
+            self.store.crops.edit(key,"Nova",0,"2026-12-10T00:00:00Z")
+        summary = self.get("/api/dataset")
+        self.assertEqual((summary["duplicates"],summary["held"],summary["goats"]["Nova"]["verified"]), (1,0,1))
+        samples = {s["id"]:s for s in self.store.crops.export()["samples"]}
+        self.assertTrue(samples[manual_id]["training_eligible"])
+        self.assertEqual(samples[auto_id]["duplicate_of"],manual_id)
+        self.assertFalse(samples[auto_id]["training_eligible"])
+        self.store.crops.edit(auto_id,"Newton",1,"2026-12-10T00:01:00Z")
+        self.assertEqual(self.get("/api/dataset")["held"],2)
+        self.assertFalse(any(s["training_eligible"] for s in self.store.crops.export()["samples"]))
+        self.store.crops.edit(auto_id,None,2,"2026-12-10T00:02:00Z",undo=True)
+        self.assertEqual(self.get("/api/dataset")["duplicates"],1)
+        self.assertEqual(self.store.crops.review(manual_id)["revision"],1)
+
+    def test_nearby_animals_and_three_claims_stay_held(self):
+        from crop_queue import review_groups
+        manual = self.provenance | {"origin":"instar-manual","box":[0,0,120,120],"frame_size":[400,300]}
+        auto = manual | {"origin":"instar-snapshot","box":[10,10,110,110]}
+        for boxes in [[manual,auto | {"box":[25,0,145,120]}], [manual,auto,auto], [manual,manual],
+                      [manual,auto | {"proposal":"visual inspection"}]]:
+            samples = [{"provenance":p,"id":i,"label":"Nova"} for i,p in enumerate(boxes)]
+            conflicts,duplicates = review_groups(samples,["Nova"])
+            self.assertFalse(duplicates)
+            self.assertEqual(len(conflicts[0]["ids"]),len(boxes))
