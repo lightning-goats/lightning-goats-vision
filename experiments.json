@@ -3366,5 +3366,17 @@
     "result": "Firefox opened the intended crop without changing the exported scene. Adding the missing synthetic box cleared the warning without editing the crop. Live dashboard found one scene and two guides. 180 tests passed in both environments.",
     "decision": "Keep guides separate from saved rectangles and the duplicate identity decision. Live labels unchanged. One new right-side training draft requires checking for overlap at the gate.",
     "next": "Inspect the highlighted area behind the mesh and review the right-side draft separately."
+  },
+  {
+    "id": "m2-paired-tiled-6068538",
+    "title": "Verify the validation scorer against the scheduled GPU importer",
+    "timestamp": "2026-12-15T21:37:09Z",
+    "revision": "6068538",
+    "status": "CUDA replay and isolated Firefox passed",
+    "recipe": "Run validation_replay.py on the five-animal training receipt used for the raw proposal comparison. Run browser_drafts.py against its disposable dashboard.",
+    "input": "One previously reviewed training frame at 0.40. Synthetic paired results with a gain and loss. No independent validation data.",
+    "result": "Tiled boxes and scores matched the saved import exactly. Full frame 0/5, tiled 2/5 with one possible merge and 0/2 small animals. All 1150 convolutions on CUDA. First pass 4582 ms, later 93–108 ms. OBS sample ending 21:37:09 UTC had zero rendering lag, encoding lag or network drops. Firefox preserved gains and losses and marked absent negatives untested. 181 tests passed in both environments.",
+    "decision": "Compare the original and candidate on both layouts before judging adaptation. Never replace scheduled outputs based on this training replay.",
+    "next": "Obtain independent validation scenes, including groups and empty images. Current export 1cade777 contains 19 training scenes and 66 targets. Two same-frame conflicts remain excluded."
   }
 ]
