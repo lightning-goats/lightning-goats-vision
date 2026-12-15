@@ -3,10 +3,31 @@ import sqlite3
 import unittest
 
 from detector_audit import audit, match
+from detector_sweep import check_sample, compare
 from recognition import digest
 
 
 class AuditTest(unittest.TestCase):
+    def test_sweep_uses_one_detection_set_and_excludes_reserved_sessions(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE dataset_roles(kind, identifier, split)")
+        for split in ("train", "validation", "holdout"):
+            db.execute("INSERT INTO dataset_roles VALUES ('session',?,?)", (split, split))
+        check_sample(db, "train", {"source": "train"})
+        for source in ("missing", "validation", "holdout"):
+            with self.assertRaisesRegex(ValueError, "training images"):
+                check_sample(db, source, {"source": source})
+        with self.assertRaisesRegex(ValueError, "same JPEG"):
+            check_sample(db, "train", {"source": "holdout"})
+        targets = [[0, 0, 10, 10], [30, 0, 40, 10]]
+        rows = compare(targets, [{"box": targets[0], "score": .4},
+                                 {"box": targets[1], "score": .1},
+                                 {"box": [0, 15, 8, 20], "score": .15}])
+        self.assertEqual([r["hits"] for r in rows], [2, 2, 1, 1, 1, 0])
+        self.assertEqual([r["unmatched"] for r in rows], [1, 1, 0, 0, 0, 0])
+        self.assertEqual(rows[4]["missed"], [1])
+
     def test_each_proposal_can_credit_only_one_target(self):
         targets = [(0, 0, 10, 10), (2, 0, 12, 10)]
         boxes = [{"box": (1, 0, 11, 10)}, {"box": (-3, 0, 7, 10)}]
