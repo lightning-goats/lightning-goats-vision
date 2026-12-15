@@ -115,3 +115,13 @@ class DetectionTest(unittest.TestCase):
         self.assertEqual(report["rear"]["comparison"][4]["missed"], [0])
         self.assertEqual(report["combined"]["comparison"][4]["hits"], 2)
         self.assertEqual(len(report["combined"]["detections"]), 2)
+
+    def test_alternate_classes_use_independent_suppression(self):
+        from proposal_probe import Candidate, compare
+        targets = [(0, 0, 100, 100)]
+        broad = Candidate((35, 0, 135, 100), .9, "Animal", .001)
+        exact = Candidate(targets[0], .2, "Goat", .2)
+        result = compare(targets, [broad, exact])
+        self.assertEqual(result["goat"][0]["hits"], 1)
+        self.assertEqual(result["pooled"][0]["hits"], 0)
+        self.assertEqual(result["pooled"][0]["unmatched"], 1)

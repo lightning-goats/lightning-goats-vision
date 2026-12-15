@@ -146,22 +146,26 @@ class Detector:
                 corners = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
                 yield corners, float(scores[index])
 
+    def _forward(self, image, region):
+        self.check_enabled()
+        tensor, padding = prepare(image.crop(region))
+        started = time.monotonic()
+        prediction = self.session.run(None, {self.input_name: tensor})[0][0]
+        self.forward_ms.append(round((time.monotonic() - started) * 1000, 2))
+        if self.workspace is not None and self.trace is None:
+            try:
+                trace = Path(self.session.end_profiling())
+                self.trace = trace_summary(json.loads(trace.read_text()))
+            finally:
+                self.workspace.cleanup()
+        return prediction, padding
+
     def detect(self, image, threshold=0.2, tiled=False, *, tight=False):
         regions = views(*image.size, tiled=tiled, tight=tight)
         proposals = []
         self.forward_ms = []
         for region in regions:
-            self.check_enabled()
-            tensor, padding = prepare(image.crop(region))
-            started = time.monotonic()
-            prediction = self.session.run(None, {self.input_name: tensor})[0][0]
-            self.forward_ms.append(round((time.monotonic() - started) * 1000, 2))
-            if self.workspace is not None and self.trace is None:
-                try:
-                    trace = Path(self.session.end_profiling())
-                    self.trace = trace_summary(json.loads(trace.read_text()))
-                finally:
-                    self.workspace.cleanup()
+            prediction, padding = self._forward(image, region)
             for corners, score in self.decode(prediction, threshold):
                 box = source_box(corners, padding, region)
                 if box[2] > box[0] and box[3] > box[1]:
