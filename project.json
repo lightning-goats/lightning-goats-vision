@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T17:20:37+00:00",
+  "updated": "2026-12-15T17:26:16+00:00",
   "summary": "Offline review and replay · public labels disabled",
   "roadmap": [
     "M0 · Operator confirmed that the LAN dashboard opens on the development laptop. Laptop correction, reconnect, conflict and run comparison still need verification.",
     "M1 · Sampled GPU and OBS host telemetry during normal streaming. Matched OBS Stats windows and live camera stages remain unrun.",
-    "M2 · The first recording yielded three review crops from one encounter. Tiling missed the same rear animals. Additional scenes and days are needed.",
-    "M3 · Two synthetic runs compared in Firefox on the Dell. Verified multi-day examples and laptop comparison remain pending.",
+    "M2 · One recorded encounter reviewed. Segment labels, conflict checks, undo and split passed on a temporary database. The rear animals still need better detection.",
+    "M3 · First versioned recording export and independent SQLite backup checked. One training day available, no validation or holdout days. Real recognition remains unmeasured.",
     "M4 · Synthetic identity gate and six annotated scenarios ran. An injected confident error produced 600 ms of incorrect display. Real annotated clips remain pending.",
     "M5 · Isolated Firefox overlay verified with synthetic tags at stream and small viewport sizes. Watchdog cleared tags after service termination. Real geometry and timing remain pending.",
     "M6 · Shadow trials and public activation remain pending.",
@@ -15,7 +15,7 @@
     "Measured · OBS 32.2.0 with NVIDIA NVENC H.264 at 1920 × 1080 and 30 fps.",
     "Measured · Preliminary 60.55 s host window. OBS RSS 780 MiB. GPU memory 350 MiB, temperature 71–72 °C.",
     "Unavailable · Matched rendering lag, encoding lag and network drop counters. Runtime decode acceleration and safe live rate remain unverified.",
-    "Simulated · Offline CPU replay produced 75 scaled frames from a 15-second synthetic clip."
+    "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified."
   ],
-  "next": "Collect additional pen recordings on different days. Obtain matched OBS Stats counters before testing an independent camera profile."
+  "next": "Collect distinct recording days and more identities. Obtain matched read-only OBS Stats counters for a baseline before enabling a second reader."
 }

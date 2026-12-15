@@ -130,5 +130,17 @@
     "result": "Both modes found the platform animal in all three frames and missed the rear group. Full-frame scores 0.81–0.88. Median 1,090 ms per frame versus 5,392 ms tiled. Three proposals imported with context.",
     "decision": "Use the full-frame mode for offline collection. These timings exceed the 200 ms live interval.",
     "next": "Test additional days, rear views, feeding crowds and empty scenes. Inspect misses separately."
+  },
+  {
+    "id": "m2-track-review",
+    "title": "Review and undo across track segments",
+    "timestamp": "2026-12-15T17:26:16+00:00",
+    "status": "passed on the Dell with isolated data",
+    "recipe": "Run the full tests in the detector environment and inspect a temporary three-member track in Firefox.",
+    "revision": "5d1c3b8 · review queue and track API",
+    "input": "Synthetic crops in an isolated copy of the schema, plus read-only inspection of the recording export.",
+    "result": "25 automated checks passed. Firefox applied and undid a segment label, then split the track. Stale batches were rejected without partial edits. The operator database passed an independent backup integrity check.",
+    "decision": "Enable segment review on the dashboard. Keep mixed tracks blocked until split.",
+    "next": "Verify the correction and reconnect workflow on the development laptop."
   }
 ]
