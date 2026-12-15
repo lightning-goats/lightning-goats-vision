@@ -197,6 +197,54 @@ class StillArchiveTest(TestCase):
         self.assertNotIn("guides",read())
         self.assertEqual(self.store.crops.review(key)["revision"],3)
 
+    def test_error_inspection_requires_review_and_matched_training_receipt(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        session = sha256(self.data).hexdigest()
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        stamp = self.now.isoformat()
+        self.route += "/scene"
+        merged = [0,0,320,180]
+        extra = [500,200,600,300]
+        report = dict(channel=13,received=stamp,proposals=2,threshold=.4,
+                      detections=[dict(box=merged),dict(box=extra)])
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"train"},zone,session,stamp)
+            db.execute("CREATE TABLE snapshot_runs(checksum,report)")
+            db.execute("INSERT INTO snapshot_runs VALUES (?,?)",(session,json.dumps(report)))
+        def listed():
+            return json.loads(dispatch(self.store,"GET","/api/stills?mode=errors")[2])["items"]
+        def read():
+            return json.loads(dispatch(self.store,"GET",self.route)[2])
+        self.assertFalse(listed())
+        boxes = [[0,0,2000,4000],[2000,0,4000,4000]]
+        _,data = self.post(dict(state="complete",boxes=boxes,revision=0))
+        self.assertEqual(data["errors"],dict(missed=[2],merges=[merged],unmatched=[extra],threshold=.4))
+        self.assertEqual(read()["errors"],data["errors"])
+        self.assertEqual(len(listed()),1)
+        for kind in ("session","day"):
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='validation' WHERE kind=?",(kind,))
+            self.assertFalse(listed())
+            self.assertNotIn("errors",read())
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='train'")
+        for change in (dict(channel=12),dict(received="other"),dict(proposals=3),
+                       dict(detections=[dict(box=[0,0,900,450]),dict(box=extra)])):
+            with self.store.connect() as db:
+                db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(report | change),))
+            self.assertFalse(listed())
+            self.assertNotIn("errors",read())
+        with self.store.connect() as db:
+            db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(report),))
+            self.assertNotIn("errors",json.loads(db.execute("SELECT record FROM scene_reviews").fetchone()[0]))
+        self.assertEqual(self.post(dict(state="empty",boxes=[],revision=1))[1]["errors"]["unmatched"],
+                         [merged,extra])
+        self.assertNotIn("errors",self.post(dict(state="unreviewed",boxes=[],revision=2))[1])
+        self.assertFalse(listed())
+
     def test_misses_only_include_matching_unreviewed_training_receipts(self):
         from zoneinfo import ZoneInfo
         from reviewed_dataset import ensure_roles, freeze_receipt

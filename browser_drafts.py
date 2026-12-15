@@ -220,6 +220,28 @@ def check(folder):
             if eligible() or any(store.crops.review(k)["revision"]!=1 for k in ids):
                 raise RuntimeError("Undo changed labels or retained a duplicate")
             print("One duplicate selected and then withdrawn. Both original reviews preserved.")
+            with store.connect() as db:
+                db.execute("UPDATE snapshot_runs SET report=? WHERE checksum=?",(json.dumps(dict(
+                    detector="fixture",channel=13,received=received,threshold=.4,proposals=1,
+                    detections=[dict(box=[800,200,950,360])])),key))
+            before = export(store,days)
+            js("location.hash='errors'")
+            wait_for(lambda:js("return !el('error-guide').hidden && !el('still-refresh').disabled"),
+                     "Missing detector error guide")
+            if not js("return el('error-counts').textContent.includes('missed goats 1 · 1 unmatched')"):
+                raise RuntimeError("Wrong saved detector error counts")
+            colors = js("""
+                const c=el('still-canvas'), ctx=c.getContext('2d');
+                function sample() {
+                  return Array.from(ctx.getImageData(Math.round(.1*c.width)+2,Math.round(.1*c.height)+2,1,1).data);
+                }
+                const on=sample();
+                el('show-errors').click();
+                return [on,sample()];
+            """)
+            if colors!=[[255,173,67,255],[40,245,209,255]] or export(store,days)!=before:
+                raise RuntimeError(f"Detector toggle changed review or failed to redraw {colors}")
+            print("Missed goat highlighted and prediction layer toggled without changing the export.")
         finally:
             request(base,"DELETE")
 

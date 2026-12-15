@@ -63,7 +63,7 @@
 <summary>Choose a goat from saved camera stills</summary>
 <p>Drag a box around one goat. Open the crop in Dataset review to give it a name or mark it unknown.</p>
 <div class="queue-bar">
-<label>Show <select id="still-filter"><option value="all">All saved stills</option><option value="drafts">Training drafts awaiting review</option><option value="misses">Training stills with no detections</option><option value="omissions">Possible missing goats in training scenes</option></select></label>
+<label>Show <select id="still-filter"><option value="all">All saved stills</option><option value="drafts">Training drafts awaiting review</option><option value="misses">Training stills with no detections</option><option value="omissions">Possible missing goats in training scenes</option><option value="errors">Detector errors on reviewed training scenes</option></select></label>
 <button id="still-newer" disabled>Newer</button>
 <select id="still-choice" aria-label="Snapshot receipt time" disabled></select>
 <button id="still-older" disabled>Older</button>
@@ -77,6 +77,11 @@
 <button id="draft-skip" disabled>Skip scene</button>
 </div></div>
 <p id="still-message" role="status"></p>
+<div id="error-guide" hidden>
+<label><input type="checkbox" id="show-errors" checked> Show detector errors</label>
+<p id="error-counts"></p>
+<p>Orange numbers mark missed goats. White dashes show unmatched predictions, which can include partial detections. Violet dashes mark possible merges. Keep accurate review boxes even when predictions disagree.</p>
+</div>
 <div id="scene-guides" hidden>
 <p>Dashed pink outlines show named crops outside the saved boxes. Overlapping outlines may show the same goat. Inspect the image and draw one box per visible goat. Check the crop labels if the scene is already correct.</p>
 <div class="actions" id="guide-links"></div></div>
@@ -120,7 +125,7 @@
 <p>Each column covers a third of the camera frame, based on the center of the box. Look for examples in the highlighted gaps. Hours use the Denver clock.</p>
 </div>
 <h3>Detector checks on training scenes</h3>
-<a href="#drafts">Review training drafts</a> · <a href="#misses">Check training stills with no detections</a> · <a href="#omissions">Inspect possible missing goats</a>
+<a href="#drafts">Review training drafts</a> · <a href="#misses">Check training stills with no detections</a> · <a href="#omissions">Inspect possible missing goats</a> · <a href="#errors">Inspect detector errors</a>
 <p id="scene-audit" role="status">Checking reviewed scenes…</p>
 <ul id="scene-results"></ul></section>
 <section id="replay"><h2>Replay preview <span class="badge">SIMULATION</span></h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>

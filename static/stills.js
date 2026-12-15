@@ -19,6 +19,8 @@
   let scene;
   let dirty = false;
   const editor = byId("scene-editor");
+  const errorToggle = byId("show-errors");
+  const errors = () => filter.value === "errors" && !dirty && !box && !drag && scene?.errors;
   const normalized = () => box.map((n, i) => Math.round(n * 10000 / (i % 2 ? canvas.height : canvas.width)));
   const endpoint = () => "/api/stills/" + encodeURIComponent(select.value);
 
@@ -34,6 +36,11 @@
   function buttons() {
     const locked = busy || !scene || !source || !!drag;
     const batch = filter.value === "drafts";
+    const issues = errors();
+    byId("error-guide").hidden = !issues;
+    byId("error-counts").textContent = issues ?
+      "Saved cutoff " + issues.threshold.toFixed(2) + " · missed goats " + (issues.missed.join(", ") || "none") +
+      " · " + issues.unmatched.length + " unmatched boxes · " + issues.merges.length + " possible merges" : "";
     const links = byId("guide-links");
     links.replaceChildren();
     byId("scene-guides").hidden = !scene?.guides?.length;
@@ -119,22 +126,38 @@
       }
       ctx.restore();
     }
-    if (scene && editor.open) {
+    const issues = errorToggle.checked && errors();
+    if (scene && (editor.open || issues)) {
       ctx.lineWidth = 3;
-      ctx.strokeStyle = "#28f5d1";
       let number = 0;
       for (const [x, y, r, b] of scene.boxes) {
+        ctx.strokeStyle = issues && issues.missed.includes(number+1) ? "#ffad43" : "#28f5d1";
         ctx.strokeRect(x * canvas.width / 10000, y * canvas.height / 10000,
           (r-x) * canvas.width / 10000, (b-y) * canvas.height / 10000);
         const left = Math.min(canvas.width-24, x * canvas.width / 10000);
         const top = Math.min(canvas.height-24, y * canvas.height / 10000);
-        ctx.fillStyle = "#28f5d1";
+        ctx.fillStyle = ctx.strokeStyle;
         ctx.fillRect(left, top, 24, 24);
         ctx.fillStyle = "#12241b";
         ctx.font = "bold 17px sans-serif";
         ctx.fillText(String(++number), left+6, top+18);
 
       }
+    }
+    if (issues) {
+      const [w,h] = scene.frame_size;
+      ctx.save();
+      for (const [boxes,color,dashes] of [[issues.unmatched,"white",[8,4]],[issues.merges,"#cb91ff",[4,8]]]) {
+        ctx.setLineDash(dashes);
+        for (const [x,y,r,b] of boxes) {
+          for (const [stroke,width] of [["#15121a",5],[color,3]]) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = width;
+            ctx.strokeRect(x*canvas.width/w,y*canvas.height/h,(r-x)*canvas.width/w,(b-y)*canvas.height/h);
+          }
+        }
+      }
+      ctx.restore();
     }
     if (!box) return;
     const [x, y, right, bottom] = box;
@@ -175,6 +198,10 @@
         next = page + data.items.length;
       }
       if (!select.length) {
+        if (filter.value === "errors") {
+          message.textContent = "No reviewed training stills with saved detector errors on this page.";
+          return;
+        }
         if (filter.value === "omissions") {
           message.textContent = "No named crops outside saved training boxes on this page.";
           return;
@@ -195,7 +222,9 @@
       canvas.height = image.naturalHeight;
       canvas.hidden = false;
       draw();
-      message.textContent = filter.value === "omissions" ?
+      message.textContent = filter.value === "errors" ?
+        (scene?.errors ? "Compare saved predictions with the numbered review boxes." : "Refresh to check the latest review.") :
+        filter.value === "omissions" ?
         (scene?.guides ? "Check the outlined area before editing." : "Refresh to check the latest review.") :
         filter.value === "drafts" ?
         (scene?.draft ? "Load the draft to inspect its boxes." : "Draft unavailable. Skip or refresh the list.") :
@@ -280,6 +309,7 @@
   }
 
   editor.addEventListener("toggle", draw);
+  errorToggle.addEventListener("change", draw);
   byId("scene-draft").onclick = () => {
     scene.boxes = scene.draft.map(rect => rect.slice());
     scene.assisted = true;
@@ -337,6 +367,7 @@
       }
       if (filter.value === "drafts" && scene.revision === 0) next--;
       if (filter.value === "omissions") next += Number(!!data.guides) - Number(!!scene.guides);
+      if (filter.value === "errors") next += Number(!!data.errors) - Number(!!scene.errors);
       // The misses query counts only unreviewed receipts. A save removes one
       // from the current page and withdrawing that review restores it.
       if (filter.value === "misses") {
@@ -378,7 +409,7 @@
   browser.addEventListener("toggle", () => { if (browser.open && !source) load(0); });
   function openLink() {
     if (location.hash === "#stills") browser.open = true;
-    if (!["#misses","#drafts","#omissions"].includes(location.hash)) return;
+    if (!["#misses","#drafts","#omissions","#errors"].includes(location.hash)) return;
     browser.open = true;
     browser.scrollIntoView();
     if (filter.disabled || busy || dirty || drag || box) return;

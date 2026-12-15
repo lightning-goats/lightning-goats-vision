@@ -197,22 +197,62 @@ def outside_targets(db, scene):
     return results
 
 
-def omission_guides(db, item, record):
+def training_scene(db, item, record):
     from zoneinfo import ZoneInfo
     if (record.get("received") != item["received"] or record.get("source") != item["session"]
             or not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone()):
-        return []
+        return False
     day = datetime.fromisoformat(item["received"]).astimezone(ZoneInfo("America/Denver")).date().isoformat()
-    if not all(db.execute("SELECT 1 FROM dataset_roles WHERE kind=? AND identifier=? AND split='train'",
-                          pair).fetchone() for pair in (("day",day),("session",item["session"]))):
-        return []
-    return outside_targets(db,record)[:8]
+    return all(db.execute("SELECT 1 FROM dataset_roles WHERE kind=? AND identifier=? AND split='train'",
+                          pair).fetchone() for pair in (("day",day),("session",item["session"])))
+
+
+def omission_guides(db, item, record):
+    return outside_targets(db,record)[:8] if training_scene(db,item,record) else []
+
+
+def detector_errors(db, item, record):
+    """Show only the original saved predictions for a reviewed training receipt."""
+    from scene_audit import discrepancies
+    if (record.get("kind") != "operator scene review" or record.get("state") not in ("complete","empty")
+            or not training_scene(db,item,record)
+            or not db.execute("SELECT 1 FROM sqlite_master WHERE name='snapshot_runs'").fetchone()):
+        return None
+    row = db.execute("SELECT report FROM snapshot_runs WHERE checksum=?",(item["session"],)).fetchone()
+    if not row:
+        return None
+    report = json.loads(row[0])
+    boxes = report.get("detections")
+    cutoff = report.get("threshold")
+    if (report.get("received")!=item["received"] or report.get("channel")!=item["channel"]
+            or type(cutoff) not in (float,int) or not 0 <= cutoff <= 1
+            or not isinstance(boxes,list) or len(boxes)!=report.get("proposals") or len(boxes)>8):
+        return None
+    width,height = record["frame_size"]
+    for prediction in boxes:
+        box = prediction.get("box") if isinstance(prediction,dict) else None
+        if (not isinstance(box,list) or len(box)!=4 or any(type(n) is not int for n in box)
+                or not 0 <= box[0] < box[2] <= width or not 0 <= box[1] < box[3] <= height):
+            return None
+    errors = discrepancies(record["targets"],boxes)
+    return errors | {"threshold":cutoff} if any(errors.values()) else None
+
+
+def annotate_scene(db,info,record):
+    result = record.copy()
+    guides = omission_guides(db,info,record)
+    if guides:
+        result["guides"] = guides
+    errors = detector_errors(db,info,record)
+    if errors:
+        result["errors"] = errors
+    return result
 
 
 def review_listing(store, offset, mode="all"):
     from zoneinfo import ZoneInfo
 
-    if mode not in ("all","misses","drafts","omissions"):
+    if mode not in ("all","misses","drafts","omissions","errors"):
         raise ValueError("Invalid still filter")
     with store.connect() as db:
         db.execute("BEGIN")
@@ -246,12 +286,14 @@ def review_listing(store, offset, mode="all"):
             return not reviewed or not db.execute(
                 "SELECT 1 FROM scene_reviews WHERE session=? LIMIT 1", (item["session"],)).fetchone()
 
-        def has_omission(item):
+        def flagged(item):
             row = reviewed and db.execute("SELECT record FROM scene_reviews WHERE session=? "
                                          "ORDER BY revision DESC LIMIT 1",(item["session"],)).fetchone()
-            return row and omission_guides(db,item,json.loads(row[0]))
+            inspect = detector_errors if mode=="errors" else omission_guides
+            return row and inspect(db,item,json.loads(row[0]))
 
-        include = {"all": None, "misses": needs_check, "drafts": needs_review, "omissions":has_omission}[mode]
+        include = {"all": None, "misses": needs_check, "drafts": needs_review,
+                   "omissions":flagged, "errors":flagged}[mode]
         page = listing(store.path.parent, offset, include)
         page["mode"] = mode
         available = drafts(db, store.path.parent, page["items"], targets)
@@ -294,9 +336,7 @@ def scene(store, filename, edit=None):
         if not row and size == (1280,720):
             draft = drafts(db, root, [info]).get(info["session"])
         if edit is None:
-            guides = omission_guides(db,info,current)
-            if guides:
-                return 200, current | {"guides":guides}
+            current = annotate_scene(db,info,current)
             return 200, current | ({"draft": draft} if draft else {})
         assisted = edit.get("assisted", False) if isinstance(edit, dict) else False
         if type(assisted) is not bool:
@@ -327,5 +367,4 @@ def scene(store, filename, edit=None):
                   "kind": "operator scene review", "updated": datetime.now(UTC).isoformat()}
         db.execute("INSERT INTO scene_reviews VALUES (?,?,?)",
                    (info["session"], record["revision"], json.dumps(record)))
-        guides = omission_guides(db,info,record)
-        return 200, record | ({"guides":guides} if guides else {})
+        return 200, annotate_scene(db,info,record)

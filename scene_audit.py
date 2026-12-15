@@ -17,7 +17,7 @@ from regions import iou
 ROOT = Path(__file__).resolve().parent
 
 
-def scores(targets, detections):
+def discrepancies(targets, detections):
     matched = match(targets, detections)
     # A crowded prediction covering most of two animals warrants visual inspection.
     def covered(box, target):
@@ -25,11 +25,20 @@ def scores(targets, detections):
         x,y,r,s = target
         overlap = max(0, min(c,r)-max(a,x)) * max(0, min(d,s)-max(b,y))
         return overlap >= .60 * (r-x) * (s-y)
+    used = set(matched.values())
+    return {"missed":[i+1 for i in range(len(targets)) if i not in matched],
+            "unmatched":[p["box"] for i,p in enumerate(detections) if i not in used],
+            "merges":[p["box"] for p in detections if sum(covered(p["box"],t) for t in targets)>=2]}
+
+
+def scores(targets, detections):
+    errors = discrepancies(targets, detections)
+    misses = len(errors["missed"])
     return {"frames": 1, "empty": int(not targets), "targets": len(targets),
-            "hits": len(matched), "misses": len(targets)-len(matched),
-            "unmatched": len(detections)-len(matched),
+            "hits": len(targets)-misses, "misses": misses,
+            "unmatched": len(errors["unmatched"]),
             "empty_detections": len(detections) if not targets else 0,
-            "possible_merges": sum(sum(covered(p["box"], t) for t in targets) >= 2 for p in detections)}
+            "possible_merges": len(errors["merges"])}
 
 
 def coverage(record, detections):
