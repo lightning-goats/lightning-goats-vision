@@ -82,3 +82,7 @@ details { margin-top:12px; }
 #run-grid img { display:block; margin-top:6px; max-width:100%; }
 #outcome { color:#e6ca80; overflow-wrap:anywhere; }
 #check { background:#344e3b; border-color:#69896c; }
+.motion-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:clamp(.74rem,2vw,1rem); }
+.motion-table th,.motion-table td { padding:6px 3px; border-bottom:1px solid #486452; text-align:center; }
+.motion-table .missing { color:#ffdf95; background:#3c3224; }
+#experiment select { max-width:100%; }

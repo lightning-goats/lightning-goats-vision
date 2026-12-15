@@ -678,16 +678,53 @@ async function loadProject() {
   showExperiment();
 }
 
+function showMotionCases(cases) {
+  append("experiment", "h4", "One marked animal · recorded detections");
+  const select = append("experiment", "select", "");
+  select.setAttribute("aria-label", "Tracking replay condition");
+  for (const scenario of cases) select.add(new Option(scenario.title));
+  const panel = append("experiment", "div", "");
+  panel.setAttribute("aria-live", "polite");
+  function renderCase() {
+    panel.replaceChildren();
+    const scenario = cases[select.selectedIndex];
+    const table = document.createElement("table");
+    table.className = "motion-table";
+    const header = table.insertRow();
+    for (const name of ["Time", "Overlap ID", "Motion ID", "With color", "Scripted gate"]) {
+      const cell = document.createElement("th");
+      cell.textContent = name;
+      header.append(cell);
+    }
+    for (const [ms, overlap, motion, color, eligible] of scenario.rows) {
+      const row = table.insertRow();
+      if (motion == null) row.className = "missing";
+      for (const value of [(ms / 1000).toFixed(1) + " s", overlap, motion, color, eligible ? "Eligible" : "Hidden"]) {
+        row.insertCell().textContent = value ?? "Miss";
+      }
+    }
+    const note = document.createElement("p");
+    note.textContent = "IDs are temporary and independent across columns. The gate uses the motion track with ideal simulated scores. No actual names were shown.";
+    panel.append(note, table);
+  }
+  select.onchange = renderCase;
+  renderCase();
+}
+
 async function showExperiment() {
   byId("experiment").replaceChildren();
   if (!location.hash.startsWith("#run=")) return;
   try {
-    const {data: run} = await get("/api/experiments/" + encodeURIComponent(location.hash.slice(5)));
+    const hash = location.hash;
+    const {data: run} = await get("/api/experiments/" + encodeURIComponent(hash.slice(5)));
+    if (hash !== location.hash) return;
     append("experiment", "h3", run.title);
     append("experiment", "p", new Date(run.timestamp).toLocaleString());
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.motion_cases?.length) showMotionCases(run.motion_cases);
+    byId("experiment").scrollIntoView({block:"start"});
   } catch {
     append("experiment", "p", "Experiment could not be loaded.");
   }

@@ -43,3 +43,12 @@ class MotionAuditTest(unittest.TestCase):
         self.assertEqual(gate["visible_ms"]+gate["unnamed_ms"],3500)
         slow = result["one_hz"]["motion"]["scripted_gate"]["180"]
         self.assertEqual(slow["visible_ms"],690)
+
+    def test_timeline_contains_only_time_ids_and_decision(self):
+        from motion_audit import timeline
+        cases = timeline(self.report,compare(self.report,self.reference))
+        self.assertEqual(len(cases),9)
+        self.assertEqual(cases[0]["rows"][0],[100,1,1,1,False])
+        self.assertEqual(cases[0]["rows"][2],[500,1,1,1,True])
+        self.assertEqual([r[0] for r in cases[-1]["rows"]],[900,1900,2900])
+        self.assertNotIn("appearance",str(cases))

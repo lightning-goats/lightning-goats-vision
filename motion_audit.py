@@ -90,9 +90,35 @@ def compare(report, anchors):
             for name,options in cases.items()}
 
 
+def timeline(report, results):
+    """Project only timestamps, anonymous IDs and scripted eligibility into the review table."""
+    titles = {"observed":"Recorded sequence at 5 Hz",
+              "two_misses":"Replay with two extra misses",
+              "three_misses":"Replay with three extra misses",
+              "new_epoch":"Replay with a camera cut"}
+    scenarios = []
+    for key, title in titles.items():
+        scenarios.append((title, results[key], report["frames"]))
+    for phase in range(5):
+        key = "one_hz" if not phase else f"one_hz_offset_{phase}"
+        scenarios.append((f"1 Hz replay starting at {(phase+.5)/5:.1f} s", results[key], report["frames"][phase::5]))
+    cases = []
+    for title, methods, frames in scenarios:
+        allowed = methods["motion"]["scripted_gate"]["180"]["eligible_at_ms"]
+        rows = []
+        for index, frame in enumerate(frames):
+            stamp = round(frame["timestamp"]*1000)
+            rows.append([stamp, *(methods[m]["sequence"][index] for m in METHODS), stamp in allowed])
+        cases.append({"title":title, "rows":rows})
+    return cases
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("anchors", type=Path)
+    parser.add_argument("--timeline", action="store_true", help="Only anonymous dashboard table rows")
     args = parser.parse_args()
-    print(json.dumps(compare(json.loads(args.report.read_text()), json.loads(args.anchors.read_text())),indent=2))
+    report = json.loads(args.report.read_text())
+    results = compare(report, json.loads(args.anchors.read_text()))
+    print(json.dumps(timeline(report, results) if args.timeline else results, indent=2))
