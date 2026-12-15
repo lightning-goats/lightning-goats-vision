@@ -68,3 +68,41 @@ class PriorityTest(TestCase):
         keys = [self.add(str(i),5,score=(100-i)/100) for i in range(54)]
         pages = self.store.crops.page("priority") + self.store.crops.page("priority",offset=50)
         self.assertEqual([item["id"] for item in pages],keys[::-1])
+
+    def test_role_filters_and_counts_use_export_calendar(self):
+        # Midnight UTC splits these timestamps. Both are on the same Denver day.
+        one = self.add("a",10,stamp="2026-12-15T23:30:00Z",label="Nova")
+        two = self.add("b",10,label="Nova")
+        held = self.add("c",10,stamp="2026-12-16T08:00:00Z",role="holdout",label="Unknown")
+        conflict = self.add("d",10,role="holdout")
+        missing = self.add("e",10,role=None)
+        negative = self.add("f",10,label="Not a goat")
+        def query(split):
+            code,_,body = dispatch(self.store,"GET","/api/crops?split="+split)
+            self.assertEqual(code,200)
+            return [row["id"] for row in json.loads(body)]
+        self.assertEqual(query("train"),[one,two,negative])
+        self.assertEqual(query("holdout"),[held])
+        self.assertEqual(query("unassigned"),[conflict,missing])
+        self.assertEqual(query("validation"),[])
+        self.assertEqual(query("holdout&status=priority"),[])
+        self.assertEqual(dispatch(self.store,"GET","/api/crops?split=bad")[0],400)
+        summary = json.loads(dispatch(self.store,"GET","/api/dataset")[2])
+        self.assertEqual(summary["goats"]["Nova"]["days"],1)
+        self.assertEqual(summary["splits"]["train"]["named"]["Nova"],2)
+        self.assertEqual(summary["splits"]["train"]["negative"],1)
+        self.assertEqual(summary["splits"]["holdout"]["unknown"],1)
+        self.assertEqual(summary["splits"]["unassigned"]["pending"],2)
+        self.assertEqual(self.store.crops.review(held)["split"],"holdout")
+        self.assertEqual(self.store.crops.review(two)["recording_day"],"2026-12-15")
+
+    def test_split_filter_before_page_limit_and_conflicting_frozen_keys(self):
+        from recognition import digest
+        ids = [self.add(str(i),5) for i in range(53)]
+        with self.store.connect() as db:
+            db.execute("INSERT INTO dataset_roles VALUES ('id',?,'holdout')",(ids[0],))
+            db.execute("INSERT INTO dataset_roles VALUES ('related_group',?,'validation')",(digest(["1","2"]),))
+        for status in ("pending","priority"):
+            pages = [r["id"] for offset in (0,50) for r in self.store.crops.page(status,offset,split="train")]
+            self.assertCountEqual(pages,ids[2:])
+        self.assertEqual([r["id"] for r in self.store.crops.page(split="unassigned")],ids[:2])

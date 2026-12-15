@@ -19,6 +19,9 @@
 <div class="filters">
 <label>Source<select id="queue-source"><option value="">All sources</option>
 <option value="approved-recording">Recordings</option><option value="synthetic">Synthetic</option></select></label>
+<label>Recording split<select id="queue-split"><option value="">All splits</option>
+<option value="train">Training</option><option value="validation">Validation</option>
+<option value="holdout">Final holdout</option><option value="unassigned">Check assignment</option></select></label>
 <label>Review status<select id="queue-filter"><option value="">All</option><option value="pending">Pending</option><option value="priority">Pending · rare training views first</option><option value="reviewed">Reviewed</option></select></label>
 <label>Saved identity<select id="queue-identity"><option value="">Any</option></select></label>
 <label>Detector score<select id="queue-score"><option value="">Any</option><option value="low">Below 0.5</option>
@@ -97,6 +100,12 @@
 <p id="training-status">Checking local training jobs…</p>
 <p id="dataset-status" role="status"></p><div id="conflicts" hidden></div>
 <div id="progress"></div><p id="storage"></p>
+<details id="split-support" hidden><summary>Review counts by recording split</summary>
+<p>Counts exclude synthetic crops, conflicting names and repeated views of the same target. Feature extraction may exclude additional duplicates. Check assignment includes missing or inconsistent recording roles.</p>
+<div style="overflow-x:auto"><table class="motion-table">
+<thead><tr><th>Review</th><th>Training</th><th>Validation</th><th>Final holdout</th><th>Check assignment</th></tr></thead>
+<tbody id="split-rows"></tbody></table></div>
+<p>Use validation to compare models. Reserve final holdout images for independent labeling and locked evaluation.</p></details>
 <div id="coverage-map" hidden>
 <h3>Where training examples were recorded</h3>
 <p id="coverage-note"></p>

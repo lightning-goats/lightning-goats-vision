@@ -124,6 +124,25 @@ def check(folder):
                 raise RuntimeError("Repeated receipt or holdout in misses")
             print("Zero detections across two pages. Save, withdraw and resave verified in export. "
                   "Last unreviewed receipt remained reachable.")
+            from recognition_demo import png
+            for index in (0,2):
+                key = drafts[index]["source"]
+                with store.connect() as db:
+                    report = json.loads(db.execute("SELECT report FROM snapshot_runs WHERE checksum=?",
+                                                   (key,)).fetchone()[0])
+                meta = dict(source="approved-recording", session=key, track="1", captured_utc=report["received"])
+                store.crops.add(png((40,index,80)),meta,100000,0)
+            request(base+"/refresh","POST",{})
+            wait_for(lambda:js("return el('split-rows').rows.length===8 && !el('queue-split').disabled"),
+                     "Missing recording split totals")
+            if js("return [...el('split-rows').rows[7].cells].map(c=>c.textContent)") != [
+                    "Pending","1","0","1","0"]:
+                raise RuntimeError("Wrong split counts")
+            for split,title in (("holdout","Final holdout"),("train","Training")):
+                js(f"const s=el('queue-split'); s.value='{split}'; s.dispatchEvent(new Event('change'))")
+                wait_for(lambda:js(f"return el('queue-item').length===1 && el('crop-time').textContent.includes('{title} · Denver day')"),
+                         "Wrong split in crop review")
+            print("Separate training and holdout choices matched the recording-day totals.")
         finally:
             request(base,"DELETE")
 

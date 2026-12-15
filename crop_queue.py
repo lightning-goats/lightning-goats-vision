@@ -10,6 +10,7 @@ import struct
 from uuid import uuid4
 
 from regions import iou
+from recognition import digest, SPLITS
 
 
 MAX_IMAGE = 256 * 1024
@@ -48,6 +49,29 @@ def review_fields(row):
     item = dict(row)
     item["provenance"] = json.loads(item["provenance"])
     return item
+
+
+def assignments(db):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dataset_roles'").fetchone():
+        return {}
+    return {(kind,key):split for kind,key,split in db.execute(
+        "SELECT kind,identifier,split FROM dataset_roles")}
+
+
+def recording_role(item, roles):
+    """Match the Denver export calendar. Never infer a role from a day alone."""
+    meta = item["provenance"]
+    if meta["source"] != "approved-recording":
+        return None, None
+    day = datetime.fromisoformat(meta["captured_utc"]).astimezone(ZoneInfo("America/Denver")).date().isoformat()
+    session = meta["session"]
+    split = roles.get(("session",session))
+    group = meta.get("related_group", digest([session,meta["track"]]))
+    if (split not in SPLITS or roles.get(("day",day)) != split or
+            roles.get(("id",item["id"]),split) != split or not isinstance(group,str) or
+            roles.get(("related_group",group),split) != split):
+        return "unassigned", day
+    return split, day
 
 
 def same_target(a, b):
@@ -231,8 +255,7 @@ class CropQueue:
         db.execute("BEGIN")
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone():
             return []
-        days = {row[0] for row in db.execute(
-            "SELECT identifier FROM dataset_roles WHERE kind='day' AND split='train'")}
+        roles = assignments(db)
         zone = ZoneInfo("America/Denver")
         views, hours = defaultdict(set), defaultdict(set)
         pending = []
@@ -247,7 +270,7 @@ class CropQueue:
             item = review_fields(row)
             meta = item["provenance"]
             stamp = datetime.fromisoformat(meta["captured_utc"]).astimezone(zone)
-            if stamp.date().isoformat() not in days or meta.get("timestamp_basis") != "received":
+            if recording_role(item,roles)[0] != "train" or meta.get("timestamp_basis") != "received":
                 continue
             frame,box = meta.get("frame_size"),meta.get("box")
             if not (isinstance(frame,list) and len(frame)==2 and isinstance(box,list) and len(box)==4
@@ -279,7 +302,7 @@ class CropQueue:
         ordered.sort(key=lambda pair:pair[0])
         return [item for _,item in ordered[offset:offset+50]]
 
-    def page(self, status=None, offset=0, identity=None, source=None, score=None):
+    def page(self, status=None, offset=0, identity=None, source=None, score=None, split=None):
         predicates = {None: "1", "priority": "label IS NULL OR label = 'Defer'", "pending": "label IS NULL OR label = 'Defer'",
                       "reviewed": "label IS NOT NULL AND label <> 'Defer'"}
         if status not in predicates or not 0 <= offset <= 1_000_000:
@@ -288,6 +311,8 @@ class CropQueue:
             raise ValueError("Invalid identity")
         if source not in (None, "approved-recording", "synthetic"):
             raise ValueError("Invalid crop source")
+        if split not in (None, *SPLITS, "unassigned"):
+            raise ValueError("Invalid recording split")
         filters = [f"({predicates[status]})"]
         values = []
         if identity is not None:
@@ -303,7 +328,15 @@ class CropQueue:
             filters.append("json_extract(provenance, '$.score') " + comparison[score])
         with self.connect() as db:
             if status == "priority":
-                return self.priority_page(db,filters,values,offset)
+                return self.priority_page(db,filters,values,offset) if split in (None,"train") else []
+            if split:
+                db.execute("BEGIN")
+                roles = assignments(db)
+                rows = db.execute("SELECT id, provenance, label, revision, updated FROM crops WHERE "
+                                  + " AND ".join(filters) + " ORDER BY label IS NOT NULL, rowid", values)
+                from itertools import islice
+                matches = (item for item in map(review_fields,rows) if recording_role(item,roles)[0] == split)
+                return list(islice(matches,offset,offset+50))
             return [review_fields(row) for row in db.execute(
                 "SELECT id, provenance, label, revision, updated FROM crops WHERE "
                 + " AND ".join(filters) +
@@ -312,6 +345,7 @@ class CropQueue:
 
     def review(self, crop_id):
         with self.connect() as db:
+            db.execute("BEGIN")
             row = db.execute("SELECT id, provenance, label, revision, updated, "
                              "EXISTS(SELECT 1 FROM crop_context WHERE crop_id = crops.id) AS has_context "
                              "FROM crops WHERE id = ?",
@@ -321,7 +355,9 @@ class CropQueue:
             history = [dict(event) for event in db.execute(
                 "SELECT revision, label, updated FROM crop_events WHERE crop_id = ? "
                 "ORDER BY revision DESC LIMIT 10", (crop_id,))]
-            return review_fields(row) | {"history": history}
+            item = review_fields(row)
+            role,day = recording_role(item,assignments(db))
+            return item | {"history": history, "split": role, "recording_day": day}
 
     def image(self, crop_id, *, context=False):
         with self.connect() as db:
@@ -335,8 +371,11 @@ class CropQueue:
         days = {name: set() for name in names}
         missing = {name: set(CONDITIONS) for name in names}
         recorded = pending = synthetic = 0
+        support = {key:dict(pending=0,named=dict.fromkeys(names,0),unknown=0,negative=0)
+                   for key in (*SPLITS,"unassigned")}
         with self.connect() as db:
             db.execute("BEGIN")
+            roles = assignments(db)
             used = payload_bytes(db)
             items = [review_fields(row) for row in db.execute("SELECT id, label, provenance FROM crops")]
             conflicts, duplicates = review_groups(items, names, db)
@@ -347,17 +386,25 @@ class CropQueue:
                     synthetic += 1
                     continue
                 recorded += 1
+                split,day = recording_role(row,roles)
+                group = support[split]
                 name = row["label"]
                 if name in (None, "Defer"):
                     pending += 1
+                    group["pending"] += 1
+                elif name == "Unknown":
+                    group["unknown"] += 1
+                elif name == "Not a goat":
+                    group["negative"] += 1
                 if name in counts and row["id"] not in held and row["id"] not in duplicates:
                     counts[name] += 1
-                    days[name].add(meta["captured_utc"][:10])
+                    group["named"][name] += 1
+                    days[name].add(day)
                     missing[name].difference_update(meta.get("conditions", []))
         free = shutil.disk_usage(self.path.parent).free
         goats = {name: {"verified": counts[name], "days": len(days[name]),
                         "missing_conditions": sorted(missing[name])} for name in names}
-        return {"goats": goats, "initial_target": 200, "recorded": recorded,
+        return {"goats": goats, "splits": support, "initial_target": 200, "recorded": recorded,
                 "conflicts": conflicts[:12], "held": len(held), "duplicates": len(duplicates),
                 "pending": pending, "synthetic": synthetic, "used_bytes": used,
                 "quota_bytes": quota, "free_bytes": free, "reserve_bytes": reserve}

@@ -91,7 +91,8 @@ function streamPreview() {
   };
 }
 
-const filters = ["queue-source", "queue-filter", "queue-identity", "queue-score"];
+const filters = ["queue-source", "queue-filter", "queue-identity", "queue-score", "queue-split"];
+const splitNames = {train:"Training", validation:"Validation", holdout:"Final holdout", unassigned:"Check assignment"};
 const queue = byId("queue-item");
 let loadingQueue = false;
 let reviewRequest = 0;
@@ -135,6 +136,7 @@ function describeReview(prefix) {
     byId("crop-source").textContent = meta.origin?.startsWith("instar-")
       ? "INSTAR · Channel " + meta.channel + " · Crop " + meta.track : type + " · Track " + meta.track;
     const details = [new Date(meta.captured_utc).toLocaleString()];
+    if (review.split) details.push(splitNames[review.split] + " · Denver day " + review.recording_day);
     if (meta.timestamp_basis === "estimated") details.push("Time estimated");
     if (meta.timestamp_basis === "received") details.push("Dell receipt time");
     if (Number.isFinite(meta.score)) details.push(`${meta.category} score ${meta.score.toFixed(2)}`);
@@ -276,6 +278,9 @@ async function loadQueue(offset = 0, preserve = false) {
       : "No imported crops on this page";
     if (byId("queue-filter").value === "priority") {
       byId("queue-status").textContent += " · Training stills only. Fewer reviewed receipts in this third of the frame and Denver hour rank first. Use appearance to identify goats.";
+    }
+    if (byId("queue-split").value === "holdout") {
+      byId("queue-status").textContent += " · Final holdout. Label independently. Keep these images out of model selection.";
     }
     selectCrop();
   } catch {
@@ -521,10 +526,30 @@ function showCoverage(report) {
   }
 }
 
+function showSplits(data) {
+  const body = byId("split-rows");
+  body.replaceChildren();
+  byId("split-support").hidden = !data?.splits;
+  if (!data?.splits) return;
+  function row(label, value) {
+    const tr = body.insertRow();
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = label;
+    tr.append(th);
+    for (const key of Object.keys(splitNames)) tr.insertCell().textContent = value(data.splits[key]);
+  }
+  for (const name of Object.keys(data.goats)) row(name, item => item.named[name]);
+  row("Unknown", item => item.unknown);
+  row("Not a goat", item => item.negative);
+  row("Pending", item => item.pending);
+}
+
 async function loadSummary() {
   try {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
     showConflicts(data);
+    showSplits(data);
     showSceneAudit(data.scenes);
     showCoverage(data.shortcuts);
     const jobs = data.training && Object.entries(data.training)
@@ -554,6 +579,7 @@ async function loadSummary() {
     const gib = (value) => (value / 2**30).toFixed(1);
     byId("storage").textContent = `Images use ${mib(data.used_bytes)} / ${mib(data.quota_bytes)} MiB · ${gib(data.free_bytes)} GiB free · ${gib(data.reserve_bytes)} GiB reserved`;
   } catch {
+    showSplits(null);
     showSceneAudit(null);
     showCoverage(null);
     byId("dataset-status").textContent = "Stale · dataset counts unavailable";

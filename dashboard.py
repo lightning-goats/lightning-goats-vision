@@ -345,7 +345,7 @@ def dispatch(store, method, target, body=b"", tick=0):
             return json_response(200, store.crops.page(
                 query.get("status", [None])[0], int(query.get("offset", ["0"])[0]),
                 query.get("identity", [None])[0], query.get("source", [None])[0],
-                query.get("score", [None])[0]))
+                query.get("score", [None])[0], query.get("split", [None])[0]))
         except ValueError:
             return json_response(400, {"error": "Invalid queue filter"})
     if path.startswith("/api/crops/"):
