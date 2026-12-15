@@ -159,3 +159,47 @@ class ReviewQueueTest(unittest.TestCase):
             with self.store.connect() as db:
                 db.execute("UPDATE scene_reviews SET record=?",(json.dumps(record|change),))
             self.assertEqual(self.get("/api/dataset")["held"],2)
+
+    def test_confirm_duplicate_preserves_reviews_and_rejects_stale_decision(self):
+        meta = self.provenance | dict(origin="instar-snapshot",timestamp_basis="received",
+                                      channel=13,frame_size=[400,300])
+        def add(image,box):
+            key,_ = self.store.crops.add(image,meta | dict(box=box),100000,0)
+            self.store.crops.edit(key,"Nova",0,"2026-01-01T00:00:00Z")
+            return key
+        def submit(pair,chosen):
+            data = dict(ids=pair["ids"],version=pair["version"],chosen=chosen)
+            return dispatch(self.store,"POST","/api/duplicate",json.dumps(data).encode())[0]
+        a = add(self.crop,[0,0,100,100])
+        b = add(self.context,[0,0,50,100])
+        pair, = self.get("/api/dataset")["conflicts"]
+        self.assertEqual(submit(pair,"foreign"),400)
+        self.assertEqual(submit(pair,a),200)
+        self.assertEqual(submit(pair,b),409)
+        self.store = Store(self.store.path)
+        current = self.get("/api/dataset")
+        self.assertEqual((current["held"],current["duplicates"],current["goats"]["Nova"]["verified"]),(0,1,1))
+        saved, = current["confirmed_pairs"]
+        for key in (a,b):
+            crop = self.store.crops.review(key)
+            self.assertEqual(crop["confirmed_pair"]["chosen"],a)
+            self.assertEqual((crop["label"],crop["revision"]),("Nova",1))
+        samples = {s["id"]:s for s in self.store.crops.export()["samples"]}
+        self.assertEqual(samples[b]["duplicate_of"],a)
+        self.assertTrue(samples[a]["training_eligible"])
+        self.assertFalse(samples[b]["training_eligible"])
+        self.assertEqual(submit(saved,None),200)
+        self.assertEqual(submit(pair,b),409)
+        current = self.get("/api/dataset")
+        self.assertEqual(current["held"],2)
+        self.assertEqual(submit(current["conflicts"][0],b),200)
+        self.store.crops.edit(a,"Nova",1,"2026-01-01T00:00:00Z")
+        self.assertEqual(self.get("/api/dataset")["held"],2)
+        self.assertEqual(submit(saved,None),409)
+        latest = self.get("/api/dataset")["conflicts"][0]
+        add(png((45,67,89)),[20,30,130,140])
+        self.assertEqual(submit(latest,b),409)
+        triple, = self.get("/api/dataset")["conflicts"]
+        self.assertNotIn("version",triple)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM duplicate_events").fetchone()[0],3)

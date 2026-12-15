@@ -379,6 +379,11 @@ def dispatch(store, method, target, body=b"", tick=0):
             {"training": training_summary(store.path.parent / "training"), "scenes": scene_audit.summary(store),
              "detector_validation": detector_comparison(store.path.parent / "training"),
              "shortcuts": shortcut_summary(store)})
+    if method == "POST" and path == "/api/duplicate":
+        try:
+            return json_response(*store.crops.choose_duplicate(json.loads(body),utc_now()))
+        except (ValueError,KeyError,TypeError,AttributeError):
+            return json_response(400,{"error":"Invalid duplicate decision"})
     if method == "GET" and path == "/api/crops":
         query = parse_qs(url.query)
         try:

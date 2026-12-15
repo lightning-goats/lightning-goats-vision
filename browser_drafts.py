@@ -186,6 +186,40 @@ def check(folder):
                     "plus four tiles","empty frames flagged untested","0 unmatched boxes"))):
                 raise RuntimeError("Misleading paired validation counts")
             print("Paired detector comparison retained a gain and a loss. Missing negatives marked untested.")
+            key = drafts[0]["source"]
+            with store.connect() as db:
+                received = json.loads(db.execute("SELECT report FROM snapshot_runs WHERE checksum=?",
+                                                  (key,)).fetchone()[0])["received"]
+            ids = set()
+            for i,box in enumerate(([800,200,950,360],[820,220,916,336])):
+                meta = dict(source="approved-recording",session=key,track=str(i+10),captured_utc=received,
+                            origin="instar-snapshot",timestamp_basis="received",channel=13,
+                            frame_size=[1280,720],box=box)
+                item,_ = store.crops.add(png((90,i,40)),meta,100000,0)
+                store.crops.edit(item,"Rowan",0,datetime.now(UTC).isoformat())
+                ids.add(item)
+            def eligible():
+                return {s["id"] for s in store.crops.export()["samples"]
+                        if s["id"] in ids and s["training_eligible"]}
+            request(base+"/refresh","POST",{})
+            ready = "return !!el('conflicts').querySelector('select') && !el('queue-item').disabled"
+            wait_for(lambda:js(ready),"No duplicate selection")
+            selected = js("""
+                const s=el('conflicts').querySelector('select');
+                s.selectedIndex=1;
+                s.dispatchEvent(new Event('change'));
+                s.nextElementSibling.click();
+                return s.value;
+            """)
+            wait_for(lambda:js("return el('conflicts').textContent.includes('Undo duplicate decision')"),
+                     "Pair confirmation failed")
+            if eligible()!={selected}:
+                raise RuntimeError("Incorrect duplicate selection")
+            js("[...el('conflicts').querySelectorAll('button')].find(b=>b.textContent==='Undo duplicate decision').click()")
+            wait_for(lambda:js(ready),"Duplicate undo failed")
+            if eligible() or any(store.crops.review(k)["revision"]!=1 for k in ids):
+                raise RuntimeError("Undo changed labels or retained a duplicate")
+            print("One duplicate selected and then withdrawn. Both original reviews preserved.")
         finally:
             request(base,"DELETE")
 

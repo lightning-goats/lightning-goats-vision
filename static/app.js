@@ -396,6 +396,13 @@ async function changeSegment(action) {
 
 function showConflict() {
   const notice = byId("duplicate-alert");
+  const pair = review?.confirmed_pair;
+  if (pair && pair.ids.includes(selectedCrop) && !heldCrops.has(selectedCrop)) {
+    notice.hidden = false;
+    notice.textContent = pair.chosen === selectedCrop ? "Selected for export over another view. " : "Duplicate view excluded from export. ";
+    notice.append(undoPair(pair));
+    return;
+  }
   notice.hidden = !heldCrops.has(selectedCrop);
   if (!notice.hidden) {
     notice.textContent = "Conflicting identity claims on this frame. Affected crops are excluded until reviewed. ";
@@ -417,16 +424,48 @@ function openForReview(id) {
   byId("review").scrollIntoView();
 }
 
+async function savePair(group,chosen) {
+  if (saving || loadingQueue || disconnected) return;
+  saving = true;
+  controls();
+  const message = byId("pair-result");
+  message.textContent = "Saving duplicate decision…";
+  try {
+    const result = await get("/api/duplicate",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ids:group.ids,version:group.version,chosen}),signal:AbortSignal.timeout(4000)
+    });
+    message.textContent = result.conflict ? "The reviews changed. Check both crops again." :
+      chosen ? "One view selected. Both crop histories preserved." : "Decision undone. Both crops held for review.";
+  } catch {
+    message.textContent = "Save unconfirmed. Check the latest pair before retrying.";
+  } finally {
+    await loadSummary();
+    if (group.ids.includes(selectedCrop)) await refreshReview("Latest saved review");
+    saving = false;
+    controls();
+  }
+}
+
+function undoPair(group) {
+  const button = document.createElement("button");
+  button.textContent = "Undo duplicate decision";
+  button.onclick = () => savePair(group,null);
+  return button;
+}
+
 function showConflicts(data) {
   const panel = byId("conflicts");
   heldCrops = new Set((data.conflicts ?? []).flatMap(item => item.ids));
-  panel.hidden = !data.held;
+  const confirmed = data.confirmed_pairs || [];
+  panel.hidden = !data.held && !confirmed.length;
   panel.replaceChildren();
   showConflict();
-  if (!data.held) return;
-  append("conflicts", "strong", data.held + " crops excluded due to conflicting same-frame reviews");
-  append("conflicts", "p", "Check each target and its context. Correct the name or choose Defer if uncertain.");
-  for (const group of data.conflicts) {
+  if (data.held) {
+    append("conflicts", "strong", data.held + " crops excluded due to conflicting same-frame reviews");
+    append("conflicts", "p", "Check each target and its context. Correct the name or choose Defer if uncertain.");
+  }
+  for (const group of [...data.conflicts,...confirmed]) {
     append("conflicts", "p", group.label + " · " + new Date(group.captured_utc).toLocaleString());
     group.ids.slice(0, 6).forEach((id, i) => {
       const button = document.createElement("button");
@@ -434,10 +473,23 @@ function showConflicts(data) {
       image.loading = "lazy";
       image.alt = "";
       image.src = "/api/crops/" + id + "/image";
-      button.append(image, "Review " + (i + 1));
+      button.append(image, "Review " + (i + 1) + (group.chosen===id ? " · selected" : ""));
       button.addEventListener("click", () => openForReview(id));
       panel.append(button);
     });
+    if (group.chosen) panel.append(undoPair(group));
+    else if (group.version) {
+      const choice = document.createElement("select");
+      choice.setAttribute("aria-label",group.label + " duplicate selection");
+      choice.add(new Option("Same goat? Choose one view…",""));
+      group.ids.forEach((id,i)=>choice.add(new Option("Use crop " + (i+1),id)));
+      const confirm = document.createElement("button");
+      confirm.textContent = "Confirm same goat";
+      confirm.disabled = true;
+      choice.onchange = () => { confirm.disabled = !choice.value; };
+      confirm.onclick = () => { if (choice.value) savePair(group,choice.value); };
+      panel.append(document.createElement("br"),choice,confirm);
+    }
   }
 }
 

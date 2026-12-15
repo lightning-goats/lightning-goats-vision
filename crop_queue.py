@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS batch_edits (
     crop_id TEXT, revision INTEGER, batch_id TEXT NOT NULL,
     PRIMARY KEY(crop_id, revision)
 );
+CREATE TABLE IF NOT EXISTS duplicate_events (
+    event INTEGER PRIMARY KEY, pair TEXT NOT NULL, first_id TEXT NOT NULL,
+    second_id TEXT NOT NULL, chosen TEXT, updated TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS duplicate_history ON duplicate_events(pair,event);
 CREATE INDEX IF NOT EXISTS by_track ON crops (
     json_extract(provenance, '$.source'), json_extract(provenance, '$.session'),
     json_extract(provenance, '$.track')
@@ -122,7 +127,26 @@ def scene_pair(db, first, second):
                 for i,other in enumerate(scene["targets"],1)))
 
 
-def review_groups(samples, labels, db=None):
+def pair_state(db, group):
+    """Only allow a deliberate choice between overlapping same-name camera crops."""
+    if db is None or len(group)!=2 or not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='duplicate_events'").fetchone():
+        return None
+    first,second = sorted(group,key=lambda item:item["id"])
+    a,b = first["provenance"],second["provenance"]
+    if (any(m.get("origin") not in ("instar-manual","instar-snapshot") or
+            m.get("timestamp_basis")!="received" or not m.get("box") for m in (a,b))
+            or a.get("channel") not in (11,12,13) or a["channel"]!=b.get("channel")
+            or not a.get("frame_size") or a["frame_size"]!=b.get("frame_size")
+            or iou(a["box"],b["box"])<=0):
+        return None
+    key = digest([(r["id"],r["label"],r["revision"]) for r in (first,second)])
+    row = db.execute("SELECT event,chosen FROM duplicate_events WHERE pair=? ORDER BY event DESC LIMIT 1",
+                     (key,)).fetchone()
+    return dict(pair=key,version=digest([key,row[0] if row else 0]),chosen=row[1] if row else None)
+
+
+def review_groups(samples, labels, db=None, decisions=None):
     """Separate duplicate views from incompatible claims. Preserve every stored edit."""
     frames = {}
     for item in samples:
@@ -161,7 +185,16 @@ def review_groups(samples, labels, db=None):
                 manual, auto = sorted(group,key=lambda item:item["provenance"]["origin"])
                 duplicates[auto["id"]] = manual["id"]
             else:
-                conflicts.append({"label":name,"captured_utc":timestamp,"ids":ids})
+                conflict = {"label":name,"captured_utc":timestamp,"ids":ids}
+                state = None if ambiguous.intersection(ids) else pair_state(db,group)
+                if state:
+                    conflict.update(state)
+                    if decisions is not None:
+                        decisions.append(conflict)
+                    if state["chosen"] in ids:
+                        duplicates[next(key for key in ids if key!=state["chosen"])] = state["chosen"]
+                        continue
+                conflicts.append(conflict)
     return conflicts, duplicates
 
 
@@ -374,6 +407,10 @@ class CropQueue:
                 "SELECT revision, label, updated FROM crop_events WHERE crop_id = ? "
                 "ORDER BY revision DESC LIMIT 10", (crop_id,))]
             item = review_fields(row)
+            if db.execute("SELECT 1 FROM duplicate_events WHERE first_id=? OR second_id=? LIMIT 1",
+                          (crop_id,crop_id)).fetchone():
+                options = self.frame_choices(db,crop_id)
+                item["confirmed_pair"] = next((p for p in options if p["chosen"] and crop_id in p["ids"]),None)
             role,day = recording_role(item,assignments(db))
             return item | {"history": history, "split": role, "recording_day": day}
 
@@ -395,8 +432,9 @@ class CropQueue:
             db.execute("BEGIN")
             roles = assignments(db)
             used = payload_bytes(db)
-            items = [review_fields(row) for row in db.execute("SELECT id, label, provenance FROM crops")]
-            conflicts, duplicates = review_groups(items, names, db)
+            items = [review_fields(row) for row in db.execute("SELECT id, label, revision, provenance FROM crops")]
+            decisions = []
+            conflicts, duplicates = review_groups(items, names, db,decisions)
             held = {key for group in conflicts for key in group["ids"]}
             for row in items:
                 meta = row["provenance"]
@@ -423,9 +461,37 @@ class CropQueue:
         goats = {name: {"verified": counts[name], "days": len(days[name]),
                         "missing_conditions": sorted(missing[name])} for name in names}
         return {"goats": goats, "splits": support, "initial_target": 200, "recorded": recorded,
+                "confirmed_pairs":[p for p in decisions if p["chosen"]][-12:],
                 "conflicts": conflicts[:12], "held": len(held), "duplicates": len(duplicates),
                 "pending": pending, "synthetic": synthetic, "used_bytes": used,
                 "quota_bytes": quota, "free_bytes": free, "reserve_bytes": reserve}
+
+    def frame_choices(self,db,crop_id):
+        items = [review_fields(row) for row in db.execute("""
+            SELECT id,label,revision,provenance FROM crops WHERE
+            json_extract(provenance,'$.source')='approved-recording' AND
+            json_extract(provenance,'$.session')=(SELECT json_extract(provenance,'$.session')
+                FROM crops WHERE id=?)""",(crop_id,))]
+        options = []
+        review_groups(items,self.labels,db,options)
+        return options
+
+    def choose_duplicate(self, data, updated):
+        if (set(data)!={"ids","version","chosen"} or not isinstance(data["ids"],list)
+                or len(data["ids"])!=2 or not all(isinstance(k,str) for k in data["ids"])
+                or data["chosen"] not in [None,*data["ids"]]):
+            raise ValueError("Invalid pair")
+        ids = sorted(data["ids"])
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for state in self.frame_choices(db,ids[0]):
+                if (sorted(state["ids"])!=ids or state["version"]!=data["version"]
+                        or bool(state["chosen"])==bool(data["chosen"])):
+                    continue
+                db.execute("""INSERT INTO duplicate_events(pair,first_id,second_id,chosen,updated)
+                              VALUES (?,?,?,?,?)""",(state["pair"],*ids,data["chosen"],updated))
+                return 200,{"chosen":data["chosen"]}
+            return 409,{"error":"Pair changed. Reload before choosing."}
 
     def expire_camera_crops(self, days=7):
         """Recycle SQLite pages for unattended proposals that never received a review."""
@@ -540,7 +606,7 @@ class CropQueue:
                                            and sample["id"] not in held and sample["id"] not in duplicates)
             if sample["id"] in duplicates:
                 sample["duplicate_of"] = duplicates[sample["id"]]
-                sample["withheld_reason"] = "Duplicate of reviewed manual crop"
+                sample["withheld_reason"] = "Duplicate of another reviewed crop"
             if sample["id"] in held:
                 sample["withheld_reason"] = "Conflicting identity on the same frame"
         manifest = {"schema": 1, "samples": samples}
