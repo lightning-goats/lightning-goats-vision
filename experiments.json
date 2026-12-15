@@ -3162,5 +3162,41 @@
     "result": "16/30 matches at both 0.40 and 0.30. Zero unmatched boxes at 0.40 and one at 0.30. 2/8 small targets matched and 14/22 larger ones. All six small misses were disjoint from saved detections. One distinct edge crop added to identity review.",
     "decision": "Retain 0.40 for still review. The results are from one selected day and contain repeated encounters.",
     "next": "Collect verified empty scenes and other days before detector adaptation. Check remaining drafts against saved outputs."
+  },
+  {
+    "id": "m2-reviewed-linked-7b9ecd06",
+    "title": "All 14 scene reviews checked and detector misses linked by goat",
+    "timestamp": "2026-12-15T21:02:31Z",
+    "revision": "3384867",
+    "status": "operator-reviewed · training only",
+    "recipe": "Run detector_dataset.py --verify-train and scene_audit.py. Open Detection by goat in the dashboard dataset section.",
+    "input": "14 draft-assisted training scenes, 49 marked animals, 1,539,581 JPEG bytes. Manifest 7b9ecd06. Thirteen CUDA records and one recovered import with unknown backend.",
+    "result": "CUDA matched 22/46 at 0.40 including 2/13 small animals. Among 30 linked observations, Cosmo 3/4, Nova 2/5, Newton 7/9, Rowan 3/6 and Dexter 3/6. Firefox opened the missed Cosmo crop with its saved revision. The separate older import matched 3/3. Paired cutoffs gave 21/41 each. Lowering added one unmatched box.",
+    "decision": "Detector-selected identity crops bias the linked subset. These are detection counts only. Retain 0.40. All 156 tests passed in both project environments.",
+    "next": "Collect different sessions and empty scenes. Confirm independent validation before release."
+  },
+  {
+    "id": "m3-repeated-manual-533fc7ff",
+    "title": "Repeated manual crop resolved and reviewed archive refreshed",
+    "timestamp": "2026-12-15T21:01:05Z",
+    "revision": "e202afb",
+    "status": "reviewed training export",
+    "recipe": "Run reviewed_dataset.py --extract --backup with the local day plan and shortcut_audit.py on the result.",
+    "input": "Export 533fc7ff. One nested hand selection repeated the same name as the current approved whole-scene target.",
+    "result": "Three duplicate reviews retained in history and excluded from counts. Zero unresolved conflicts. 57 named examples and one Unknown archived. 56 named inputs after repeated-view exclusion. Only one of 54 camera observations was in the right third.",
+    "decision": "Retain both manual revisions and count the exact current scene target once. Ambiguous or conflicting claims stay held.",
+    "next": "Measure coverage again after additional recording days."
+  },
+  {
+    "id": "m4-merge-operator-confirmed",
+    "title": "Recheck entry merges with corrected annotations",
+    "timestamp": "2026-12-15T21:00:26Z",
+    "revision": "70aca0c",
+    "status": "operator-reviewed geometry · simulated identity evidence",
+    "recipe": "Run both merge_audit.py commands in M4.md with --reviewed.",
+    "input": "All ten paired receipts now reviewed. Annotation sets 3a9f9364 and 7e02e44d. 27 correlated outputs.",
+    "result": "Four outputs still covered two marked animals. The alternate view flagged one output on one scene. Three on the other scene remained unflagged. None of the other 23 outputs triggered a warning.",
+    "decision": "Keep cross-view checks offline. Identical geometric outcomes after review strengthen the case for treating a merged entry as unresolved.",
+    "next": "Test further visual cues on new independent scenes."
   }
 ]
