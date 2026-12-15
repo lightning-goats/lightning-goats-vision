@@ -63,6 +63,10 @@ version. It is explicitly ineligible for training.
 
 ## Running dashboard on the Dell
 
+The separate [OBS statistics reader](M1.md#read-existing-obs-counters-on-the-dell)
+supplies **Broadcast health** with rolling rendering, encoding and
+network counters. The dashboard remains usable when the reader is absent.
+
 The Dell currently runs the dashboard as the user service
 `lightning-goats-vision-dashboard.service`. Inspect with
 `systemctl --user status lightning-goats-vision-dashboard.service`

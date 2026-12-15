@@ -1,0 +1,2 @@
+# Optional local telemetry daemon. websockets is BSD-3-Clause.
+websockets==15.0.1

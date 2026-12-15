@@ -458,6 +458,29 @@ async function loadSummary() {
 }
 
 let throttleCount;
+async function loadBroadcast() {
+  const notice = byId("obs-measurement");
+  const list = byId("obs-counters");
+  try {
+    const {data} = await get("/api/broadcast", {signal: AbortSignal.timeout(2500)});
+    list.replaceChildren();
+    const stamp = data.updated ? " · " + new Date(data.updated).toLocaleTimeString() : "";
+    if (data.state !== "streaming") {
+      notice.textContent = "OBS counters · " + data.state + stamp;
+      return;
+    }
+    notice.textContent = `Streaming · ${data.fps.toFixed(2)} fps · ${data.render_ms.toFixed(2)} ms average render time · last ${data.duration_s.toFixed(1)} s` + stamp;
+    for (const [key, title] of [["rendering_lag", "Rendering lag"], ["encoding_lag", "Encoding lag"],
+                                ["network_drops", "Network drops"]]) {
+      const value = data.metrics[key];
+      append("obs-counters", "li", `${title} · ${value.count} / ${value.total} frames · ${(100 * value.count / value.total).toFixed(3)}%`);
+    }
+  } catch {
+    list.replaceChildren();
+    notice.textContent = "Stale · OBS counters unavailable";
+  }
+}
+
 async function loadCamera() {
   const status = byId("camera-status");
   const storage = byId("camera-storage");
@@ -630,6 +653,14 @@ window.addEventListener("hashchange", showExperiment);
 loadProject().catch(() => { byId("summary").textContent = "Project record unavailable"; });
 loadSummary();
 loadCamera();
+loadBroadcast();
+setInterval(() => { if (!document.hidden) loadBroadcast(); }, 10000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    byId("obs-counters").replaceChildren();
+    byId("obs-measurement").textContent = "Checking OBS statistics…";
+  } else loadBroadcast();
+});
 setInterval(() => {
   if (!document.hidden) {
     loadSummary();

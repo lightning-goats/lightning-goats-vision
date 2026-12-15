@@ -1,0 +1,19 @@
+[Unit]
+Description=Read existing local OBS counters for Lightning Goats Vision
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=%h/lightning-goats-vision
+ExecStart=/usr/bin/python3 obs_stats.py --watch
+Restart=on-failure
+RestartSec=30
+Nice=15
+CPUQuota=10%
+MemoryMax=80M
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target
