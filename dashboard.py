@@ -249,6 +249,11 @@ def dispatch(store, method, target, body=b"", tick=0):
             return json_response(503, {"error": "Image processing busy. Try again."})
         try:
             name = path.removeprefix("/api/stills/")
+            if name.endswith("/scene"):
+                edit = json.loads(body) if method == "POST" else None
+                if method == "POST" and not isinstance(edit, dict):
+                    raise ValueError("Invalid scene")
+                return json_response(*snapshot_archive.scene(store, name[:-6], edit))
             if method == "GET":
                 return 200, "image/jpeg", snapshot_archive.review_image(store, name)
             selection = json.loads(body)

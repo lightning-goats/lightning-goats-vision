@@ -70,6 +70,17 @@
 <fieldset id="still-conditions"><legend>Conditions in this crop (optional)</legend></fieldset>
 <div class="actions"><button id="still-add" disabled>Open crop for review</button>
 <button id="still-reset" disabled>Clear selection</button></div>
+<details id="scene-editor"><summary>Mark every visible goat for detector evaluation</summary>
+<p>Draw around each visible body, including partial views. Add each box, then save the full set. Skip uncertain scenes. Identity labels are separate.</p>
+<p id="scene-state" role="status"></p>
+<div class="actions">
+<button id="scene-add" disabled>Add box</button>
+<button id="scene-undo" disabled>Remove last box</button>
+<button id="scene-save" disabled>Save all boxes</button>
+<button id="scene-empty" disabled>Confirm no goats visible</button>
+<button id="scene-clear" disabled>Withdraw scene review</button>
+<button id="scene-reload" disabled>Discard edits and reload</button>
+</div></details>
 </details></section>
 <section id="dataset"><h2>Verified examples</h2>
 <p id="training-status">Checking local training jobs…</p>

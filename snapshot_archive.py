@@ -111,3 +111,60 @@ def review_image(store, filename, selection=None, *, proposed=False):
     if item is None or item["provenance"]["session"] != meta["session"]:
         raise ValueError("Crop already exists on another frame")
     return {"id": crop_id, "added": added}
+
+
+def scene(store, filename, edit=None):
+    """Save complete visible extents separately from identity crops and detector suggestions."""
+    import shutil
+    from PIL import Image
+    from regions import iou
+
+    if not SNAPSHOT.fullmatch(filename):
+        raise FileNotFoundError
+    root = store.path.parent
+    path = root / "recordings" / "instar" / filename
+    info = describe(path, cutoff(root))
+    if not info:
+        raise FileNotFoundError
+    with path.open("rb") as source:
+        raw = source.read(MAX_JPEG + 1)
+    if len(raw) > MAX_JPEG or sha256(raw).hexdigest() != info["session"]:
+        raise FileNotFoundError
+    with Image.open(BytesIO(raw), formats=["JPEG"]) as image:
+        if image.width * image.height > 4_000_000:
+            raise ValueError("Oversized image")
+        size = image.size
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE" if edit is not None else "BEGIN")
+        db.execute("""CREATE TABLE IF NOT EXISTS scene_reviews (
+            session TEXT, revision INTEGER, record TEXT NOT NULL, PRIMARY KEY(session,revision))""")
+        row = db.execute("SELECT record FROM scene_reviews WHERE session=? ORDER BY revision DESC LIMIT 1",
+                         (info["session"],)).fetchone()
+        current = json.loads(row[0]) if row else {"revision": 0, "boxes": [], "state": "unreviewed"}
+        if edit is None:
+            return 200, current
+        if not isinstance(edit, dict) or set(edit) != {"revision", "boxes", "state"} or type(edit["revision"]) is not int:
+            raise ValueError("Invalid scene")
+        if edit["revision"] != current["revision"]:
+            return 409, {"error": "Scene changed. Reload before editing."}
+        boxes = edit["boxes"]
+        if (not isinstance(boxes, list) or len(boxes) > 8 or
+                edit["state"] not in (("complete",) if boxes else ("empty", "unreviewed"))):
+            raise ValueError("Invalid scene state")
+        targets = []
+        for rect in boxes:
+            if (not isinstance(rect, list) or len(rect) != 4 or
+                    any(type(n) is not int or not 0 <= n <= 10000 for n in rect)):
+                raise ValueError("Invalid scene rectangle")
+            box = [round(n * edge / 10000) for n, edge in zip(rect, size * 2)]
+            if min(box[2]-box[0], box[3]-box[1]) < 12 or any(iou(box, old) >= .90 for old in targets):
+                raise ValueError("Small or duplicate rectangle")
+            targets.append(box)
+        if shutil.disk_usage(root).free < store.config.get("reserve_bytes", DEFAULT_RESERVE) + 65536:
+            raise ValueError("Crop collection storage limit reached")
+        record = {**edit, "source": info["session"], "received": info["received"], "frame_size": size,
+                  "targets": targets, "revision": current["revision"]+1,
+                  "kind": "operator scene review", "updated": datetime.now(UTC).isoformat()}
+        db.execute("INSERT INTO scene_reviews VALUES (?,?,?)",
+                   (info["session"], record["revision"], json.dumps(record)))
+        return 200, record

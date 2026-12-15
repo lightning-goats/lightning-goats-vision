@@ -102,3 +102,27 @@ class StillArchiveTest(TestCase):
         self.path.symlink_to(old)
         self.assertEqual(self.post(self.selection)[0], 404)
         self.assertFalse(self.store.crops.page())
+
+    def test_scene_empty_complete_conflict_and_withdraw(self):
+        self.route += "/scene"
+        self.assertEqual(json.loads(dispatch(self.store, "GET", self.route)[2])["state"], "unreviewed")
+        edit = {"revision": 0, "state": "complete", "boxes": [self.selection["box"]]}
+        for invalid in (None, {**edit, "boxes": []}, {**edit, "state": "empty"},
+                        {**edit, "boxes": edit["boxes"]*2}, {**edit, "revision": False},
+                        {**edit, "boxes": [[10, 10, 11, 11]]}):
+            self.assertEqual(self.post(invalid)[0], 400)
+        code, result = self.post(edit)
+        self.assertEqual(code, 200)
+        self.assertEqual(result["targets"], [[40, 45, 440, 270]])
+        self.assertEqual(self.post(edit)[0], 409)
+        self.assertEqual(json.loads(dispatch(self.store, "GET", self.route)[2]), result)
+        for revision, state in enumerate(("empty", "unreviewed"), 1):
+            code, result = self.post({"revision": revision, "state": state, "boxes": []})
+            self.assertEqual(code, 200)
+            self.assertEqual(result["revision"], revision+1)
+            self.assertEqual(result["state"], state)
+        self.assertFalse(self.store.crops.page())
+        self.path.write_bytes(b"modified")
+        self.assertEqual(dispatch(self.store, "GET", self.route)[0], 404)
+        self.route = "/api/stills/" + self.frame(self.now-timedelta(days=8)).name + "/scene"
+        self.assertEqual(self.post(edit)[0], 404)

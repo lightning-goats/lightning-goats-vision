@@ -15,6 +15,10 @@
   let source;
   let drag;
   let box;
+  let scene;
+  let dirty = false;
+  const editor = byId("scene-editor");
+  const normalized = () => box.map((n, i) => Math.round(n * 10000 / (i % 2 ? canvas.height : canvas.width)));
   const endpoint = () => "/api/stills/" + encodeURIComponent(select.value);
 
   for (const name of ["near", "far", "side", "front", "shadow", "group", "partial", "feeding"]) {
@@ -27,6 +31,15 @@
   }
 
   function buttons() {
+    const locked = busy || !scene || !source || !!drag;
+    byId("scene-add").disabled = locked || !box || scene.boxes.length >= 8;
+    byId("scene-undo").disabled = locked || !scene.boxes.length;
+    byId("scene-save").disabled = locked || !!box || !dirty || !scene.boxes.length;
+    byId("scene-empty").disabled = locked || !!box || !!scene.boxes.length || scene.state === "empty";
+    byId("scene-clear").disabled = locked || dirty || scene.state === "unreviewed";
+    byId("scene-reload").disabled = busy || !source;
+    byId("scene-state").textContent = !scene ? (source ? "Scene review unavailable. Reload to retry." : "Open a saved image to review.") :
+      (dirty ? "Unsaved" : scene.state + " · revision " + scene.revision) + " · " + scene.boxes.length + " boxes";
     byId("still-newer").disabled = busy || !canGoBack;
     byId("still-older").disabled = busy || !more;
     byId("still-refresh").disabled = busy;
@@ -34,11 +47,22 @@
     conditions.disabled = busy || !source;
     byId("still-add").disabled = busy || !box || !!drag;
     byId("still-reset").disabled = busy || !box;
+    if (dirty || drag) {
+      for (const control of [select, byId("still-newer"), byId("still-older"), byId("still-refresh")]) control.disabled = true;
+    }
   }
 
   function draw() {
     if (!source) return;
     ctx.drawImage(source, 0, 0);
+    if (scene && editor.open) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#28f5d1";
+      for (const [x, y, r, b] of scene.boxes) {
+        ctx.strokeRect(x * canvas.width / 10000, y * canvas.height / 10000,
+          (r-x) * canvas.width / 10000, (b-y) * canvas.height / 10000);
+      }
+    }
     if (!box) return;
     const [x, y, right, bottom] = box;
     for (const [width, color] of [[5, "#12241b"], [2, "#ffdf71"]]) {
@@ -59,7 +83,8 @@
     if (busy) return;
     busy = true;
     canvas.hidden = true;
-    source = undefined;
+    source = scene = undefined;
+    dirty = false;
     reset();
     message.textContent = "Loading saved still…";
     try {
@@ -79,6 +104,11 @@
       const image = new Image();
       image.src = endpoint();
       await image.decode();
+      try {
+        scene = (await get(endpoint() + "/scene", {signal: AbortSignal.timeout(4000)})).data;
+      } catch {
+        scene = undefined;
+      }
       source = image;
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
@@ -157,6 +187,48 @@
       buttons();
     }
   });
+
+  editor.addEventListener("toggle", draw);
+  byId("scene-add").onclick = () => {
+    scene.boxes.push(normalized());
+    dirty = true;
+    reset();
+  };
+  byId("scene-undo").onclick = () => {
+    scene.boxes.pop();
+    dirty = true;
+    reset();
+  };
+  byId("scene-reload").onclick = () => load();
+  async function saveScene(state) {
+    if (busy || !source || !scene) return;
+    busy = true;
+    buttons();
+    try {
+      const response = await fetch(endpoint() + "/scene", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({revision: scene.revision, boxes: state === "complete" ? scene.boxes : [], state}),
+        signal: AbortSignal.timeout(5000),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        message.textContent = data.error;
+        return;
+      }
+      scene = data;
+      dirty = false;
+      reset();
+      message.textContent = "Scene saved. Identity reviews are unchanged.";
+    } catch {
+      message.textContent = "Save unconfirmed. Reload the scene to verify.";
+    } finally {
+      busy = false;
+      buttons();
+    }
+  }
+  byId("scene-save").onclick = () => saveScene("complete");
+  byId("scene-empty").onclick = () => saveScene("empty");
+  byId("scene-clear").onclick = () => saveScene("unreviewed");
 
   byId("still-refresh").addEventListener("click", () => load(0));
   byId("still-newer").addEventListener("click", () => load(previous));
