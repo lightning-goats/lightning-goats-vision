@@ -12,6 +12,7 @@ from statistics import mean
 from zoneinfo import ZoneInfo
 
 from dashboard import ROOT, Store
+from crop_queue import training_reviews
 from recognition import NAMES, digest, split_membership
 from reviewed_dataset import save
 
@@ -80,12 +81,16 @@ def audit(store, manifest, similarity):
             or similarity["dataset_version"] != version or similarity["final"]):
         raise ValueError("Expected the matching reviewed export and non-final similarity report")
     train = split_membership(manifest)["train"]
+    expected = digest(sorted((s["id"],s["revision"],s["label"],s["session"],s["captured_utc"],s["track"])
+                             for s in train))
     samples = [s for s in train if s["label"] in NAMES and s["id"] not in similarity["repeated_training"]]
     zone = ZoneInfo(manifest["timezone"])
     observations = []
     receipts = []
     with store.connect() as db:
         db.execute("BEGIN")
+        if training_reviews(db,NAMES,manifest["timezone"]) != expected:
+            raise ValueError("Review changed. Refresh the export")
         for sample in sorted(samples,key=lambda s:(s["captured_utc"],s["id"]),reverse=True):
             if len(observations) >= LIMIT:
                 break
@@ -114,7 +119,7 @@ def audit(store, manifest, similarity):
             observations.append(dict(label=sample["label"], day=sample["day"], hour=stamp.hour,
                 camera=(meta["channel"],w,h),session=sample["session"],center=center,
                 third=("left","middle","right")[int(3*center[0])],surroundings=surroundings(raw,meta)))
-    return {"dataset_version":version, "generated":datetime.now(UTC).isoformat(),
+    return {"dataset_version":version, "generated":datetime.now(UTC).isoformat(), "training_reviews":expected,
             "latest_review":max((s["reviewed_utc"] for s in train),default=None), "input_digest":digest(receipts), "timezone":manifest["timezone"],
             "eligible_named":len(samples),"limit":LIMIT, **measure(observations)}
 

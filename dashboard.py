@@ -14,7 +14,7 @@ from threading import Thread
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
+from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE, training_reviews
 from identity import IdentityGate, Observation
 from host_pressure import broadcast_state, cpu_state
 from broadcast_window import public_stats
@@ -57,9 +57,9 @@ def shortcut_summary(store):
             hours = [hour for hour in range(24) if count(record["hours"].get(str(hour),0))]
             rows.append({"name":name,"thirds":thirds,"hours":hours})
         with store.connect() as db:
-            newer = db.execute("""SELECT 1 FROM crops WHERE revision>0 AND
-                json_extract(provenance,'$.source')='approved-recording'
-                AND updated>? LIMIT 1""",(report["latest_review"] or "",)).fetchone()
+            db.execute("BEGIN")
+            current = training_reviews(db,NAMES,report.get("timezone","America/Denver"))
+            newer = current is None or current != report.get("training_reviews")
         return {"version":report["dataset_version"][:8], "samples":count(report["samples"]),
                 "days":count(report["days"]),"sessions":count(report["sessions"]),
                 "newer_reviews":bool(newer),"rows":rows}

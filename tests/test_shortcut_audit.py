@@ -70,3 +70,51 @@ class ShortcutTest(TestCase):
             self.assertTrue(shortcut_summary(store)["newer_reviews"])
             with self.assertRaisesRegex(ValueError,"Review changed"):
                 audit(store,manifest,report)
+
+    def test_membership_changes_and_equal_timestamps(self):
+        with TemporaryDirectory() as folder:
+            store = Store(Path(folder)/"db")
+            days = {"2026-12-15":"train","2026-12-16":"validation","2026-12-17":"holdout"}
+            stamp = "2026-12-15T18:00:00Z"
+            def add(i,session,day):
+                meta = dict(source="approved-recording",session=session,track=str(i),
+                            captured_utc=day+"T18:00:00Z")
+                key,_ = store.crops.add(png((i,30,60)),meta,100000,0)
+                store.crops.edit(key,"Nova",0,stamp)
+                return key
+            keep = add(1,"single","2026-12-15")
+            add(2,"pair","2026-12-15")
+            validation = add(3,"validation","2026-12-16")
+            held = add(4,"held","2026-12-17")
+            def refresh():
+                data = snapshot(store,days,"America/Denver")
+                similarity = dict(dataset_version=data["dataset_version"],final=False,repeated_training={})
+                result = audit(store,data,similarity)
+                save(Path(folder)/"shortcut-summary.json",result)
+                return data,similarity
+            def stale():
+                return shortcut_summary(store)["newer_reviews"]
+            data,similarity = refresh()
+            self.assertFalse(stale())
+            for key in (held,validation):
+                store.crops.edit(key,"Dexter",1,"2026-12-19T00:00:00Z")
+            self.assertFalse(stale())
+            other = add(5,"pair","2026-12-15")
+            self.assertTrue(stale())
+            with self.assertRaisesRegex(ValueError,"Review changed"):
+                audit(store,data,similarity)
+            refresh()
+            self.assertFalse(stale())
+            store.crops.edit(other,"Defer",1,stamp)
+            self.assertTrue(stale())
+            refresh()
+            self.assertFalse(stale())
+            store.crops.edit(keep,"Nova",1,stamp)
+            self.assertTrue(stale())
+            refresh()
+            store.crops.edit(keep,None,2,stamp,undo=True)
+            self.assertTrue(stale())
+            refresh()
+            with store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind='day' AND identifier='2026-12-15'")
+            self.assertTrue(stale())

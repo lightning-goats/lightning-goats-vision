@@ -58,12 +58,12 @@ def assignments(db):
         "SELECT kind,identifier,split FROM dataset_roles")}
 
 
-def recording_role(item, roles):
+def recording_role(item, roles, timezone="America/Denver"):
     """Match the Denver export calendar. Never infer a role from a day alone."""
     meta = item["provenance"]
     if meta["source"] != "approved-recording":
         return None, None
-    day = datetime.fromisoformat(meta["captured_utc"]).astimezone(ZoneInfo("America/Denver")).date().isoformat()
+    day = datetime.fromisoformat(meta["captured_utc"]).astimezone(ZoneInfo(timezone)).date().isoformat()
     session = meta["session"]
     split = roles.get(("session",session))
     group = meta.get("related_group", digest([session,meta["track"]]))
@@ -163,6 +163,24 @@ def review_groups(samples, labels, db=None):
             else:
                 conflicts.append({"label":name,"captured_utc":timestamp,"ids":ids})
     return conflicts, duplicates
+
+
+def training_reviews(db, names, timezone="America/Denver"):
+    """Fingerprint eligible training reviews without opening any crop or context image."""
+    roles = assignments(db)
+    if not roles:
+        return None
+    items = [review_fields(row) for row in db.execute("""
+        SELECT id, label, revision, provenance FROM crops JOIN dataset_roles
+        ON kind='session' AND split='train' AND identifier=json_extract(provenance,'$.session')
+        WHERE label IS NOT NULL AND label<>'Defer'
+          AND json_extract(provenance,'$.source')='approved-recording' ORDER BY id""")]
+    conflicts,duplicates = review_groups(items,names,db)
+    excluded = set(duplicates) | {key for group in conflicts for key in group["ids"]}
+    return digest([(item["id"],item["revision"],item["label"],item["provenance"]["session"],
+                    item["provenance"]["captured_utc"],item["provenance"]["track"])
+                   for item in items if item["id"] not in excluded
+                   and recording_role(item,roles,timezone)[0]=="train"])
 
 
 def validate_png(image, byte_limit, edge_limit):

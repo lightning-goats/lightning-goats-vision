@@ -525,7 +525,7 @@ function showCoverage(report) {
   if (!report) return;
   byId("coverage-note").textContent = "Training export " + report.version + " · " +
     report.samples + " named camera crops · " + report.sessions + " receipts · days " + report.days +
-    (report.newer_reviews ? " · Newer reviews available. This snapshot predates them." : "");
+    (report.newer_reviews ? " · Training inputs changed or could not be verified. Refresh the export." : "");
   for (const entry of report.rows) {
     const row = append("coverage-rows", "tr", "");
     const name = document.createElement("th");
