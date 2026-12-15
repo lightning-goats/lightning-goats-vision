@@ -1515,5 +1515,17 @@
     "result": "The initial validation-only run rejected extra holdout vectors. After excluding them, 0.98 still named Nova. With 0.60 and 0.99 the sequence was Nova, abstain, Nova, off. Restored checksum a68696808a4f. All 137 tests passed in each project environment including stale commands, changed manifests and damaged archives.",
     "decision": "Offline rollback verified. No model selected on the Dell. Synthetic thresholds demonstrate recovery only. No deployment or OBS changes.",
     "next": "Verify rollback against a reviewed validation candidate when independent days are available. Rehearse actual scene rollback before public activation."
+  },
+  {
+    "id": "m5-score-replay",
+    "title": "Optional support totals during synthetic crossings",
+    "timestamp": "2026-12-15T20:37:09Z",
+    "status": "private Firefox simulation",
+    "recipe": "python3 browser_zones.py --save-examples and python3 -m unittest discover -s tests -q",
+    "revision": "8bcf488",
+    "input": "512 × 288 and 1920 × 1080. Two crossing tracks over 21 frames per size, five synthetic mappings and three local server terminations.",
+    "result": "42/42 names and correctly bound totals at each size. The narrow gap retained Nova alone with no reserved pixels occupied. Empty snapshots, track reuse, expired totals, explicit zero, missing values, source loss, epoch reset and reversed score revisions passed. Shutdown cleared in 577 ms without scores, 590 and 568 ms with scores. 138 tests passed in both environments.",
+    "decision": "Initial replay wrongly expected an old revision to restore cleared totals. Fixed the fixture to send a fresh revision. Screenshot extraction needed an explicit canvas query. Both reruns passed. Real output ignores scores.",
+    "next": "Check OBS preview readability separately. Live scores require an agreed rule, common start date and five reconciled upstream totals."
   }
 ]

@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-15T20:33:53+00:00",
-  "summary": "137 tests passed · offline model rollback rehearsed · no public labels",
+  "updated": "2026-12-15T20:37:24+00:00",
+  "summary": "138 tests passed · optional scores tested in private Firefox replay · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
@@ -10,7 +10,7 @@
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
-    "M8 · Optional wallet scores are hidden. The payment service must supply verified per-goat totals. Name-only release can proceed independently."
+    "M8 · Both sizes retained all 42 names and matched synthetic scores in crossing replay. No verified upstream totals, agreed start date or OBS preview yet."
   ],
   "health": [
     "Measured · OBS 32.2.0 with NVIDIA NVENC H.264 at 1920 × 1080 and 30 fps.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Test optional score placement with synthetic crossings and mobile layouts. Verify rollback with a reviewed candidate once independent validation days are available."
+  "next": "Audit new training views and scene coverage. Verify held-out recognition and model recovery after independent validation sessions are available."
 }
