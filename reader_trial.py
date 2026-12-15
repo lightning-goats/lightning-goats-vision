@@ -134,6 +134,7 @@ def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
                     raise StopTrial(consumer.error)
                 consumer.checked = time.monotonic()
                 if phase_name == "reader" and i == 0:
+                    consumer.until = start + seconds
                     consumer.enabled.set()
                 if phase_name == "reader" and i == seconds//2:
                     consumer.enabled.clear()
@@ -142,7 +143,7 @@ def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
     return window(rows[initial:])
 
 
-def trial(seconds, report, hz=None):
+def trial(seconds, report, hz=None, track=False):
     available()
     if defer_reason(max_wait=30, quiet_seconds=3, margin=2):
         raise StopTrial("Thermal deferral")
@@ -154,7 +155,7 @@ def trial(seconds, report, hz=None):
         consumer = None
         if hz:
             from shadow_detection import Consumer
-            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz)
+            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz, track=track)
             consumer.checked = time.monotonic()
             detector_thread = threading.Thread(target=consumer.run, daemon=True)
             detector_thread.start()
@@ -200,13 +201,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=(30, 60, 120), default=30)
     parser.add_argument("--detect-hz", type=int, choices=(1, 2, 5), help="Private CUDA inference trial")
+    parser.add_argument("--track", action="store_true", help="Measure anonymous motion associations")
     args = parser.parse_args()
+    if args.track and not args.detect_hz:
+        parser.error("--track requires --detect-hz")
     stamp = datetime.now(UTC)
     path = LOCAL / stamp.strftime("reader-%Y%m%dT%H%M%SZ.json")
     report = {"started": stamp.isoformat(), "seconds": args.seconds, "samples": [], "status": "interrupted"}
     print(path, flush=True)
     try:
-        trial(args.seconds, report, args.detect_hz)
+        trial(args.seconds, report, args.detect_hz, args.track)
         report["status"] = "measured"
     except StopTrial as reason:
         report["status"] = str(reason)

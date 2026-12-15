@@ -12,7 +12,7 @@ class ShadowTest(unittest.TestCase):
         self.worker = Consumer(self.feed, None, 1)
         self.worker.checked = 10
         self.model = Mock()
-        self.model.detect.return_value = [1, 2]
+        self.model.detect.return_value = [Mock(score=.3), Mock(score=.4)]
         self.feed.accept(Mock(), 10, 0)
 
     @patch("shadow_detection.collection_allowed", return_value=True)
@@ -21,6 +21,8 @@ class ShadowTest(unittest.TestCase):
             self.worker.process(self.model)
             self.worker.process(self.model)
         self.model.detect.assert_called_once()
+        self.assertEqual(self.worker.records[0]["proposals"], 1)
+        self.assertEqual(self.worker.records[0]["at_20"], 2)
         self.assertEqual(self.worker.summary()["frames_with_proposals"], 1)
         self.feed.accept(Mock(), 10.3, .3)
         with patch("shadow_detection.time.monotonic", side_effect=[10.6, 10.6]):
@@ -39,3 +41,16 @@ class ShadowTest(unittest.TestCase):
                 patch("shadow_detection.time.monotonic", return_value=14), self.assertRaises(StopTrial):
             self.worker.process(self.model)
         self.model.detect.assert_not_called()
+
+    @patch("shadow_detection.collection_allowed", return_value=True)
+    def test_private_motion_continuity_and_late_reset(self, _):
+        worker = Consumer(self.feed, None, 5, track=True)
+        worker.checked = 10.
+        self.model.detect.return_value = [Mock(score=.5, box=(1, 2, 14, 18))]
+        for stamp in (10, 10.2, 10.6):
+            if stamp > 10:
+                self.feed.accept(Mock(), stamp, stamp-10)
+            with patch("shadow_detection.time.monotonic", return_value=stamp):
+                worker.process(self.model)
+        self.assertEqual([r["tracks"][0]["id"] for r in worker.records], [1, 1, 2])
+        self.assertEqual(set(worker.records[-1]["tracks"][0]), {"id", "blocked"})

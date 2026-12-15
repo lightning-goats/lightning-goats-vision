@@ -1,15 +1,17 @@
 """Bounded private CUDA consumer. No renderer, identities, image files or camera controls."""
 
 import math
+from statistics import median
 import threading
 import time
 
 from profile_trial import StopTrial
+from tracking import Detection, Tracker
 from vision_control import collection_allowed
 
 
 class Consumer:
-    def __init__(self, feed, model_path, hz):
+    def __init__(self, feed, model_path, hz, *, track=False):
         if hz not in (1, 2, 5):
             raise ValueError("Unsupported rate")
         self.feed = feed
@@ -25,6 +27,10 @@ class Consumer:
         self.trace = None
         self.load_ms = None
         self.skipped = 0
+        self.tracker = Tracker() if track else None
+        self.tick = 0
+        self.previous_stamp = None
+        self.until = 0
 
     def check(self):
         if self.feed.stop.is_set() or self.feed.error or not collection_allowed():
@@ -42,12 +48,25 @@ class Consumer:
             self.skipped += 1
             return
         self.last = seq
-        boxes = detector.detect(frame.to_image(), threshold=.40)
+        # Compare thresholds on identical frames with a single model call.
+        candidates = detector.detect(frame.to_image(), threshold=.20)
+        boxes = [p for p in candidates if p.score >= .40]
         end = time.monotonic()
         age = end-stamp
-        self.records.append({"frame": seq, "elapsed_ms": round((end-start)*1000, 2),
-                             "age_ms": round(age*1000, 2), "expired": age > .65,
-                             "proposals": len(boxes) if age <= .65 else 0})
+        record = {"frame": seq, "elapsed_ms": round((end-start)*1000, 2),
+                  "age_ms": round(age*1000, 2), "expired": age > .65,
+                  "at_20": len(candidates) if age <= .65 else 0,
+                  "proposals": len(boxes) if age <= .65 else 0}
+        if self.tracker is not None:
+            # A feed is never reused after a disconnect. Skip an update number
+            # to reset motion if a pass expires or an observation was missed.
+            gap = self.previous_stamp is not None and stamp-self.previous_stamp > 1.5/self.hz
+            self.tick += 2 if gap or record["expired"] else 1
+            self.previous_stamp = stamp
+            items = [] if record["expired"] else [Detection(p.box) for p in boxes]
+            tracks = self.tracker.step("private", self.tick, items)
+            record["tracks"] = [{"id": t.track, "blocked": t.obstructed} for t in tracks]
+        self.records.append(record)
         if age > .65:
             self.interval = min(2., self.interval*2)
             if len(self.records) >= 2 and self.records[-2]["expired"]:
@@ -67,6 +86,8 @@ class Consumer:
                 self.check()
             while self.enabled.is_set() and not self.feed.stop.is_set():
                 start = time.monotonic()
+                if start >= self.until:
+                    break
                 self.process(detector)
                 self.feed.stop.wait(max(0, self.interval-(time.monotonic()-start)))
         except Exception as error:
@@ -80,5 +101,7 @@ class Consumer:
                 "samples": len(ages), "stale_inputs": self.skipped,
                 "expired": sum(r["expired"] for r in self.records),
                 "frames_with_proposals": sum(r["proposals"] > 0 for r in self.records),
-                "median_ms": ages[(len(ages)-1)//2] if ages else None,
+                "frames_at_20": sum(r["at_20"] > 0 for r in self.records),
+                "tracking": self.tracker is not None,
+                "median_ms": median(ages) if ages else None,
                 "p95_ms": ages[math.ceil(.95*len(ages))-1] if ages else None}
