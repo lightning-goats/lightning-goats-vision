@@ -441,6 +441,7 @@ function showSceneAudit(audit) {
   byId("scene-audit").textContent = !audit ? "Scene results unavailable" : !audit.scored
     ? "No scored scenes yet. A saved whole-scene review, assigned training day and session, and saved predictions are required."
     : audit.scored + " operator-reviewed training scenes · " + audit.assisted + " draft-assisted · one match per goat at 50% IoU · unmatched boxes include partial detections.";
+  if (audit?.missing_boxes) byId("scene-audit").textContent += " Skipped " + audit.missing_boxes + " scenes with incomplete detection records."
   for (const row of audit?.runs || []) {
     const pair = row.paired_baseline;
     const item = append("scene-results", "li",
@@ -452,6 +453,21 @@ function showSceneAudit(audit) {
                           : " · no empty scenes tested");
     if (pair) item.append(" · same scenes at " + pair.threshold.toFixed(2) +
       " had " + pair.hits + " matches and " + pair.unmatched + " unmatched boxes");
+    if (row.coverage) {
+      const details = document.createElement("details");
+      const title = document.createElement("summary");
+      title.textContent = "Matches by position and size · " + row.sized_frames + " scenes with dimensions";
+      details.append(title);
+      for (const [key, label] of Object.entries({left:"Left", middle:"Middle", right:"Right",
+          upper:"Top third", lower:"Below top third", small:"Under 1% of frame", larger:"1% or more"})) {
+        const c = row.coverage[key];
+        const line = document.createElement("div");
+        line.textContent = label + (c.targets ? " · " + c.hits + "/" + c.targets +
+          " matched in " + c.frames + " scenes" : " · no marked goats");
+        details.append(line);
+      }
+      item.append(details);
+    }
   }
 }
 

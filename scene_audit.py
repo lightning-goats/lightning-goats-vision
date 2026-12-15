@@ -30,10 +30,37 @@ def scores(targets, detections):
             "possible_merges": sum(sum(covered(p["box"], t) for t in targets) >= 2 for p in detections)}
 
 
+def coverage(record, detections):
+    """Group already matched targets by center and size without rematching within a group."""
+    size = record.get("frame_size")
+    if size is None:
+        return {}
+    if (not isinstance(size, (list, tuple)) or len(size) != 2 or
+            any(type(n) is not int or n <= 0 for n in size)):
+        raise ValueError("Invalid scene size")
+    width, height = size
+    targets = record["targets"]
+    matched = match(targets, detections)
+    result = {key: {"targets": 0, "hits": 0, "frames": 0}
+              for key in ("left", "middle", "right", "upper", "lower", "small", "larger")}
+    for index, (x, y, r, b) in enumerate(targets):
+        if r > width or b > height:
+            raise ValueError("Target outside scene")
+        third = ("left", "middle", "right")[3*(x+r)//(2*width)]
+        vertical = "upper" if 3*(y+b) < 2*height else "lower"
+        scale = "small" if 100*(r-x)*(b-y) < width*height else "larger"
+        for key in (third, vertical, scale):
+            group = result[key]
+            group["targets"] += 1
+            group["hits"] += int(index in matched)
+            group["frames"] = 1
+    return result
+
+
 def audit(db, provisional=None):
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     result = {"scope": "operator" if provisional is None else "provisional", "split": "train",
-              "iou": .50, "scored": 0, "assisted": 0, "runs": []}
+              "iou": .50, "scored": 0, "missing_boxes": 0, "assisted": 0, "runs": []}
     if not {"dataset_roles", "snapshot_runs"} <= tables:
         return result
     if provisional is None:
@@ -49,6 +76,7 @@ def audit(db, provisional=None):
         records = sorted(provisional, key=lambda x: x["source"])
     seen = set()
     groups = defaultdict(list)
+    locations = defaultdict(list)
     zone = ZoneInfo("America/Denver")
     for record in records:
         session = record["source"]
@@ -68,14 +96,15 @@ def audit(db, provisional=None):
         if not row:
             continue
         report = json.loads(row[0])
-        if "detections" not in report or ("received" in record and report["received"] != record["received"]):
+        if "received" in record and report["received"] != record["received"]:
             continue
         day = datetime.fromisoformat(report["received"]).astimezone(zone).date().isoformat()
         if not db.execute("SELECT 1 FROM dataset_roles WHERE kind='day' AND identifier=? AND split='train'",
                           (day,)).fetchone():
             continue
-        base = report["detections"]
-        if report["proposals"] != len(base):
+        base = report.get("detections")
+        if not isinstance(base, list) or report["proposals"] != len(base):
+            result["missing_boxes"] += 1
             continue
         result["scored"] += 1
         result["assisted"] += int(record.get("assisted", False))
@@ -83,11 +112,19 @@ def audit(db, provisional=None):
         version = digest(record)
         baseline = scores(targets, base)
         groups[key + (None,)].append((version, baseline, baseline))
+        locations[key + (None,)].append(coverage(record, base))
         extra = report.get("comparison")
         if extra and not extra["truncated"]:
+            locations[key + (extra["threshold"],)].append(coverage(record, base+extra["extra"]))
             groups[key + (extra["threshold"],)].append((version, scores(targets, base+extra["extra"]), baseline))
     for (model, backend, channel, threshold, lower), frames in groups.items():
         totals = {k: sum(row[k] for _,row,_ in frames) for k in frames[0][1]}
+        located = [v for v in locations[model, backend, channel, threshold, lower] if v]
+        if located:
+            totals["sized_frames"] = len(located)
+            totals["coverage"] = {
+                key: {metric: sum(v[key][metric] for v in located) for metric in located[0][key]}
+                for key in located[0]}
         if lower is not None:
             totals["paired_baseline"] = {"threshold": threshold, **{
                 k: sum(row[k] for _,_,row in frames) for k in frames[0][1]}}

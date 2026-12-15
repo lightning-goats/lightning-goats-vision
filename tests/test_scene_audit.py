@@ -82,3 +82,38 @@ class SceneTests(unittest.TestCase):
         self.db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind='day'")
         with self.assertRaisesRegex(ValueError,"training day"):
             paired_views(self.db,records,full,crop)
+
+    def test_spatial_summary_preserves_global_matches_and_uses_actual_frame_size(self):
+        left, middle = [20,0,30,10], [30,0,40,10]
+        self.scene("a",[left,middle],[[20,0,40,10]])
+        self.scene("b",[],[])
+        records = [{"source":"a","state":"complete","targets":[left,middle,[73,70,80,77]],
+                    "frame_size":[90,100]},
+                   {"source":"b","state":"empty","targets":[]}]
+        base, lower = audit(self.db,records)["runs"]
+        self.assertEqual(base["sized_frames"],1)
+        c = base["coverage"]
+        self.assertEqual(c["left"]["hits"]+c["middle"]["hits"],1)
+        self.assertEqual(c["upper"],dict(hits=1,targets=2,frames=1))
+        self.assertEqual(c["small"],dict(hits=0,targets=1,frames=1))
+        self.assertEqual(c["right"],c["small"])
+        self.assertEqual(lower["coverage"]["larger"]["targets"],2)
+        self.assertNotIn("coverage",audit(self.db)["runs"][0])
+        records[0]["frame_size"]=[75,100]
+        with self.assertRaisesRegex(ValueError,"outside"):
+            audit(self.db,records)
+
+    def test_location_boundaries_and_new_hits_at_lower_cutoff(self):
+        self.scene("a",[self.box],[])
+        record = dict(source="a",state="complete",targets=[self.box],frame_size=[60,60])
+        a,b = audit(self.db,[record])["runs"]
+        self.assertEqual(a["coverage"]["middle"]["hits"],0)
+        self.assertEqual(b["coverage"]["middle"]["hits"],1)
+        self.assertEqual(b["coverage"]["lower"]["hits"],1)
+        self.assertEqual(b["coverage"]["upper"]["targets"],0)
+
+    def test_missing_box_history_is_neither_miss_nor_empty(self):
+        self.scene("a",[self.box],[])
+        self.db.execute("UPDATE snapshot_runs SET report=json_remove(report,'$.detections')")
+        report = audit(self.db)
+        self.assertEqual((report["missing_boxes"], report["scored"], report["runs"]), (1,0,[]))
