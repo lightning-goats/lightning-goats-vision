@@ -24,6 +24,31 @@ function showComparison(runs, inspect = false) {
     };
     make("h4", run.title + (metrics.synthetic ? " · Synthetic" : ""));
     make("p", `Unknown rejection ${percent(metrics.unknown_rejection)} · support ${metrics.unknown_support}`);
+    if (metrics.unknown_usable !== undefined) {
+      make("p", "Unknown and negative crops with usable features · " +
+        percent(metrics.unknown_crop_rejection) + " rejected out of " + metrics.unknown_usable);
+    }
+    if (metrics.omitted_identity) {
+      const panel = make("details", "");
+      panel.open = true;
+      make("summary", "Leave one goat out · validation", panel);
+      make("p", "Each trial omits one goat from training. A correct rejection leaves that goat unnamed. Counts exclude missing features.", panel);
+      for (const [name, fold] of Object.entries(metrics.omitted_identity)) {
+        if (fold.skipped) {
+          make("p", name + " · " + fold.skipped, panel);
+          continue;
+        }
+        const row = make("p", "", panel);
+        make("strong", name + " omitted", row);
+        row.append(" · rejected " + fold.rejected + " of " + fold.usable +
+          " · sessions " + fold.sessions + " · days " + fold.days +
+          " · other goats correctly named " + fold.known_correct + " of " + fold.known_support);
+        for (const miss of fold.failures) {
+          const link = make("a", name + " → " + miss.shown + " · inspect crop", make("p", "", panel));
+          link.href = "/api/crops/" + encodeURIComponent(miss.crop_id) + "/image";
+        }
+      }
+    }
     const table = make("table", "");
     const heading = make("tr", "", make("thead", "", table));
     for (const label of ["Goat", "Support", "Precision", "Coverage", "Detection", "Abstention"]) {

@@ -667,7 +667,8 @@ async function loadProject() {
     link.textContent = report.title + " · " + report.status;
     row.append(link);
   }
-  const recognitionRuns = reports.filter((run) => run.recognition);
+  const recognitionRuns = reports.filter((run) => run.recognition)
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   if (recognitionRuns.length >= 2) {
     byId("comparison").hidden = false;
     for (const id of ["run-left", "run-right"]) {

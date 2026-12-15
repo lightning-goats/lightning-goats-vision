@@ -22,17 +22,21 @@ def png(color):
             + chunk(b"IEND", b""))
 
 
-def fixture():
+def fixture(*, challenge=False):
     samples, embeddings, images = [], {}, {}
     for index, split in enumerate(SPLITS):
+        if challenge and split == "holdout":
+            continue
         day = f"2026-12-{index + 1:02d}"
         for label_index, label in enumerate(NAMES + UNKNOWN):
-            image = png((15 + label_index * 32, 30 + index * 70, 115))
+            image = png((15 + label_index * 32, 30 + index * 70, 155 if challenge else 115))
             crop_id = sha256(image).hexdigest()
             vector = [0.0] * 6
             if label in NAMES:
                 vector[label_index] = 1.0
                 vector[-1] = index * 0.18
+                if challenge and split == "validation" and label == "Nova":
+                    vector[0], vector[1], vector[-1] = .65, .75, 0
                 if split == "holdout" and label == "Nova":
                     vector[0], vector[1] = 0.91, 0.42
             elif label == "Unknown":
@@ -51,15 +55,16 @@ def fixture():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--challenge",action="store_true",help="Validation-only unfamiliar-goat fixture")
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=True)
-    manifest, embeddings, images = fixture()
+    manifest, embeddings, images = fixture(challenge=args.challenge)
     for name, value in {"manifest": manifest, "embeddings": embeddings,
-                        "permissive": {"minimum_similarity": 0.70, "margin": 0.12},
+                        "permissive": {"minimum_similarity": 0.60 if args.challenge else 0.70, "margin": 0.08 if args.challenge else 0.12},
                         "strict": {"minimum_similarity": 0.98, "margin": 0.12}}.items():
         (args.folder / f"{name}.json").write_text(json.dumps(value, indent=2))
     for sample in manifest["samples"]:
-        if sample["split"] != "holdout":
+        if sample["split"] != ("validation" if args.challenge else "holdout"):
             continue
         crop_id = sample["id"]
         (args.folder / f"{crop_id}.png").write_bytes(images[crop_id])

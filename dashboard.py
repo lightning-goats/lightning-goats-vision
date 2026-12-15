@@ -209,10 +209,13 @@ class Store:
         evaluation_set = run[split + "_set"]
         model = run["model_sha256"]
         report_id = "recognition-" + sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:20]
+        thresholds = run["artifact"]["config"]
+        summary = f"similarity {thresholds['minimum_similarity']:g} · margin {thresholds['margin']:g}"
         report = {
-            "id": report_id, "title": f"Centroid baseline · {split} · {model[:10]}",
+            "id": report_id, "title": f"Centroid baseline · {split} · {summary} · {model[:10]}",
             "status": "synthetic measurement" if run["synthetic"] else "offline measurement",
-            "timestamp": run["timestamp"], "recipe": "python3 recognition.py MANIFEST EMBEDDINGS CONFIG",
+            "timestamp": run["timestamp"], "recipe": "python3 recognition.py " +
+                      ("--final" if split == "holdout" else "--validation-only") + " MANIFEST EMBEDDINGS CONFIG",
             "revision": run["revision"],
             "input": f"Manifest {run['dataset_manifest'][:12]} · {split} {evaluation_set[:12]}",
             "result": f"{evaluation['failure_count']} errors or abstentions on named goats and false names on unknowns",

@@ -105,6 +105,54 @@ def fraction(numerator, denominator):
     return numerator / denominator if denominator else None
 
 
+def omitted_identity(train_rows, validation_rows, config, checkpoint=None):
+    """Refit on the other identities and challenge only with validation vectors."""
+    folds = {}
+    for omitted in NAMES:
+        if checkpoint:
+            checkpoint()
+        model = train([(s,v) for s,v in train_rows if s["label"] != omitted])
+        targets = [(s,v) for s,v in validation_rows if s["label"] == omitted]
+        visible = [(s,v) for s,v in targets if v is not None]
+        reason = None
+        if not any(s["label"] == omitted and v is not None for s,v in train_rows):
+            reason = "No training example to omit"
+        elif len(model) < 2:
+            reason = "Fewer than two other trained identities"
+        elif not visible:
+            reason = "No usable validation crop"
+        fold = {"support":len(targets), "usable":len(visible), "skipped":reason,
+                "training_names":sorted(model), "rejection":None}
+        folds[omitted] = fold
+        if reason:
+            continue
+        guesses = Counter()
+        failures = []
+        known_correct = known_support = 0
+        for i,(sample, vector) in enumerate(validation_rows):
+            if checkpoint and i and i % 256 == 0:
+                checkpoint()
+            actual = sample["label"]
+            if vector is None or (actual != omitted and actual not in model):
+                continue
+            shown = predict(model, vector, config)
+            if actual != omitted:
+                known_support += 1
+                known_correct += int(shown == actual)
+                continue
+            guesses[shown] += 1
+            if shown != "Abstain" and len(failures) < 3:
+                failures.append({"crop_id":sample["id"], "shown":shown})
+        fold.update(model_sha256=digest({"centroids":model,"config":config}),
+                    days=len({s["day"] for s,_ in visible}),
+                    sessions=len({s["session"] for s,_ in visible}),
+                    guesses=dict(guesses), rejected=guesses["Abstain"],
+                    rejection=guesses["Abstain"]/len(visible), failures=failures,
+                    known_correct=known_correct, known_support=known_support,
+                    known_coverage=fraction(known_correct,known_support))
+    return folds
+
+
 def evaluate(rows, model, config):
     labels = NAMES + UNKNOWN
     predicted = NAMES + ("Abstain",)
@@ -129,7 +177,10 @@ def evaluate(rows, model, config):
                          "detection_recall": fraction(detected[name], support),
                          "abstention_rate": fraction(matrix[name]["Abstain"], support)}
     unknown = sum(sum(matrix[name].values()) for name in UNKNOWN)
-    return {"per_goat": metrics, "confusion": matrix, "failure_count": len(failures),
+    usable = sum(detected[name] for name in UNKNOWN)
+    return {"unknown_usable":usable, "unknown_crop_rejection":fraction(
+                sum(matrix[name]["Abstain"] for name in UNKNOWN) - (unknown-usable), usable),
+            "per_goat": metrics, "confusion": matrix, "failure_count": len(failures),
             "failures": failures[:20], "unknown_rejection": fraction(
                 sum(matrix[name]["Abstain"] for name in UNKNOWN), unknown),
             "unknown_support": unknown}
@@ -152,6 +203,8 @@ def run(manifest, embeddings, config, revision, *, final=None, checkpoint=None):
     artifact = {"algorithm": "cosine-centroid-v1", "centroids": model, "config": config,
                 "embedding_revision": manifest["embedding_revision"]}
     validation = evaluate(partitions["validation"], model, config)
+    validation["omitted_identity"] = omitted_identity(partitions["train"], partitions["validation"],
+                                                       config, checkpoint)
     result = {"schema": 1, "synthetic": manifest["synthetic"], "revision": revision,
               "timestamp": datetime.now(UTC).isoformat(), "seed": None,
               "dataset_manifest": digest(manifest), "embedding_input": digest(embeddings),
@@ -177,7 +230,10 @@ def run(manifest, embeddings, config, revision, *, final=None, checkpoint=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--final", action="store_true", default=None,
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--validation-only", dest="final", action="store_false", default=None,
+                      help="Evaluate only validation, including on synthetic inputs")
+    mode.add_argument("--final", action="store_true", default=None,
                         help="Evaluate a frozen configuration on the reserved holdout")
     for name in ("manifest", "embeddings", "configuration"):
         parser.add_argument(name, type=Path)
