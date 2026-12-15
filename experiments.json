@@ -3414,5 +3414,29 @@
     "result": "Restoring the 10,817,536-byte SQLite backup reproduced the exact manifest and version. Both stale replacement attempts failed safely. Both full environments passed 184 tests. Standard library run passed 123 with 61 skipped. OBS reported zero late renders in 1875 frames, zero skipped encodes in 1875 and zero network drops in 1874 over 62.466 seconds during regression checks.",
     "decision": "Recompute all eligible crop IDs from the backup before rotating it. Retain the previous copy on mismatch. Keep original detector stills subject to their separate age and size limits.",
     "next": "Refresh after eligible edits. Same-disk recovery remains vulnerable to drive failure."
+  },
+  {
+    "id": "m2-saved-detector-errors-a08cfb8",
+    "title": "What did the unmatched boxes and merge warning cover?",
+    "timestamp": "2026-12-15T21:50:26Z",
+    "revision": "a08cfb8",
+    "status": "Private visual inspection, Firefox and LAN checks passed",
+    "recipe": "Run scene_audit.py, open /#errors and inspect the unmatched and merged cases alongside numbered reviews. Run browser_drafts.py and test_stills.py on synthetic data.",
+    "input": "17 operator-reviewed CUDA training scenes at cutoff 0.40, 60 goats and 28 predictions. Excluded legacy and comparison results.",
+    "result": "15 scenes had discrepancies. 34 goats missed. Unmatched boxes covered portions of visible goats at best IoU 0.415 near the gate and 0.303 on the platform. A platform prediction overlapped two targets at 0.762 and 0.402, receiving one match. Firefox toggled prediction guides without changing the dataset. Both project environments passed 185 tests.",
+    "decision": "Keep the review boxes unchanged. Audit localization and overlapping targets separately from false alarms on empty scenes. No performance claim on independent recordings.",
+    "next": "Compare matched goats with and without overlap. Keep collecting empty frames and difficult negatives."
+  },
+  {
+    "id": "m2-overlap-be8f357",
+    "title": "Do reviewed animals with overlapping boxes account for most misses?",
+    "timestamp": "2026-12-15T21:51:56Z",
+    "revision": "be8f357",
+    "status": "Measured training diagnostic and synthetic validation display",
+    "recipe": "Run scene_audit.py on saved training reports. Group each marked goat by whether any other annotation reaches 0.10 IoU. Use the original global 0.50 match. Run browser_drafts.py and both project test environments.",
+    "input": "The same 17 CUDA training scenes at 0.40 plus a synthetic paired detector comparison.",
+    "result": "7/17 overlapping targets and 19/43 remaining targets matched. 24 of 34 misses occurred outside the overlap group. No disjoint predictions. Firefox displayed the overlap denominator and marked absent groups untested. 186 tests passed per environment.",
+    "decision": "Crowding alone cannot explain the misses. Keep testing small and distant goats and report the overlap group in future validation.",
+    "next": "Collect independent annotated frames, including empty scenes. Run paired detector validation after off-air fitting."
   }
 ]
