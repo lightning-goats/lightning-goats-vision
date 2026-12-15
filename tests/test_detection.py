@@ -1,0 +1,46 @@
+import importlib.util
+import unittest
+
+
+available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onnxruntime"))
+
+
+@unittest.skipUnless(available, "Install detector.lock for offline detector tests")
+class DetectionTest(unittest.TestCase):
+    def test_letterbox_and_tile_mapping(self):
+        from detection import prepare, source_box
+        from PIL import Image
+
+        tensor, padding = prepare(Image.new("RGB", (1920, 1080)))
+        self.assertEqual(tensor.shape, (1, 3, 640, 640))
+        self.assertEqual(padding, (0, 140, 640, 360))
+        self.assertEqual(source_box((0, 138, 640, 505), padding, (0, 0, 1920, 1080)),
+                         (0, 0, 1920, 1080))
+        self.assertEqual(source_box((320, 320, 640, 500), padding, (640, 360, 1920, 1080)),
+                         (1280, 720, 1920, 1080))
+
+    def test_track_sampling_is_one_to_one_and_scoped_to_adjacent_frames(self):
+        from detect_recording import TrackSampler
+        from detection import Proposal, suppress
+        from PIL import Image
+
+        sampler = TrackSampler()
+        first = Proposal((20, 20, 50, 50), .85)
+        nearby = Proposal((21, 20, 51, 50), .6)
+        self.assertEqual(suppress([nearby, first]), [first])
+        self.assertEqual(sampler.associate([first]), [1])
+        image = Image.new("RGB", (200, 150), (80, 80, 80))
+        self.assertFalse(sampler.duplicate(1, image))
+        self.assertEqual(sampler.associate([nearby, first]), [2, 1])
+        changed = Image.new("RGB", (200, 150), (81, 80, 80))
+        self.assertTrue(sampler.duplicate(1, changed))
+        self.assertFalse(sampler.duplicate(2, changed))
+        sampler.associate([])
+        self.assertEqual(sampler.associate([first]), [3])
+        self.assertFalse(sampler.duplicate(3, image))
+
+    def test_refuse_unpinned_weights(self):
+        from detection import Detector
+
+        with self.assertRaisesRegex(ValueError, "pinned model"):
+            Detector(__file__)

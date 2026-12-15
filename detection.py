@@ -1,0 +1,108 @@
+"""CPU-only animal proposals from the two evaluated ONNX exports."""
+
+import ast
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+import onnxruntime as ort
+from PIL import Image
+
+
+OPEN_IMAGES = "049523517a23eece99f654cb4ccce8568df8881fdc16b7b457986733a60bedba"
+MEGADETECTOR = "c00ad2ae8213c1d108dfdb91269f9dbcf50590f70d902c1a29183829dac5d4e5"
+INPUT_SIZE = 640
+
+
+@dataclass(frozen=True)
+class Proposal:
+    # Source pixels, with exclusive right and bottom edges.
+    box: tuple[int, int, int, int]
+    score: float
+
+
+def iou(first, second):
+    x1, y1, x2, y2 = first
+    u1, v1, u2, v2 = second
+    intersection = max(0, min(x2, u2) - max(x1, u1)) * max(0, min(y2, v2) - max(y1, v1))
+    union = (x2 - x1) * (y2 - y1) + (u2 - u1) * (v2 - v1) - intersection
+    return intersection / union if union else 0
+
+
+def suppress(proposals, threshold=0.45):
+    selected = []
+    for proposal in sorted(proposals, key=lambda p: p.score, reverse=True):
+        if all(iou(proposal.box, kept.box) < threshold for kept in selected):
+            selected.append(proposal)
+    return selected
+
+
+def prepare(image):
+    scale = INPUT_SIZE / max(image.size)
+    width, height = (round(d * scale) for d in image.size)
+    left, top = (INPUT_SIZE - width) // 2, (INPUT_SIZE - height) // 2
+    canvas = Image.new("RGB", (INPUT_SIZE, INPUT_SIZE), (114, 114, 114))
+    canvas.paste(image.resize((width, height), Image.Resampling.BILINEAR), (left, top))
+    array = np.asarray(canvas, dtype=np.float32).transpose(2, 0, 1)
+    return np.ascontiguousarray(array[None] / 255.0), (left, top, width, height)
+
+
+def source_box(corners, padding, region):
+    left_edge, top_edge, right_edge, bottom_edge = map(float, corners)
+    left, top, width, height = padding
+    x1, y1, x2, y2 = region
+    sx, sy = (x2 - x1) / width, (y2 - y1) / height
+    return (max(x1, round(x1 + (left_edge - left) * sx)),
+            max(y1, round(y1 + (top_edge - top) * sy)),
+            min(x2, round(x1 + (right_edge - left) * sx)),
+            min(y2, round(y1 + (bottom_edge - top) * sy)))
+
+
+class Detector:
+    def __init__(self, path):
+        weights = Path(path).read_bytes()
+        self.checksum = sha256(weights).hexdigest()
+        if self.checksum not in (OPEN_IMAGES, MEGADETECTOR):
+            raise ValueError("Expected a pinned model from the M2 guide")
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        self.session = ort.InferenceSession(weights, options, providers=["CPUExecutionProvider"])
+        self.input_name = self.session.get_inputs()[0].name
+        if self.checksum == OPEN_IMAGES:
+            classes = ast.literal_eval(self.session.get_modelmeta().custom_metadata_map["names"])
+            self.class_id = next(index for index, name in classes.items() if name == "Goat")
+            self.category = "Goat"
+        else:
+            self.class_id = 0
+            self.category = "animal"
+
+    def decode(self, prediction, threshold):
+        if self.checksum == MEGADETECTOR:
+            for left, top, right, bottom, score, label in prediction:
+                if score >= threshold and label == self.class_id:
+                    yield (left, top, right, bottom), float(score)
+        else:
+            scores = prediction[4 + self.class_id]
+            for index in np.flatnonzero(scores >= threshold):
+                cx, cy, w, h = prediction[:4, index]
+                corners = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+                yield corners, float(scores[index])
+
+    def detect(self, image, threshold=0.2, tiled=False):
+        width, height = image.size
+        regions = [(0, 0, width, height)]
+        if tiled:
+            # A full view retains animals cut by tile boundaries.
+            regions.extend((x, y, x + width - width // 3, y + height - height // 3)
+                           for x in (0, width // 3) for y in (0, height // 3))
+        proposals = []
+        for region in regions:
+            tensor, padding = prepare(image.crop(region))
+            prediction = self.session.run(None, {self.input_name: tensor})[0][0]
+            for corners, score in self.decode(prediction, threshold):
+                box = source_box(corners, padding, region)
+                if box[2] > box[0] and box[3] > box[1]:
+                    proposals.append(Proposal(box, score))
+        return suppress(proposals)

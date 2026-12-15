@@ -30,8 +30,9 @@ conflict. Laptop verification remains pending.
 
 ## Broadcast baseline
 
-M1 is documented in [M1.md](M1.md). The dashboard serves only synthetic
-review and preview data. Use the operator dashboard in a normal browser.
+See [M1.md](M1.md) for the broadcast measurements. The replay preview is
+synthetic. Dataset review shows recorded and synthetic crops with explicit
+source labels.
 
 - [INSTAR camera streaming reference](https://wiki.instar.com/en/Outdoor_Cameras/IN-9408_WQHD/Video_Streaming/)
 - [OBS Browser Source guide](https://obsproject.com/kb/Browser-Source)
@@ -67,16 +68,22 @@ IPv4 CIDR. For example, use `10.20.30.40` and `10.20.30.0/24`. Start the
 service with `--config config.json` and open the configured IP and port
 in the browser. Keep any firewall rule scoped to the selected interface,
 source subnet, destination IP and TCP port. The SSH tunnel URL remains
-available. Any host in the allowed subnet can submit synthetic reviews.
+available. Any host in the allowed subnet can view the crops and submit reviews.
 If DHCP changes the Dell address, update the bind address and the
 firewall rule.
 
 ## Import and review crops
 
+See the [offline detector guide](M2.md) to collect proposals from a
+recording. The [recognition baseline](M3.md), [tracking replay](M4.md)
+and [private overlay](M5.md) have independent entry points.
+
 Prepare a PNG thumbnail at most 512 pixels on each edge and 256 KiB.
 For each crop, provide a provenance JSON file with `source` set to
 `synthetic` or `approved-recording`, a recording `session`, a `track`
-identifier and a `captured_utc` timestamp. Keep images and manifests
+identifier and a `captured_utc` timestamp. Optional `conditions` tags
+are near, far, side, front, shadow, group, partial and feeding.
+Keep images and manifests
 under `local/`. Only use approved footage for real-data imports.
 
 ```sh
@@ -86,12 +93,17 @@ python3 dashboard.py --config config.json --export-crops
 
 Import is Dell-local. The dashboard permits review and correction from the
 configured browser origins. See Dataset review to select a crop, filter by
-review state and page through results. The manifest includes sample IDs,
+source, review state, identity or detector score. Use keys 1–8 to label
+a selected crop and the right arrow to skip. The wider view, when
+available, comes from the same recorded frame. The detector score is
+for the reported object class. Only manual labels count toward each
+goat's dataset. Coverage gaps reflect missing condition tags.
+The manifest includes sample IDs,
 provenance and label revisions. Synthetic crops are ineligible for
 training. The sample ID also identifies the image in the database.
 
 Collection defaults to 256 MiB of image payloads and a 10 GiB free disk
 reserve. Set `crop_quota_bytes` and `reserve_bytes` in local configuration
 to adjust. Imports at the limit fail without evicting reviewed samples.
-Exact duplicate images are rejected. Near-duplicate checks, context
-frames, bulk review and age-based retention remain pending.
+The recording sampler filters nearby frames and SQLite rejects identical
+crop bytes. Bulk review and age-based retention remain pending.
