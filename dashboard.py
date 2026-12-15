@@ -80,6 +80,45 @@ def training_summary(folder):
         return None
 
 
+def detector_comparison(folder):
+    """Expose only counts for the latest completed private detector comparison."""
+    try:
+        newest = None
+        for path in folder.glob("*.json"):
+            if path.is_symlink() or path.stat().st_size > 256*1024:
+                continue
+            job = json.loads(path.read_text())
+            if job.get("kind")!="goat-head" or job.get("state")!="completed":
+                continue
+            if newest is None or job["updated"]>newest["updated"]:
+                newest = job
+        if newest is None:
+            return None
+        def count(row,key):
+            value = row[key]
+            if type(value) is not int or value<0:
+                raise ValueError("Invalid detector count")
+            return value
+        result = {"updated":datetime.fromisoformat(newest["updated"]).isoformat()}
+        for layout in ("full","tiled"):
+            data = newest["validation"][layout]
+            pair = {k:count(data,k) for k in ("gained","lost","both","neither")}
+            for side in ("baseline","candidate"):
+                pair[side] = {k:count(data[side],k) for k in (
+                    "frames","targets","hits","unmatched","small","small_hits","larger","larger_hits",
+                    "group_hits","group_targets","empty","empty_flagged","possible_merges")}
+                row = pair[side]
+                if (row["hits"]!=pair["both"]+pair["lost" if side=="baseline" else "gained"]
+                        or row["targets"]!=sum(pair[k] for k in ("gained","lost","both","neither"))
+                        or row["targets"]!=row["small"]+row["larger"]
+                        or row["hits"]!=row["small_hits"]+row["larger_hits"]):
+                    raise ValueError("Inconsistent paired totals")
+            result[layout] = pair
+        return result
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return None
+
+
 def inference_status(path):
     try:
         record = json.loads(path.read_text())
@@ -338,6 +377,7 @@ def dispatch(store, method, target, body=b"", tick=0):
             NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
             store.config.get("reserve_bytes", DEFAULT_RESERVE)) |
             {"training": training_summary(store.path.parent / "training"), "scenes": scene_audit.summary(store),
+             "detector_validation": detector_comparison(store.path.parent / "training"),
              "shortcuts": shortcut_summary(store)})
     if method == "GET" and path == "/api/crops":
         query = parse_qs(url.query)

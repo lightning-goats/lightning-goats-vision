@@ -186,7 +186,8 @@ def main():
     elif args.action == "run":
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         for module in ("training_jobs.py", "recognition.py", "reviewed_dataset.py", "crop_similarity.py",
-                       "goat_head.py", "detector_features.py", "detector_dataset.py", "detection.py", "scene_audit.py"):
+                       "goat_head.py", "detector_features.py", "detector_dataset.py", "detection.py", "scene_audit.py",
+                       "detector_audit.py", "regions.py"):
             revision += ":" + sha256((ROOT/module).read_bytes()).hexdigest()
         print(jobs.execute(args.id, revision))
     else:

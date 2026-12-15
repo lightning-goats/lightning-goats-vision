@@ -541,6 +541,28 @@ function showCoverage(report) {
   }
 }
 
+function showDetectorValidation(report) {
+  byId("validation-comparison").replaceChildren();
+  byId("validation-note").textContent = report ?
+    "Latest off-air comparison · " + new Date(report.updated).toLocaleString() +
+    " · The candidate has not been activated." : "No verified paired validation available.";
+  if (!report) return;
+  for (const [key,title] of [["full","Full frame"],["tiled","Full frame plus four tiles"]]) {
+    const row = report[key];
+    append("validation-comparison","li",title + " · " + row.baseline.frames + " frames · " +
+      row.gained + " newly matched · " + row.lost + " lost · " + row.neither + " missed by both");
+    for (const [side,label] of [["baseline","Original"],["candidate","Candidate"]]) {
+      const v = row[side];
+      const ratio = (a,b) => b ? a + "/" + b : "untested";
+      append("validation-comparison","li",label + " · all " + ratio(v.hits,v.targets) +
+        " · small " + ratio(v.small_hits,v.small) + " · larger " + ratio(v.larger_hits,v.larger) +
+        " · groups of 3+ " + ratio(v.group_hits,v.group_targets) +
+        " · empty frames flagged " + ratio(v.empty_flagged,v.empty) +
+        " · " + v.unmatched + " unmatched boxes · " + v.possible_merges + " possible merges");
+    }
+  }
+}
+
 function showSplits(data) {
   const body = byId("split-rows");
   body.replaceChildren();
@@ -565,6 +587,7 @@ async function loadSummary() {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
     showConflicts(data);
     showSplits(data);
+    showDetectorValidation(data.detector_validation);
     showSceneAudit(data.scenes);
     showCoverage(data.shortcuts);
     const jobs = data.training && Object.entries(data.training)
@@ -595,6 +618,7 @@ async function loadSummary() {
     byId("storage").textContent = `Images use ${mib(data.used_bytes)} / ${mib(data.quota_bytes)} MiB · ${gib(data.free_bytes)} GiB free · ${gib(data.reserve_bytes)} GiB reserved`;
   } catch {
     showSplits(null);
+    showDetectorValidation(null);
     showSceneAudit(null);
     showCoverage(null);
     byId("dataset-status").textContent = "Stale · dataset counts unavailable";

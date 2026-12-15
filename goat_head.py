@@ -11,7 +11,8 @@ import numpy as np
 from PIL import Image
 
 from dashboard import ROOT
-from detection import create_session, MEGADETECTOR, prepare, Proposal, source_box, suppress
+from detection import create_session, MEGADETECTOR, prepare, Proposal, source_box, suppress, views
+from detector_audit import match
 from detector_features import instrument, overlaps, unpack
 from detector_dataset import examples
 from gpu_trace import trace_summary
@@ -101,17 +102,65 @@ def apply(weights,parameters):
     return model.SerializeToString()
 
 
-def evaluate_output(final,padding,size,labels):
-    w,h = size
-    targets = [[round((x-a/2)*w),round((y-b/2)*h),round((x+a/2)*w),round((y+b/2)*h)]
-               for _,x,y,a,b in labels]
+def decode_view(final,padding,region):
     proposals = []
     for x,y,r,b,score,label in final[0]:
         if label==0 and score>=RECIPE["cutoff"]:
-            box = source_box((x,y,r,b),padding,(0,0,w,h))
+            box = source_box((x,y,r,b),padding,region)
             if box[2]>box[0] and box[3]>box[1]:
                 proposals.append(Proposal(box,float(score)))
-    return scores(targets,[dict(box=p.box) for p in suppress(proposals)])
+    return proposals
+
+
+def measure(proposals,size,labels):
+    w,h = size
+    targets = [[round((x-a/2)*w),round((y-b/2)*h),round((x+a/2)*w),round((y+b/2)*h)]
+               for _,x,y,a,b in labels]
+    kept = [dict(box=p.box,score=p.score) for p in suppress(proposals)]
+    hits = set(match(targets,kept))
+    small = {i for i,(x,y,r,b) in enumerate(targets) if 100*(r-x)*(b-y)<w*h}
+    group = len(targets)>=3
+    counts = scores(targets,kept) | dict(small=len(small),small_hits=len(small & hits),
+        larger=len(targets)-len(small),larger_hits=len(hits-small),group_frames=int(group),
+        group_targets=len(targets) if group else 0,group_hits=len(hits) if group else 0,
+        empty_flagged=int(not targets and bool(kept)))
+    return dict(counts=counts,matched=sorted(hits),detections=kept)
+
+
+def validation_frame(image,labels,forward):
+    """Keep the full-view result before global suppression across all five views."""
+    proposals = []
+    result = {}
+    for index,region in enumerate(views(*image.size,tiled=True)):
+        final,padding = forward(image.crop(region))
+        proposals.extend(decode_view(final,padding,region))
+        if index==0:
+            result["full"] = measure(proposals,image.size,labels)
+    result["tiled"] = measure(proposals,image.size,labels)
+    return result
+
+
+def compare_frames(baseline,candidate):
+    if not baseline or set(baseline)!=set(candidate):
+        raise ValueError("Validation receipts differ or are empty")
+    result = {}
+    for layout in ("full","tiled"):
+        gains = losses = both = neither = 0
+        for key,frame in baseline.items():
+            other = candidate[key]
+            if frame["annotation"]!=other["annotation"]:
+                raise ValueError("Validation annotations changed")
+            old,new = set(frame[layout]["matched"]),set(other[layout]["matched"])
+            gains += len(new-old)
+            losses += len(old-new)
+            both += len(old & new)
+            neither += frame[layout]["counts"]["targets"]-len(old|new)
+        def totals(rows):
+            counts = [v[layout]["counts"] for v in rows.values()]
+            return {k:sum(row[k] for row in counts) for k in counts[0]}
+        result[layout] = dict(baseline=totals(baseline),candidate=totals(candidate),
+                              gained=gains,lost=losses,both=both,neither=neither)
+    return result
 
 
 def run(store,manifest,checkpoint):
@@ -141,23 +190,22 @@ def run(store,manifest,checkpoint):
         def load(model):
             gpu()
             return create_session(model,"cuda",Path(folder)/"profile")
-        def forward(session,raw,first):
-            with Image.open(BytesIO(raw),formats=["JPEG"]) as frame:
-                size = frame.size
-                tensor,padding = prepare(frame.convert("RGB"))
+        def forward(session,image,first):
+            tensor,padding = prepare(image)
             gpu()
             output = session.run(None,{"images":tensor})
             if first:
                 trace = Path(session.end_profiling())
                 traces.append(trace_summary(json.loads(trace.read_text())))
                 trace.unlink()
-            return output,padding,size
+            return output,padding
 
         session = load(graph)
         for raw,labels in examples(store,manifest,"train"):
             if len(samples)>=RECIPE["max_training"]:
                 raise ValueError("Training sample limit exceeded")
-            output,padding,_ = forward(session,raw,not samples)
+            with Image.open(BytesIO(raw),formats=["JPEG"]) as frame:
+                output,padding = forward(session,frame.convert("RGB"),not samples)
             samples.append(sample(output,heads,padding,labels,rng))
         del session,graph
         if not samples:
@@ -170,16 +218,23 @@ def run(store,manifest,checkpoint):
         candidate = apply(parent,parameters)
         for name,model in (("baseline",parent),("candidate",candidate)):
             session = load(model)
-            rows = []
+            rows = {}
             for raw,labels in examples(store,manifest,"validation"):
-                output,padding,size = forward(session,raw,not rows)
-                rows.append(evaluate_output(output[0],padding,size,labels))
+                calls = []
+                def view(image):
+                    output,padding = forward(session,image,not rows and not calls)
+                    calls.append(True)
+                    return output[0],padding
+                with Image.open(BytesIO(raw),formats=["JPEG"]) as frame:
+                    report = validation_frame(frame.convert("RGB"),labels,view)
+                rows[sha256(raw).hexdigest()] = report | {"annotation":digest(labels)}
             del session
             if not rows:
                 raise ValueError("No validation images")
-            runs[name] = {k:sum(row[k] for row in rows) for k in rows[0]}
+            runs[name] = rows
     safe()
     return dict(kind="private-goat-head",dataset=manifest["version"],recipe=RECIPE,
                 parent=MEGADETECTOR,model=sha256(candidate).hexdigest(),parameters=parameters,
                 parameter_digest=digest(parameters),training_frames=len(samples),levels=stats,
-                traces=traces,validation=runs,elapsed_s=round(time.monotonic()-start,3))
+                traces=traces,validation=compare_frames(runs["baseline"],runs["candidate"]),
+                frames=runs,elapsed_s=round(time.monotonic()-start,3))

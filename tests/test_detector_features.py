@@ -66,13 +66,34 @@ class FeatureTests(TestCase):
 
     def test_validation_counts_spurious_boxes_and_clipping(self):
         import numpy as np
-        from goat_head import evaluate_output
+        from goat_head import measure, decode_view
         final = np.array([[[160,230,480,410,.8,0],[160,230,480,410,.7,0],
                            [0,0,100,100,.9,0],[0,140,40,180,.9,1]]])
         for rows in ([],[[0,.5,.5,.5,.5]]):
-            counts = evaluate_output(final,(0,140,640,360),(1280,720),rows)
+            counts = measure(decode_view(final,(0,140,640,360),(0,0,1280,720)),(1280,720),rows)["counts"]
             self.assertEqual(counts['hits'],len(rows))
             self.assertEqual(counts['empty_detections'],1-len(rows))
+            self.assertEqual(counts['empty_flagged'],1-len(rows))
+
+    def test_pairing_tracks_swaps_and_rejects_different_scenes(self):
+        from goat_head import compare_frames, measure, Proposal
+        labels = [[0,.1,.1,.02,.02],[0,.5,.5,.2,.2],[0,.8,.8,.2,.2]]
+        a,b,c = [Proposal(box,.9) for box in ((90,90,110,110),(400,400,600,600),(700,700,900,900))]
+        def frame(props):
+            row = measure(props,(1000,1000),labels)
+            return dict(annotation="v1",full=row,tiled=row)
+        base = {"x":frame([a,b])}
+        candidate = {"x":frame([b,c])}
+        pair = compare_frames(base,candidate)["tiled"]
+        self.assertEqual([pair[k] for k in ("gained","lost","both","neither")],[1,1,1,0])
+        self.assertEqual(pair["baseline"]["small_hits"],1)
+        self.assertEqual(pair["candidate"]["small_hits"],0)
+        self.assertEqual(pair["candidate"]["group_hits"],2)
+        self.assertEqual(pair["candidate"]["larger"],2)
+        with self.assertRaises(ValueError):
+            compare_frames(base,{"y":frame([b])})
+        with self.assertRaises(ValueError):
+            compare_frames(base,{"x":frame([b]) | {"annotation":"v2"}})
 
     def test_private_end_to_end_with_disposable_graph_and_fake_device(self):
         from contextlib import ExitStack
@@ -84,7 +105,7 @@ class FeatureTests(TestCase):
         import goat_head as head
         import numpy as np
         buf = BytesIO()
-        Image.new("RGB",(64,64)).save(buf,"JPEG")
+        Image.new("RGB",(66,66)).save(buf,"JPEG")
         labels = [[0,.5,.5,1,1]]
         def inputs(store,manifest,split):
             self.assertIn(split,("train","validation"))
@@ -111,7 +132,22 @@ class FeatureTests(TestCase):
                                              obs_running=lambda:False,create_session=device,
                                              instrument=lambda w:(b"features",heads),apply=lambda w,p:b"new"))
             result = head.run(None,{"version":"fixture"},lambda:None)
-            self.assertEqual(result["validation"]["candidate"]["hits"],1)
-            self.assertEqual(result["validation"]["baseline"]["hits"],0)
+            self.assertEqual(result["validation"]["full"]["candidate"]["hits"],1)
+            self.assertEqual(result["validation"]["full"]["baseline"]["hits"],0)
+            self.assertEqual(result["validation"]["tiled"]["gained"],1)
+            self.assertEqual(result["validation"]["tiled"]["candidate"]["unmatched"],4)
             self.assertEqual(len(result["traces"]),3)
             self.assertEqual(len(result["parameters"][0]),129)
+            from dashboard import detector_comparison
+            import json
+            path = root/"job.json"
+            job = dict(kind="goat-head",state="completed",updated="2026-12-15T12:00:00Z",
+                       validation=result["validation"],parameters="private")
+            path.write_text(json.dumps(job))
+            report = detector_comparison(root)
+            self.assertEqual(report["tiled"]["candidate"]["hits"],1)
+            self.assertEqual(report["full"]["candidate"]["unmatched"],0)
+            self.assertNotIn("private",json.dumps(report))
+            job["validation"]["tiled"]["lost"]=4
+            path.write_text(json.dumps(job))
+            self.assertIsNone(detector_comparison(root))

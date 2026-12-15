@@ -168,6 +168,24 @@ def check(folder):
             if request(app+"/api/stills?mode=omissions")["items"] or store.crops.review(crop)["revision"]!=1:
                 raise RuntimeError("Scene correction changed crop or left a stale omission")
             print("Omission inspection preserved the scene. Corrected scene left the queue without changing the crop.")
+            stats = dict(frames=1,targets=2,small=1,larger=1,small_hits=0,larger_hits=1,
+                         hits=1,group_hits=0,group_targets=0,empty=0,empty_flagged=0,
+                         unmatched=1,possible_merges=0)
+            pair = dict(gained=1,lost=1,both=0,neither=0,baseline=stats,
+                        candidate=stats | dict(small_hits=1,larger_hits=0,unmatched=0))
+            jobs = folder/"training"
+            jobs.mkdir(exist_ok=True)
+            (jobs/"fixture.json").write_text(json.dumps(dict(kind="goat-head",state="completed",
+                updated=datetime.now(UTC).isoformat(),validation=dict(full=pair,tiled=pair))))
+            request(base+"/refresh","POST",{})
+            wait_for(lambda:js("return el('validation-comparison').children.length===6"),
+                     "Detector comparison missing")
+            lines = js("return [...el('validation-comparison').children].map(n=>n.textContent)")
+            if not all(text in lines[i] for i,text in enumerate((
+                    "1 newly matched · 1 lost","small 0/1","small 1/1",
+                    "plus four tiles","empty frames flagged untested","0 unmatched boxes"))):
+                raise RuntimeError("Misleading paired validation counts")
+            print("Paired detector comparison retained a gain and a loss. Missing negatives marked untested.")
         finally:
             request(base,"DELETE")
 
