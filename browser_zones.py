@@ -285,6 +285,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
+    parser.add_argument("--display-audit",action="store_true",help="Score synthetic tag draws in Firefox")
     parser.add_argument("--geometry", type=Path, default=ROOT/"overlay_geometry.example.json")
     args = parser.parse_args()
     driver_port = port()
@@ -298,13 +299,26 @@ def main():
         page = Path(folder)/"zones.html"
         renderer = (ROOT/"overlay_static/overlay.js").read_text()
         page.write_text('<!doctype html><meta charset="utf-8"><canvas></canvas><script>' +
-                        renderer + HARNESS + MOTION + (ROOT/"tests/score_replay.js").read_text() + '</script>')
+                        renderer + HARNESS + MOTION + (ROOT/"tests/score_replay.js").read_text() +
+                        (ROOT/"tests/display_replay.js").read_text() + '</script>')
         wait_for(lambda: request(driver+"/status"), "Firefox unavailable")
         caps = {"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"]}}
         session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
             request(base+"/url","POST",{"url":page.as_uri()})
+            if args.display_audit:
+                from display_audit import evaluate,fixture
+                data = fixture()
+                for width,height in ((512,288),(1920,1080)):
+                    clips = request(base+"/execute/sync","POST",dict(
+                        args=[data["encounters"],width,height],
+                        script="return window.displayReplay(...arguments)"))["value"]
+                    result = evaluate(data | dict(encounters=clips))
+                    if not result["overall"]["named"] or result["duplicate_frames"] or result["errors"]:
+                        raise RuntimeError("Missing or incorrect synthetic display")
+                    print(json.dumps(dict(width=width,height=height,**result)),flush=True)
+                return
             if args.motion:
                 recorded_trial(base,args.motion,args.geometry)
                 return
