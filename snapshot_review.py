@@ -40,7 +40,12 @@ def process(store, path, detector, threshold):
     with Image.open(BytesIO(raw), formats=["JPEG"]) as source:
         image = source.convert("RGB")
     before = time.monotonic()
-    proposals = detector.detect(image, threshold=threshold, tiled=True)
+    # Greedy suppression visits high scores first, so lower scores cannot
+    # suppress a review proposal. Keep a bounded comparison without another pass.
+    floor = min(.30, threshold)
+    candidates = detector.detect(image, threshold=floor, tiled=True)
+    proposals = [p for p in candidates if p.score >= threshold]
+    comparison = [p for p in candidates if p.score < threshold]
     elapsed = round((time.monotonic() - before) * 1000)
     inserted = 0
     for index, proposal in enumerate(proposals, 1):
@@ -66,6 +71,11 @@ def process(store, path, detector, threshold):
               "forward_ms": detector.forward_ms,
               "detections": [{"box": p.box, "score": round(p.score, 5)} for p in proposals],
               "provider_trace": detector.trace}
+    if floor < threshold:
+        report["comparison"] = {
+            "threshold": floor, "truncated": len(comparison) > 8,
+            "extra": [{"box": p.box, "score": round(p.score, 5)} for p in comparison[:8]],
+        }
     with store.connect() as db:
         db.execute("INSERT OR IGNORE INTO snapshot_runs VALUES (?, ?)", (checksum, json.dumps(report)))
     return report

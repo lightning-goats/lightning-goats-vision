@@ -65,12 +65,16 @@ def audit(db, manifest):
                 marked.append((sample["id"], meta["box"]))
         if not marked:
             continue
-        detections = report["detections"]
-        matches = match([box for _, box in marked], detections)
-        key = (report["detector"], report["backend"], report["threshold"])
-        groups[key].append({"session": session, "targets": len(marked), "hits": len(matches),
-                            "missed_crops": [crop for i, (crop, _) in enumerate(marked) if i not in matches],
-                            "other_proposals": len(detections) - len(matches)})
+        views = [(report["threshold"], report["detections"])]
+        comparison = report.get("comparison")
+        if comparison and not comparison["truncated"]:
+            views.append((comparison["threshold"], report["detections"] + comparison["extra"]))
+        for threshold, detections in views:
+            matches = match([box for _, box in marked], detections)
+            key = (report["detector"], report["backend"], threshold)
+            groups[key].append({"session": session, "targets": len(marked), "hits": len(matches),
+                                "missed_crops": [crop for i, (crop, _) in enumerate(marked) if i not in matches],
+                                "other_proposals": len(detections) - len(matches)})
     return {"dataset_version": expected, "iou": 0.5, "split": "train",
             "scope": "Previously hand-drawn targets only. Other proposals have unknown ground truth.",
             "runs": [{"detector": model, "backend": backend, "threshold": threshold,

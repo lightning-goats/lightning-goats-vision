@@ -62,6 +62,14 @@ class AuditTest(unittest.TestCase):
         result, = audit(db, manifest)["runs"]
         self.assertEqual((result["targets"], result["hits"]), (2, 1))
         self.assertEqual(result["frames"][0]["missed_crops"], [digest(3)])
+        report["comparison"] = {"threshold": .3, "truncated": False,
+                                "extra": [{"box": [12, 12, 25, 25], "score": .32}]}
+        db.execute("UPDATE snapshot_runs SET report=? WHERE checksum='1'", (json.dumps(report),))
+        runs = audit(db, manifest)["runs"]
+        self.assertEqual([(r["threshold"], r["hits"]) for r in runs], [(.3, 2), (.4, 1)])
+        report["comparison"]["truncated"] = True
+        db.execute("UPDATE snapshot_runs SET report=? WHERE checksum='1'", (json.dumps(report),))
+        self.assertEqual(audit(db, manifest)["runs"], [result])
         db.execute("UPDATE crops SET revision=2")
         with self.assertRaisesRegex(ValueError, "changed"):
             audit(db, manifest)

@@ -81,11 +81,17 @@ class IntakeTest(unittest.TestCase):
             path.write_bytes(raw)
             model = Mock(category="animal", checksum="test", backend="cuda", trace={"nodes": {}},
                          forward_ms=[123, 45, 45, 44, 46])
-            model.detect.return_value = [Proposal((15, 10, 145, 115), .86)]
+            model.detect.return_value = [Proposal((15, 10, 145, 115), .86),
+                                         Proposal((180, 10, 290, 115), .31)]
             self.assertEqual(pending(store, folder, 11), [])
             self.assertEqual(pending(store, folder, 13), [path])
             saved = process(store, path, model, threshold=.4)
             self.assertEqual(saved["inserted"], 1)
+            model.detect.assert_called_once()
+            self.assertEqual(model.detect.call_args.kwargs["threshold"], .30)
+            self.assertEqual(saved["proposals"], 1)
+            self.assertEqual(saved["comparison"], {"threshold": .3, "truncated": False,
+                             "extra": [{"box": (180, 10, 290, 115), "score": .31}]})
             self.assertEqual(saved["forward_ms"], model.forward_ms)
             self.assertEqual(saved["detections"], [{"box": (15, 10, 145, 115), "score": .86}])
             self.assertEqual(pending(store, folder, 13), [])
