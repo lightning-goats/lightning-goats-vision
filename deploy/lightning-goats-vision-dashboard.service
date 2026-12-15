@@ -6,7 +6,7 @@ StartLimitBurst=3
 [Service]
 Type=simple
 WorkingDirectory=%h/lightning-goats-vision
-ExecStart=/usr/bin/python3 dashboard.py
+ExecStart=/usr/bin/python3 dashboard.py --config config.json
 Restart=on-failure
 RestartSec=3
 Nice=10

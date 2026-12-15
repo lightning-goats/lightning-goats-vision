@@ -142,5 +142,77 @@
     "result": "25 automated checks passed. Firefox applied and undid a segment label, then split the track. Stale batches were rejected without partial edits. The operator database passed an independent backup integrity check.",
     "decision": "Enable segment review on the dashboard. Keep mixed tracks blocked until split.",
     "next": "Verify the correction and reconnect workflow on the development laptop."
+  },
+  {
+    "id": "m5-reviewed-placement",
+    "title": "Placement on an archived, manually labelled frame",
+    "timestamp": "2026-12-15T17:29:00Z",
+    "status": "passed on one private reference frame",
+    "recipe": "Run review_composite.py on an approved recording at a reviewed offset and measure the tag pixels in Firefox at both viewport sizes.",
+    "revision": "5363bed · file-only composite",
+    "input": "One reviewed label on a recorded 1080p frame, illustrative reserved regions.",
+    "result": "The label cleared reserved rectangles at 1920 × 1080 and 512 × 288. No live timing or identity inference was involved.",
+    "decision": "Retain the reviewed-still workflow for layout checks.",
+    "next": "Check actual OBS geometry and timing on matched reference motion."
+  },
+  {
+    "id": "m1-instar-profiles",
+    "title": "INSTAR JPEG profile comparison",
+    "timestamp": "2026-12-15T17:32:22Z",
+    "status": "measured · channel 13 selected for stills",
+    "recipe": "Fetch one authenticated JPEG from each documented channel and compare the same physical landmarks.",
+    "revision": "7a88419 · INSTAR snapshot collector",
+    "input": "Three consecutive stills from the configured camera. Frames were taken at different times.",
+    "result": "11 returned 2560 × 1440, 392 KiB, 473 ms. 12 returned 1920 × 1080, 244 KiB, 267 ms. 13 returned 1280 × 720, 122 KiB, 208 ms.",
+    "decision": "Use channel 13 for periodic JPEG capture. Its framing preserved the platform, shed and feeder.",
+    "next": "Verify long-term snapshot cadence and collect independent OBS Stats. RTSP mapping is unmeasured."
+  },
+  {
+    "id": "m2-instar-goats",
+    "title": "Animal proposals on saved camera stills",
+    "timestamp": "2026-12-15T17:35:12Z",
+    "status": "three visible animals located · exploratory",
+    "recipe": "Compare full view and overlapping tiles with the pinned MDV6 model on three saved JPEGs.",
+    "revision": "59c25a5 · CPU-only snapshot review",
+    "input": "Three views of one group encounter. Three visible goats per frame.",
+    "result": "Full view proposed two boxes per frame, including merges. At 0.20 tiled mode returned five, four and four. A 0.40 threshold retained three per image. Only the chosen channel entered review.",
+    "decision": "Use tiled inference offline. The threshold was selected on these same examples so the result is exploratory.",
+    "next": "Inspect new encounters, occlusion and empty scenes on separate days."
+  },
+  {
+    "id": "m3-recorded-snapshot",
+    "title": "Reviewed snapshot export and recovery",
+    "timestamp": "2026-12-15T17:43:19+00:00",
+    "status": "export verified · evaluation pending",
+    "recipe": "Use reviewed_dataset.py with the recording-day plan. Compare the resulting checksum, revisions and labels with a SQLite backup.",
+    "revision": "99cd95b · reviewed dataset snapshots",
+    "input": "Two calendar days assigned to training, six labelled crops and three identities.",
+    "result": "The backup passed its integrity check and matched all six revisions. Synthetic rows were excluded. No validation or holdout sessions are available.",
+    "decision": "Keep related crops together. No recognition model was promoted.",
+    "next": "Add verified crops from new recording days, including the missing identities, and reserve evaluation days before training."
+  },
+  {
+    "id": "m1-thermal-window",
+    "title": "Streaming host and scheduled capture",
+    "timestamp": "2026-12-15T17:45:19Z",
+    "status": "thermal pressure observed · live trials on hold",
+    "recipe": "Sample OBS process ticks, memory, coretemp, thermal throttle counters and GPU telemetry every five seconds. Record changes in the last receipt.",
+    "revision": "59c25a5 · M1 streaming host window",
+    "input": "340 s with OBS streaming, dashboard and development activity. One timer invocation. No new video reader.",
+    "result": "CPU 80–100 °C, median 82 °C. Throttle counters rose in 48/68 intervals, including 41/55 before service start. GPU 73–75 °C, 350 MiB. OBS process unchanged. Lag and drop counters unavailable.",
+    "decision": "Hold live inference. The pressure was already present. The window cannot isolate the incremental effect.",
+    "next": "Verify sustained thermal headroom and matched OBS Stats before adding any live pipeline stage."
+  },
+  {
+    "id": "m1-snapshot-automation",
+    "title": "Scheduled JPEG delivery and LAN preview",
+    "timestamp": "2026-12-15T17:44:30Z",
+    "status": "first automatic receipt verified",
+    "recipe": "Let the ten-minute user timer fire. Inspect service accounting, receipt and the dashboard preview response.",
+    "revision": "59c25a5 · guarded collector and dashboard preview",
+    "input": "Configured JPEG channel 13, existing stream unchanged. One scheduled request after quiet readings.",
+    "result": "1280 × 720, 123,707 bytes, 291 ms. Service used 0.53 CPU seconds, 25 MiB peak. Preview returned HTTP 200 and 116,285 bytes.",
+    "decision": "Retain a ten-minute interval with thermal deferral and seven-day expiry. Run automatic crop generation outside OBS.",
+    "next": "Track stale or deferred receipts and verify expiry under disk pressure."
   }
 ]

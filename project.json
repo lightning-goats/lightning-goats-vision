@@ -1,21 +1,22 @@
 {
-  "updated": "2026-12-15T17:26:16+00:00",
-  "summary": "Offline review and replay · public labels disabled",
+  "updated": "2026-12-15T17:46:10+00:00",
+  "summary": "Scheduled camera stills · offline review · public labels disabled",
   "roadmap": [
-    "M0 · Operator confirmed that the LAN dashboard opens on the development laptop. Laptop correction, reconnect, conflict and run comparison still need verification.",
-    "M1 · Sampled GPU and OBS host telemetry during normal streaming. Matched OBS Stats windows and live camera stages remain unrun.",
-    "M2 · One recorded encounter reviewed. Segment labels, conflict checks, undo and split passed on a temporary database. The rear animals still need better detection.",
-    "M3 · First versioned recording export and independent SQLite backup checked. One training day available, no validation or holdout days. Real recognition remains unmeasured.",
-    "M4 · Synthetic identity gate and six annotated scenarios ran. An injected confident error produced 600 ms of incorrect display. Real annotated clips remain pending.",
-    "M5 · Isolated Firefox overlay verified with synthetic tags at stream and small viewport sizes. Watchdog cleared tags after service termination. Real geometry and timing remain pending.",
-    "M6 · Shadow trials and public activation remain pending.",
+    "M0 · LAN dashboard opened on the development laptop. Firefox on the Dell recovered a saved edit after restart. Laptop correction, reconnect, conflict and run comparison need verification.",
+    "M1 · Channel 13 selected for JPEG capture. The timer delivered a 720p still. CPU reached 100 °C. Matched OBS Stats, RTSP profiles and safe operating rate remain unknown.",
+    "M2 · Two recording days reviewed. Six verified crops across three identities. Rear animals were missed in an archived clip. Tiled detection separated three goats on one saved camera still.",
+    "M3 · Versioned export and SQLite backup checked. Both days assigned to training. No validation or holdout days yet. Recognition remains unmeasured.",
+    "M4 · Six synthetic scenarios ran. An injected confident error produced 600 ms of incorrect display. Real annotated clips remain pending.",
+    "M5 · Watchdog cleared synthetic tags after service termination. One reviewed still passed placement checks at 1920 × 1080 and 512 × 288. Actual OBS geometry and motion timing remain untested.",
+    "M6 · No active identity model. Live shadow trials on hold for thermals and OBS counters. No approval or public activation.",
     "M7 · Optional integration deferred until the overlay is stable."
   ],
   "health": [
     "Measured · OBS 32.2.0 with NVIDIA NVENC H.264 at 1920 × 1080 and 30 fps.",
-    "Measured · Preliminary 60.55 s host window. OBS RSS 780 MiB. GPU memory 350 MiB, temperature 71–72 °C.",
-    "Unavailable · Matched rendering lag, encoding lag and network drop counters. Runtime decode acceleration and safe live rate remain unverified.",
+    "Measured · 340 s with one scheduled still. CPU 80–100 °C. Throttle counters rose in 48 of 68 intervals, including 41 of 55 before the capture service started.",
+    "Measured · OBS process unchanged, 780 MiB resident. GPU memory 350 MiB, temperature 73–75 °C.",
+    "Unavailable · Matched rendering lag, encoding lag and network drops. The stream quality impact of capture is unknown.",
     "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified."
   ],
-  "next": "Collect distinct recording days and more identities. Obtain matched read-only OBS Stats counters for a baseline before enabling a second reader."
+  "next": "Review new recording days, especially Rowan and Dexter. Capture waits for thermal headroom. Automatic image analysis waits for OBS to exit. Keep live inference disabled."
 }

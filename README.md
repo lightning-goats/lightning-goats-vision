@@ -58,8 +58,9 @@ and view logs with
 Start or stop it with `systemctl --user start` or
 `systemctl --user stop` followed by the unit name. The unit runs from
 this checkout, with a 25% CPU quota, 160 MiB memory limit and bounded
-restart attempts. [Unit file](deploy/lightning-goats-vision-dashboard.service). Starting or stopping it only affects the synthetic
-dashboard. The two camera timers have independent [stop and recovery commands](CAMERA.md).
+restart attempts. The [unit file](deploy/lightning-goats-vision-dashboard.service)
+requires the local `config.json` above. The two camera timers have
+independent [stop and recovery commands](CAMERA.md).
 
 ### Direct access on a private LAN
 
