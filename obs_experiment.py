@@ -33,7 +33,7 @@ def collect(intervals):
         raise OSError("Not enough recording reserve")
     target = folder / datetime.now(UTC).strftime("obs-window-%Y%m%dT%H%M%SZ.jsonl")
     print(target, flush=True)
-    with connection() as ws, target.open("x", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
+    with connection() as ws, open(target, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
         start = time.monotonic()
         for i in range(intervals + 1):
             time.sleep(max(0, start + 5*i - time.monotonic()))

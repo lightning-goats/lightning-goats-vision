@@ -4,11 +4,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch
+from contextlib import nullcontext, redirect_stdout
+from io import StringIO
 
 from broadcast_window import latest, window, public_stats
 from dashboard import Store, dispatch
 from obs_stats import identify, publish, read, sample, READS
-from obs_experiment import paired
+from obs_experiment import collect, paired
 from obs_geometry import geometry, layer
 
 
@@ -22,6 +24,20 @@ def fixture():
 
 
 class ObserveTest(TestCase):
+    def test_private_recorder_creates_exclusive_file_and_stops_on_disable(self):
+        with tempfile.TemporaryDirectory() as root, patch.multiple(
+                "obs_experiment",ROOT=Path(root),connection=lambda:nullcontext(None),
+                sample=lambda ws:fixture()[0],obs_processes=lambda:[],cpu_state=lambda:{},
+                telemetry=lambda:{}), patch("obs_experiment.subprocess.check_output",return_value="inactive"), \
+                patch("obs_experiment.shutil.disk_usage",return_value=Mock(free=2**40)), \
+                patch("obs_experiment.collection_allowed",side_effect=[True,True,False]), \
+                patch("obs_experiment.time.sleep"), redirect_stdout(StringIO()):
+            collect(3)
+            file, = Path(root,"local").glob("obs-window-*.jsonl")
+            self.assertEqual(file.stat().st_mode & 0o777,0o600)
+            row, = file.read_text().splitlines()
+            self.assertEqual(json.loads(row)["tick"],0)
+
     def test_preview_geometry_filters_private_fields_and_rejects_unmeasured_transforms(self):
         transform = dict(sourceWidth=1920, sourceHeight=1080, width=1920, height=1080,
                          positionX=0, positionY=0, scaleX=1, scaleY=1, rotation=0, alignment=5,
