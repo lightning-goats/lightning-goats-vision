@@ -1,0 +1,148 @@
+"""Version operator-reviewed scenes by reference. Never extend original image retention."""
+
+import argparse
+from datetime import datetime
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import shutil
+from zoneinfo import ZoneInfo
+
+from crop_queue import DEFAULT_RESERVE
+from dashboard import ROOT, Store
+from recognition import digest, SPLITS
+from reviewed_dataset import freeze_scene_roles, save
+from snapshot_archive import cutoff, describe, MAX_JPEG, SNAPSHOT
+
+MAX_SCENES = 2048
+MAX_MANIFEST = 4 * 1024**2
+
+
+def labels(targets, size):
+    """Single-class YOLO rows. Empty reviews produce an explicit zero-length list."""
+    w, h = size
+    if not 0 < w*h <= 4_000_000 or len(targets) > 8:
+        raise ValueError("Invalid dimensions or target count")
+    rows = []
+    for x, y, r, b in targets:
+        if (not all(type(n) is int for n in (x,y,r,b)) or
+                not 0 <= x < r <= w or not 0 <= y < b <= h or min(r-x,b-y) < 12):
+            raise ValueError("Invalid review rectangle")
+        rows.append([0, (x+r)/(2*w), (y+b)/(2*h), (r-x)/w, (b-y)/h])
+    return rows
+
+
+def latest(db):
+    return db.execute("""SELECT s.session, s.record, r.split FROM scene_reviews s
+        JOIN (SELECT session, MAX(revision) AS revision FROM scene_reviews GROUP BY session)
+        USING (session, revision)
+        JOIN dataset_roles r ON r.kind='session' AND r.identifier=s.session
+        WHERE r.split IN ('train','validation') ORDER BY s.session""")
+
+
+def snapshot(store, days, timezone="America/Denver"):
+    if not isinstance(days, dict) or not days or any(v not in SPLITS for v in days.values()):
+        raise ValueError("Expected fixed day assignments")
+    zone = ZoneInfo(timezone)
+    root = store.path.parent
+    oldest = cutoff(root)
+    paths = {}
+    for path in (root / "recordings/instar").glob("instar-*.jpg"):
+        info = describe(path, oldest)
+        if info:
+            paths[info["session"], info["received"]] = path.name
+    samples = []
+    unavailable = 0
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        freeze_scene_roles(db, days, zone)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='scene_reviews'").fetchone():
+            for session, raw, split in latest(db):
+                scene = json.loads(raw)
+                if scene["state"] == "unreviewed":
+                    continue
+                day = datetime.fromisoformat(scene["received"]).astimezone(zone).date().isoformat()
+                if (days.get(day) != split or scene["source"] != session or
+                        scene["kind"] != "operator scene review" or
+                        scene["state"] != ("complete" if scene["targets"] else "empty")):
+                    raise ValueError("Inconsistent review or day assignment")
+                name = paths.get((session, scene["received"]))
+                if not name:
+                    unavailable += 1
+                    continue
+                if len(samples) >= MAX_SCENES:
+                    raise ValueError("Scene manifest capacity exceeded")
+                samples.append({"session": session, "revision": scene["revision"], "review": digest(scene),
+                                "day": day, "split": split, "receipt": name, "size": scene["frame_size"],
+                                "labels": labels(scene["targets"], scene["frame_size"])})
+    data = {"schema": 1, "kind": "reviewed-goat-scenes", "timezone": timezone,
+            "classes": ["goat"], "samples": samples}
+    return data | {"version": digest(data), "unavailable": unavailable}
+
+
+def examples(store, manifest, split):
+    """Revalidate each selected review before yielding JPEG bytes and normalized labels."""
+    from PIL import Image
+
+    if split not in ("train", "validation") or manifest.get("kind") != "reviewed-goat-scenes":
+        raise ValueError("Expected a training or validation scene export")
+    if digest({k:v for k,v in manifest.items() if k not in ("version","unavailable")}) != manifest["version"]:
+        raise ValueError("Manifest changed")
+    root = store.path.parent
+    for sample in manifest["samples"]:
+        if sample["split"] != split:
+            continue
+        session = sample["session"]
+        name = sample["receipt"]
+        if not SNAPSHOT.fullmatch(name):
+            raise ValueError("Invalid receipt name")
+        with store.connect() as db:
+            db.execute("BEGIN")
+            for kind, key in (("session", session), ("day", sample["day"])):
+                row = db.execute("SELECT split FROM dataset_roles WHERE kind=? AND identifier=?", (kind,key)).fetchone()
+                if not row or row[0] != split:
+                    raise ValueError("Split mismatch")
+            row = db.execute("SELECT record FROM scene_reviews WHERE session=? ORDER BY revision DESC LIMIT 1",
+                             (session,)).fetchone()
+            if not row or digest(json.loads(row[0])) != sample["review"]:
+                raise ValueError("Scene changed. Refresh the export")
+            scene = json.loads(row[0])
+            if (scene["state"] not in ("complete", "empty") or scene["source"] != session or
+                    scene["frame_size"] != sample["size"] or labels(scene["targets"], sample["size"]) != sample["labels"]):
+                raise ValueError("Inconsistent scene")
+        path = root / "recordings/instar" / name
+        info = describe(path, cutoff(root))
+        if not info or info["session"] != session or info["received"] != scene["received"]:
+            raise ValueError("Receipt expired or unavailable")
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_JPEG+1)
+        if len(raw) > MAX_JPEG or sha256(raw).hexdigest() != session:
+            raise ValueError("Image digest mismatch")
+        with Image.open(BytesIO(raw), formats=["JPEG"]) as image:
+            if list(image.size) != sample["size"]:
+                raise ValueError("Image dimensions changed")
+            image.verify()
+        yield raw, sample["labels"]
+
+
+def export(store, days):
+    target = store.path.parent / "detector-dataset.json"
+    if shutil.disk_usage(target.parent).free < store.config.get("reserve_bytes", DEFAULT_RESERVE) + MAX_MANIFEST:
+        raise OSError("Export would encroach on the recording reserve")
+    manifest = snapshot(store, days)
+    if len(json.dumps(manifest).encode()) + 1 > MAX_MANIFEST:
+        raise ValueError("Scene manifest too large")
+    save(target, manifest)
+    return manifest
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=ROOT / "config.json")
+    parser.add_argument("--days", type=Path, default=ROOT / "local/recording-days.json")
+    args = parser.parse_args()
+    config = json.loads(args.config.read_text())
+    data = export(Store(ROOT / config["database"], config), json.loads(args.days.read_text()))
+    print(json.dumps({"version": data["version"], "unavailable": data["unavailable"],
+                      **{s: sum(row["split"] == s for row in data["samples"]) for s in ("train","validation")}}))
