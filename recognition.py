@@ -157,6 +157,8 @@ def run(manifest, embeddings, config, revision, *, final=None, checkpoint=None):
               "dataset_manifest": digest(manifest), "embedding_input": digest(embeddings),
               "validation_set": digest(sorted((row["id"], row["label"]) for row, _ in partitions["validation"])),
               "partition_counts": {key: len(rows) for key, rows in partitions.items()},
+              "training_support": {name:sum(r["label"] == name and v is not None
+                                            for r,v in partitions["train"]) for name in NAMES},
               "artifact": artifact, "model_sha256": digest(artifact),
               "elapsed_seconds": round(time.monotonic() - started, 6),
               "validation": validation}

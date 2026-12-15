@@ -3,11 +3,18 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from crop_similarity import Signature
 from dashboard import Store, training_summary
 from recognition import run
 from recognition_demo import png
 from reviewed_dataset import backup, extract, snapshot
 from training_jobs import Jobs
+
+
+def fixture_features(data):
+    # Distinct patterns for the synthetic solid-color PNGs used in stdlib tests.
+    from hashlib import sha256
+    return [len(data), 1], Signature(int.from_bytes(sha256(data).digest()[:8],"big"), b"abc", 1.5)
 
 
 class ReviewedDatasetTest(unittest.TestCase):
@@ -60,7 +67,7 @@ class ReviewedDatasetTest(unittest.TestCase):
         self.assertEqual(jobs.control(key, "pause"), "paused")
         self.assertEqual(jobs.control(key, "resume"), "queued")
         obs.return_value = False
-        with patch("reviewed_dataset.features", return_value=[1, 2]), \
+        with patch("reviewed_dataset.features", side_effect=fixture_features), \
                 patch.object(self.store.crops, "image", wraps=self.store.crops.image) as reader:
             self.assertEqual(jobs.execute(key, "fixture"), "completed")
             self.assertNotIn(held, [call.args[0] for call in reader.call_args_list])
@@ -100,7 +107,7 @@ class ReviewedDatasetTest(unittest.TestCase):
             self.add(day, 2, "Nova")
         reserved = self.add(6, 1, "Cosmo")
         manifest = snapshot(self.store, self.days, self.timezone)
-        with patch("reviewed_dataset.features", side_effect=lambda data: [len(data), 1]):
+        with patch("reviewed_dataset.features", side_effect=fixture_features):
             with patch.object(self.store.crops, "image", wraps=self.store.crops.image) as reader:
                 inputs = extract(self.store, manifest)
                 self.assertNotIn(reserved, inputs)

@@ -15,10 +15,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dashboard import ROOT, Store
 from crop_queue import DEFAULT_RESERVE
+from crop_similarity import SimilarityAudit, signature
 from recognition import SPLITS, digest, split_membership
 
 
-FEATURE_VERSION = "center-rgb-grid-v1"
+FEATURE_VERSION = "center-rgb-grid-v2"
 
 
 def ensure_roles(db):
@@ -105,13 +106,18 @@ def features(png):
         interior = crop.crop((w // 8, h // 8, w - w // 8, h - h // 8))
         small = interior.convert("RGB").resize((8, 8), Image.Resampling.BOX)
         # Complementary channels keep solid black samples nonzero under cosine normalization.
-        return [v for channel in small.tobytes() for v in (channel, 255 - channel)]
+        vector = [v for channel in small.tobytes() for v in (channel, 255 - channel)]
+        return vector, signature(crop)
 
 
-def extract(store, manifest, final=False, checkpoint=None):
+def extract(store, manifest, final=False, checkpoint=None, audit_path=None):
     split_membership(manifest)
+    if manifest["embedding_revision"] != FEATURE_VERSION:
+        raise ValueError("Export a fresh manifest for the current extractor")
+    audit = SimilarityAudit()
     embeddings = {}
-    for index, sample in enumerate(manifest["samples"]):
+    ordered = sorted(manifest["samples"],key=lambda s:(datetime.fromisoformat(s["captured_utc"]),s["id"]))
+    for index, sample in enumerate(ordered):
         if checkpoint and index % 8 == 0:
             checkpoint()
         if sample["split"] == "holdout" and not final:
@@ -119,7 +125,13 @@ def extract(store, manifest, final=False, checkpoint=None):
         crop = store.crops.image(sample["id"])
         if not crop or sha256(crop).hexdigest() != sample["id"]:
             raise ValueError("Stored crop no longer matches manifest")
-        embeddings[sample["id"]] = features(crop)
+        vector, fingerprint = features(crop)
+        audit.add(sample, fingerprint, checkpoint)
+        embeddings[sample["id"]] = None if sample["id"] in audit.repeated else vector
+    if audit_path is not None:
+        save(audit_path, audit.report() | {"dataset_version":manifest["dataset_version"], "final":final})
+    if audit.counts["cross_split"]:
+        raise ValueError("Possible repeated crops across splits. Inspect the local similarity report")
     return embeddings
 
 
@@ -188,7 +200,8 @@ def main():
             backup(store, manifest)
         if args.extract:
             filename = "final-embeddings.json" if args.final else "embeddings.json"
-            save(folder / filename, extract(store, manifest, args.final))
+            report = folder / ("final-similarity.json" if args.final else "similarity.json")
+            save(folder / filename, extract(store, manifest, args.final, audit_path=report))
         print(json.dumps({"folder": str(folder), "counts": {
             split: len(members) for split, members in split_membership(manifest).items()}}))
     except (ValueError, OSError, KeyError, ZoneInfoNotFoundError) as error:

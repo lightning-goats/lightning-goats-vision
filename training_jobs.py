@@ -105,7 +105,8 @@ class Jobs:
             try:
                 checkpoint()
                 manifest = verify()
-                features = extract(self.store, manifest, checkpoint=checkpoint)
+                features = extract(self.store, manifest, checkpoint=checkpoint,
+                                   audit_path=self.root / "similarity" / (key+".json"))
                 checkpoint()
                 result = run(manifest, features, job["config"], revision, final=False, checkpoint=checkpoint)
                 verify()
@@ -145,7 +146,7 @@ def main():
             print(json.dumps(jobs.get(path.stem)))
     elif args.action == "run":
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        for module in ("training_jobs.py", "recognition.py", "reviewed_dataset.py"):
+        for module in ("training_jobs.py", "recognition.py", "reviewed_dataset.py", "crop_similarity.py"):
             revision += ":" + sha256((ROOT/module).read_bytes()).hexdigest()
         print(jobs.execute(args.id, revision))
     else:
