@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T19:29:23+00:00",
-  "summary": "92 tests passed · detector matched 9/20 provisional extents · public labels disabled",
+  "updated": "2026-12-15T19:34:33+00:00",
+  "summary": "96 tests passed · 35 named training examples · 5 editable scene drafts available · public labels disabled",
   "roadmap": [
-    "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
+    "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 30 live CUDA passes at 1 Hz, p95 age 248 ms from decode. Zero OBS frame errors over 900 frames. Sustained load and wall power remain open.",
-    "M2 · Whole-scene scoring is live. The current detector matched 9/20 exploratory extents. A second detector added just one possible match. Operator-scored scenes and empty views are still pending.",
-    "M3 · Version 76a6b9ed exported and backup verified. No validation or holdout samples yet. Training controls tested in isolation.",
+    "M2 · Five optional drafts covering 20 provisional boxes under saved stills. Bounded detector export uses retained receipts. No confirmed whole scenes at first export. The detector matched 9/20 provisional boxes.",
+    "M3 · Export 0717dc05 backed up with 35 named crops and one Unknown. Training only. Independent validation and holdout examples are pending.",
     "M4 · Synthetic straight crossing passed. The live tracker received no boxes at 1 Hz. Two goats were missed behind mesh on the inspected frame. Real associations remain unverified.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
     "M6 · Persistent disable rehearsed in isolation. No approved identity model. Thermal pressure, multi-day shadow measurements, operator approval and live rollback remain open.",
@@ -19,5 +19,5 @@
     "Measured · Two private CUDA runs at 1 Hz. Zero OBS frame errors. Throttle counters rose in 14/15 intervals in both runs versus 7/15 and 9/15 during baseline. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Prepare a bounded detector dataset from complete scene reviews and explicit empty views. Gather varied lighting and independently reviewed days."
+  "next": "Gather whole-scene reviews including empty views and export before receipt expiry. Continue private tracking and fault recovery checks on isolated inputs."
 }

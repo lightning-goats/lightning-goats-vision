@@ -550,5 +550,41 @@
     "result": "Goat alone matched 1/20 at 0.01. Eight pooled classes matched 6/20 with one unmatched proposal. Combining all boxes with the existing detector before deduplication could match 10/20 versus 9/20. No gain behind mesh. Two runs returned identical predictions. 64/64 profiled convolutions ran on CUDA, with two other nodes on CPU.",
     "decision": "Do not add the second detector to the stream. Only one additional marked animal could be localized.",
     "next": "Prepare a bounded detector dataset from complete reviewed scenes, including hard negatives, with independent day splits."
+  },
+  {
+    "id": "m2-training-reference-export",
+    "title": "Detector export with automatic source expiry",
+    "timestamp": "2026-12-15T19:30:26Z",
+    "status": "export verified · scene reviews pending",
+    "recipe": "Run detector_dataset.py against the local recording day plan and reviewed_dataset.py with --backup for the separate identity set.",
+    "revision": "48538b7",
+    "input": "The latest operator revisions on the Dell, plus isolated temporary source images for expiry and split tests.",
+    "result": "Zero complete or empty operator scenes at export. Verified holdout exclusion, day locking, expiry, withdrawal, reserve and digest checks. The refreshed identity set contains 35 named examples and one Unknown, all training only.",
+    "decision": "Keep the dataset as one bounded manifest that references retained JPEGs. Preserve scene metadata after expiry.",
+    "next": "Obtain whole-scene reviews while the source receipts are still retained."
+  },
+  {
+    "id": "m2-optional-scene-drafts",
+    "title": "Five editable training drafts available",
+    "timestamp": "2026-12-15T19:33:00Z",
+    "status": "browser and LAN checks passed",
+    "recipe": "Use the saved stills editor to load draft boxes. Remove an incorrect box and verify the assistance flag after saving on a synthetic image.",
+    "revision": "ee6d617",
+    "input": "Temporary Firefox fixture and five local provisional training scenes containing 20 boxes.",
+    "result": "Firefox verified correction, empty scene, reload and withdrawal. LAN reads showed five unreviewed drafts and zero scored operator scenes. 96 tests passed in each configured environment.",
+    "decision": "Keep drafts optional, record assistance across corrections and exclude all reserved days from draft loading.",
+    "next": "Gather operator-confirmed complete and empty scenes. Evaluate the next independently reviewed day separately."
+  },
+  {
+    "id": "m0-lost-acknowledgement",
+    "title": "Review recovery after a committed edit loses its reply",
+    "timestamp": "2026-12-15T19:34:09Z",
+    "status": "isolated Firefox passed · laptop outage pending",
+    "recipe": "Run python3 browser_reconnect.py with geckodriver and Firefox on the Dell.",
+    "revision": "ac08e69",
+    "input": "One temporary synthetic crop on a loopback-only dashboard and a fresh browser session.",
+    "result": "The test service exited after committing Nova, before sending the HTTP response. Firefox disabled edits and showed a stale review. After restart the same selected crop recovered with Nova at revision one.",
+    "decision": "Keep the revision checks and reconnect behavior. The temporary service crash covers lost acknowledgements. Unexpected laptop network loss is a separate test.",
+    "next": "Verify a laptop interruption without affecting the production stream or recording reviews."
   }
 ]
