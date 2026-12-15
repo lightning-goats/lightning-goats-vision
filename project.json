@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T20:04:05+00:00",
-  "summary": "117 tests passed · 38 named training crops · missed-detection review queue available · public labels disabled",
+  "updated": "2026-12-15T20:06:34+00:00",
+  "summary": "118 tests passed · 41 named training crops · saved scene boxes open directly in identity review · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
     "M2 · Full and enlarged views each matched 7/13 on five additional training stills. Both missed four appearances behind mesh. Ten drafts available. No approved complete or empty scenes yet.",
-    "M3 · Backup verified for 5d50ed2c with 38 named crops and one Unknown, all training only. Independent evaluation remains open.",
+    "M3 · Backup dd1950dd verified with 41 named training crops and one Unknown. Validation and final evaluation remain empty.",
     "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
     "M6 · Staged pressure controls and reader recovery tested in isolation. Live pacing reduced sampling. Multi-day and sustained sessions, recognition, approval and release rollback remain pending.",

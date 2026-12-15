@@ -1383,5 +1383,29 @@
     "result": "Three unreviewed training receipts had zero proposals, each with an editable draft. Firefox loaded the filter via direct link, removed the reviewed item on refresh, retained its saved revision under All saved stills, and allowed withdrawal. No real labels changed.",
     "decision": "Prioritize this queue for missed goats and confirmed empty scenes. Keep zero proposals distinct from operator-confirmed absence. Freeze known day assignments at import.",
     "next": "Collect more examples under different light and verify whole-scene reviews before detector training."
+  },
+  {
+    "id": "m2-saved-target",
+    "title": "From a saved scene box to identity review",
+    "timestamp": "2026-12-15T20:05:25Z",
+    "status": "isolated Firefox and API tests passed",
+    "recipe": "Save a synthetic scene, open the numbered review button twice, check revision and context, then withdraw the scene. Test stale box numbers in test_stills.py.",
+    "revision": "32ca49a",
+    "input": "Synthetic receipt and temporary database. Two additional private visual proposals from a distinct earlier training receipt.",
+    "result": "Firefox reopened the same unlabelled crop and context. Tests rejected stale, withdrawn and expired targets. Two distant training proposals with context were separately queued from the 18:28 UTC receipt. No identities assigned.",
+    "decision": "Keep scene and identity reviews independent. Request a fresh scene after a conflicting change.",
+    "next": "Check ambiguous views in context and collect additional independent days."
+  },
+  {
+    "id": "m3-backup-dd1950dd",
+    "title": "Review backup after three additional named examples",
+    "timestamp": "2026-12-15T20:05:33Z",
+    "status": "verified local backup",
+    "recipe": "Run reviewed_dataset.py --config config.json --days local/recording-days.json --backup. Compare /api/dataset with the export.",
+    "revision": "32ca49a",
+    "input": "Reviewed dataset version dd1950dd, after same-frame duplicate exclusions.",
+    "result": "42 training crops including one Unknown. Cosmo 5, Nova 9, Newton 14, Rowan 6, Dexter 7. No validation or final evaluation examples. SQLite integrity, image checksums, revisions and labels matched the export.",
+    "decision": "No identity release or accuracy estimate. Only Newton has examples on two days.",
+    "next": "Continue collecting verified examples on separate days and preserve scheduled evaluation splits."
   }
 ]
