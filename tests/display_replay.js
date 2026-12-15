@@ -28,6 +28,13 @@ window.displayReplay = function(clips,width,height) {
           frame_ms:Date.now(),expires_ms:Date.now()+650,reserved:[],
           tracks:frame.tags.map(({id,name,box:[x,y,r,b]})=>({id,name,box:[x,y,r-x,b-y]}))});
         renderFrame(0);
+        for (const tag of frame.tags) {
+          if (!painted.includes(tag)) {
+            const target=frame.animals.find(a=>a.box.every((v,i)=>v===tag.box[i]));
+            if (!target || target.withheld) throw Error("Unexpected suppressed track");
+            target.withheld="layout";
+          }
+        }
         frame.tags=painted;
       }
     }

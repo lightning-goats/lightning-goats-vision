@@ -65,6 +65,7 @@ class DisplayTest(unittest.TestCase):
         self.assertEqual(r["errors"][0]["expected"],"unknown")
         empty = score(clip([([animal()],[])]))["overall"]
         self.assertEqual(empty["coverage"],0)
+        self.assertEqual(empty["withheld"]["unspecified"],1)
         self.assertIsNone(empty["precision"])
 
     def test_fail_closed_on_unusable_annotations(self):
@@ -85,6 +86,10 @@ class DisplayTest(unittest.TestCase):
         self.assertEqual((r["frames"],r["overall"]["visible"],r["overall"]["named"]),(100,258,156))
         self.assertEqual(r["overall"]["precision"],1)
         self.assertLess(r["overall"]["coverage"],.70)
+        self.assertEqual(r["overall"]["withheld"],dict(association=52,acquisition=26,
+                         reconfirmation=24,layout=0,unspecified=0))
+        for goat in r["goats"].values():
+            self.assertEqual(sum(goat["withheld"].values()),goat["unnamed"])
         self.assertEqual(len(r["crossings"]),3)
         self.assertFalse(r["duplicate_frames"])
         self.assertFalse(r["errors"])

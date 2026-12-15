@@ -58,6 +58,8 @@ def summarize(groups):
                                    "unmatched_tags","switches","unnamed")}
     result["encounters"] = len(groups)
     result["days"] = len(days)
+    result["withheld"] = {reason:counts[reason] for reason in
+                          ("association","acquisition","reconfirmation","layout","unspecified")}
     result["switches_per_goat_hour"] = ratio(3600000*counts["switches"],STEP*counts["visible"])
     for metric,num,den in (("precision","correct","named"),("coverage","useful","identifiable"),
                            ("all_visible_coverage","correct","visible")):
@@ -116,6 +118,11 @@ def evaluate(data):
                 c["visible"] += 1
                 c["identifiable"] += int(a["identifiable"])
                 c["unnamed"] += int(label is None)
+                if label is None:
+                    reason = a.get("withheld","unspecified")
+                    if reason not in ("association","acquisition","reconfirmation","layout","unspecified"):
+                        raise ValueError("Invalid reason for withholding a tag")
+                    c[reason] += 1
                 if name and label:
                     c["switches"] += int(name in previous and previous[name]!=label)
                     previous[name] = label
@@ -182,6 +189,7 @@ def fixture():
     for key,sequence in scenarios().items():
         tracker,gate = Tracker(),IdentityGate(NAMES)
         frames = []
+        named = set()
         for tick,(epoch,points) in enumerate(sequence):
             matches = tracker.step(epoch,tick,[item for _,item in points])
             shown = gate.update(epoch,tick,[Observation(m.track,{name:.96},m.obstructed)
@@ -193,6 +201,10 @@ def fixture():
                 frame["animals"].append(dict(name=name,box=box,identifiable=True))
                 if m.track in shown:
                     frame["tags"].append(dict(name=shown[m.track],box=box,id=str(m.track)))
+                    named.add(name)
+                else:
+                    frame["animals"][-1]["withheld"] = ("association" if m.obstructed else
+                        "reconfirmation" if name in named else "acquisition")
             frames.append(frame)
         clips.append(dict(session=key,day="2000-01-01",encounter=key,frames=frames))
     return dict(scope="synthetic",step_ms=STEP,encounters=clips)
