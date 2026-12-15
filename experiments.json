@@ -3294,5 +3294,29 @@
     "result": "CUDA matched 25/53 at 0.40, including 2/17 small animals. One unmatched detection and one possible merge. Separate legacy import matched 3/3. The next CUDA import had no detections despite visible goats. Two new provisional drafts queued separately.",
     "decision": "Do not count the new zero-detection frame as an empty negative. Keep the current detector private.",
     "next": "Review the rear group and shadowed animals, then reassess small-target coverage on additional days."
+  },
+  {
+    "id": "m2-linked-bound-b0792ddb",
+    "title": "Can the current detections support 70% coverage per goat?",
+    "timestamp": "2026-12-15T21:25:19Z",
+    "revision": "ee492c9",
+    "status": "training subset only",
+    "recipe": "Run scene_audit.py with the live training reviews. Rematch linked targets to distinct detections and round each 70% requirement up.",
+    "input": "Manifest a92f3858. 18 scenes, 62 marked animals. 16 CUDA scenes matched 25/56. Legacy 3/3. One more frame lacks a saved detection run. Link digest b0792ddb.",
+    "result": "35 linked observations had at most 21 matches with perfect naming and no tracking. Each goat reaching 70% would need 27 total. Perfect recovery of small misses alone still leaves two more needed. Larger misses alone leaves three. Five new pending crops queued. Archive db88347e has 63 names and one Unknown, 62 usable named inputs.",
+    "decision": "Both sizes need improvement. The linked subset favors detected animals and cannot establish live coverage. All 171 tests passed in both environments.",
+    "next": "Prioritize a detector adapted to goat examples and evaluate on separate recording days."
+  },
+  {
+    "id": "m2-shadow-lift-2cf09098",
+    "title": "Can a brighter full frame recover larger misses?",
+    "timestamp": "2026-12-15T21:24:12Z",
+    "revision": "ee492c9",
+    "status": "no extra matches",
+    "recipe": "Run rear_probe.py --shadows under the limited CUDA scope on the five training receipts recorded in the private report.",
+    "input": "Annotations 2cf09098. Baseline 8 hits on 19 marked animals. Seven larger misses and four small misses.",
+    "result": "No additional hits. All five boxes at 0.40 and seven at 0.20 overlapped saved detections. First pass 4991 ms, warm 86–102 ms. All 230 traced convolutions used CUDA. The 62.3 s OBS sample ending 21:24:12 UTC showed zero rendering lag, encoding lag and network drops.",
+    "decision": "Do not add an extra pass to the scheduled GPU importer.",
+    "next": "Collect more diverse training scenes and evaluate detector adaptation."
   }
 ]
