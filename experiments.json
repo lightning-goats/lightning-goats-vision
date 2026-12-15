@@ -394,5 +394,53 @@
     "result": "1 of 5 at 0.50, 2 at 0.40, 3 at 0.30 and identical results at 0.20, 0.10 and 0.05. The extra box scored 0.325 near the tire. No further proposals. All 230 first-pass convolutions used CUDA.",
     "decision": "Retain 0.40 for the review queue. Compare 0.30 metadata on additional training images. This post-hoc result does not estimate performance on unseen days.",
     "next": "Check the two resting animals using a tighter field of view. Compare unrelated days including shadows, groups and empty scenes."
+  },
+  {
+    "id": "m2-central-strip",
+    "title": "Tighter detector views on resting animals",
+    "timestamp": "2026-12-15T18:47:22Z",
+    "status": "exploratory · no improvement",
+    "recipe": "Repeat the stored training image sweep with detector_sweep.py --tight.",
+    "revision": "4f31ba2",
+    "input": "Same five provisional targets. Full image plus four central 448 px squares.",
+    "result": "One match at 0.40 and two at 0.30. The original layout matched two and three. Both resting animals remained unmatched down to 0.05.",
+    "decision": "Keep the original importer layout.",
+    "next": "Collect more examples of resting animals and compare models on independently annotated scenes."
+  },
+  {
+    "id": "m1-obs-counters",
+    "title": "Matched OBS counters during capture and GPU detection",
+    "timestamp": "2026-12-15T18:54:16Z",
+    "status": "measured · short windows",
+    "recipe": "Follow the six-minute OBS counter trial and paired comparisons in M1.md. Check the service journal for actual work.",
+    "revision": "d1178be",
+    "input": "73 samples over 360 seconds. Same OBS process, scene and video settings. Three separate 60-second intervals.",
+    "result": "Zero rendering misses, encoding skips and network drops at 30 fps in all three intervals. The idle and GPU intervals each had 1800 frames per measure. Capture had 1801 rendering frames and 1800 encoding and network frames. CPU throttle counts rose in 9, 9 and 8 of 12 intervals respectively.",
+    "decision": "Keep the bounded still schedule. Firefox confirmed live counters refresh on the LAN dashboard. Short windows cannot establish sustained safety.",
+    "next": "Check a sustained reader-only session before continuous GPU work."
+  },
+  {
+    "id": "m1-rtsp-verified",
+    "title": "Video-only INSTAR profile measurements",
+    "timestamp": "2026-12-15T18:56:59Z",
+    "status": "measured · short independent reads",
+    "recipe": "Run camera_profiles.py followed by the bounded profile_trial.py on one channel at a time as documented in M1.md.",
+    "revision": "14d6142",
+    "input": "Profiles 13, 12 and 11, one connection at a time. 118 distinct video timestamps per profile. One temporary landmark image each.",
+    "result": "All H.264 at about 30 fps. Resolutions 1280 × 720, 1920 × 1080, 2560 × 1440 respectively. Frame landmarks agreed visually. No additional OBS errors in the short windows.",
+    "decision": "Prefer channel 13 for lower video payload. Removed temporary inspection thumbnails.",
+    "next": "Measure sustained decode, reconnect behavior in isolation and end-to-end delay."
+  },
+  {
+    "id": "m5-program-survey",
+    "title": "Read existing OBS program geometry",
+    "timestamp": "2026-12-15T18:59:10Z",
+    "status": "measured · spatial transform",
+    "recipe": "Run obs_geometry.py and verify --preview-geometry on the Dell.",
+    "revision": "010dcd9",
+    "input": "Current program scene and numeric layer transforms, with no scene edits.",
+    "result": "One full-frame 1920 × 1080 FFmpeg source, zero offset and crop, no rotation or mirroring. Private preview configuration generated. The full-canvas browser layer does not reveal exact occupied regions.",
+    "decision": "Use the normalized full frame in private previews. Keep conservative provisional exclusion regions.",
+    "next": "Measure timing and dynamic exclusion zones before public output."
   }
 ]
