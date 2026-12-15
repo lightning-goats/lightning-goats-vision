@@ -3390,5 +3390,17 @@
     "result": "The timestamp check reported stale after an export because the latest edits were excluded. The membership check correctly showed the unchanged export as current. Tests caught same-time edits, undo, day reassignment, conflict introduction and release. Validation and holdout edits alone left the map current. 182 tests passed in both project environments.",
     "decision": "Compare eligible training review IDs, revisions, labels and capture metadata. Keep the conflict warning separate. All four held reviews remain excluded.",
     "next": "Continue collecting independent recording days. Recompute the map after eligible training changes."
+  },
+  {
+    "id": "m3-pair-reviews-38b1415a",
+    "title": "Can two overlapping reviews count once without losing either label?",
+    "timestamp": "2026-12-15T21:45:40Z",
+    "revision": "55fb931",
+    "status": "Verified in disposable Firefox and API tests",
+    "recipe": "Run browser_drafts.py and unittest discover -s tests in both project environments. Inspect the LAN dataset without submitting live changes.",
+    "input": "Synthetic overlapping camera crops. Live dataset read-only check and separate reviewed backup 38b1415a.",
+    "result": "Selecting one view exported only that view as eligible. Undo held both again. Both labels remained at revision one. Stale choices and third claims rejected. 183 tests passed per environment. Live dashboard offered choices on two pairs and held four crops. A fresh export gave 68 named reviews plus one Unknown, with 67 usable named inputs and 65 camera examples from 22 receipts.",
+    "decision": "Require an operator choice for ambiguous overlapping same-name views. Leave scene annotations independent. No live pair decisions made.",
+    "next": "Review the two pairs and the new three-box training draft. Collect independent validation and empty scenes."
   }
 ]

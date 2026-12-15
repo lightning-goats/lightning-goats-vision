@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T21:41:17+00:00",
-  "summary": "182 tests passed · coverage map verified against eligible training reviews · four conflicting crops excluded · public labels disabled",
+  "updated": "2026-12-15T21:45:52+00:00",
+  "summary": "183 tests passed · reversible duplicate selection verified · four crops held for review · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
     "M2 · 19 reviewed scenes. CUDA matched 26/60, including 2/21 small goats. One legacy import matched 3/3 and one scene lacks predictions. Tiled and full-frame validation ready.",
-    "M3 · Archive 9d008c89 holds 67 named reviews and one Unknown. 66 usable named inputs. Four same-frame reviews excluded across two conflicts.",
+    "M3 · Archive 38b1415a holds 68 named reviews and one Unknown. 67 usable named inputs. Two overlapping pairs await review.",
     "M4 · Simulated known-pair merges cleared. A second view flagged one suspected merged entry but missed another across three outputs. Recorded crossings and public use remain unverified.",
     "M5 · Mobile p95 10.02 px with 10/30 tags shown under deep obstruction. Clear motion 30/30. Recorded platform replay rejected all expired packets. Program timing and actual exclusions still unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Inspect the possible omission behind the mesh and both same-frame conflicts. Gather independent validation and empty scenes before fitting off-air."
+  "next": "Review the new training draft, the possible omission behind the mesh and the two overlapping pairs. Gather independent validation and empty scenes before off-air fitting."
 }
