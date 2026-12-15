@@ -6026,5 +6026,17 @@
     "result": "Previously overflow remained accessible for up to seven days. Now the older image was excluded from the detector export and removed on cleanup. Its label and crop survived byte for byte. Repeated cleanup removed nothing. Current projection retained 19 originals totaling 2,077,235 bytes today and at day 8, zero at day 31. Both environments passed 208 tests.",
     "decision": "Prefer newer receipts within the 128 MiB cap inside the 512 MiB snapshot budget. Preserve the 10 GiB free-space reserve and seven-day unreviewed lifetime.",
     "next": "Monitor the next scheduled cleanup. No current originals require eviction."
+  },
+  {
+    "id": "m2-five-view-replay",
+    "title": "Do four tiles recover separate goats?",
+    "timestamp": "2026-12-15T22:28:11Z",
+    "revision": "ebd953f",
+    "status": "One cached paired training scene, scheduled logs pending",
+    "recipe": "Run python3 -S scene_audit.py for reviewed training scenes. For the earlier raw probe, filter saved predictions at 0.30 and use view_comparison only after checking detector, training roles, receipt and baseline agreement.",
+    "input": "Reviewed training example 6d7daa06. One full frame plus four tiles. Separate current CUDA training summary across 18 reviewed scenes.",
+    "result": "Both saved proposals reproduced exactly. Full frame 0/5, tiled 2/5, no unmatched boxes. Both detections were blocked by overlap, leaving no eligible test of a new warning. Overall 28/63 raw and 24/63 eligible, 3/23 small animals matched. One other scene lacks a run. Two suites passed 212 tests each. Firefox showed the unmatched-box difference in a disposable fixture.",
+    "decision": "Retain the existing cutoff and five scheduled passes. Save at most eight proposals per view on assigned training days. Reject partial logs from the paired comparison. Keep public output disabled.",
+    "next": "Verify the first scheduled training log against its original output. Measure warnings on eligible boxes when reviewed examples arrive."
   }
 ]
