@@ -514,5 +514,17 @@
     "result": "Each view and their union matched the same 1 of 6 marked extents at 0.40. Neither fenced goat produced a proposal at 0.05. Both traces showed 230/230 convolutions on CUDA. Three new visual proposals queued without labels.",
     "decision": "Keep full-frame coverage and avoid this extra live pass. The paired trial gives no evidence of improvement.",
     "next": "Collect complete scene annotations including empty views, fence mesh and shed shadows for detector adaptation."
+  },
+  {
+    "id": "m2-scene-reviews",
+    "title": "Whole-scene annotations and empty-frame review",
+    "timestamp": "2026-12-15T19:22:46Z",
+    "status": "isolated browser passed · LAN endpoint verified",
+    "recipe": "Run tests/test_stills.py. On an isolated synthetic receipt, add a box, save, remove it, confirm empty, refresh and withdraw.",
+    "revision": "0edf270",
+    "input": "Synthetic green JPEG in a temporary database. Read-only LAN check of the latest retained receipt.",
+    "result": "Firefox saved revisions 1–3 and retained the empty state across reload. The first browser check raced a reload. Repeating with a completed navigation passed. Tests rejected stale writes, duplicates, expired and modified images. Both configured environments passed 87 tests.",
+    "decision": "Use separate scene revisions for detector evaluation. Keep identity labels independent and preserve normal JPEG expiry.",
+    "next": "Compare saved detector outputs to the latest complete and empty reviews on eligible training days."
   }
 ]

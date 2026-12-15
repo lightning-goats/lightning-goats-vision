@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-15T19:19:37+00:00",
-  "summary": "86 tests passed · 32 named training crops · fenced goats still missed · public labels disabled",
+  "updated": "2026-12-15T19:22:55+00:00",
+  "summary": "87 tests passed · scene review available under saved stills · public labels disabled",
   "roadmap": [
     "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
     "M1 · 30 live CUDA passes at 1 Hz, p95 age 248 ms from decode. Zero OBS frame errors over 900 frames. Sustained load and wall power remain open.",
@@ -19,5 +19,5 @@
     "Measured · Two private CUDA runs at 1 Hz. Zero OBS frame errors. Throttle counters rose in 14/15 intervals in both runs versus 7/15 and 9/15 during baseline. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Collect complete scene annotations for the detector, including empty views and goats behind mesh. Keep independent days reserved for evaluation."
+  "next": "Score saved detector outputs against complete training scenes and empty views. Continue collecting independently reviewed days."
 }
