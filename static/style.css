@@ -60,3 +60,9 @@ details { margin-top:12px; }
   .filters { grid-template-columns:1fr 1fr; }
   #labels button { padding-inline:8px; }
 }
+
+#track-members { display:flex; overflow-x:auto; gap:10px; padding:2px 0 16px; }
+#track-members button { min-width:140px; font-size:0.875rem; }
+#track-members button[aria-pressed=true] { border:2px solid #bce3aa; }
+#track-members img { display:block; width:116px; height:108px; object-fit:contain; margin:auto auto 6px; }
+#track-state { color:#eed8a7; }

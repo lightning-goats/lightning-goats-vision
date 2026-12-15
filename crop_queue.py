@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import shutil
 import struct
+from uuid import uuid4
 
 
 MAX_IMAGE = 256 * 1024
@@ -24,6 +25,17 @@ CREATE TABLE IF NOT EXISTS crop_events (
 );
 CREATE TABLE IF NOT EXISTS crop_context (
     crop_id TEXT PRIMARY KEY REFERENCES crops(id), image BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS segment_starts (
+    crop_id TEXT PRIMARY KEY REFERENCES crops(id), updated TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS batch_edits (
+    crop_id TEXT, revision INTEGER, batch_id TEXT NOT NULL,
+    PRIMARY KEY(crop_id, revision)
+);
+CREATE INDEX IF NOT EXISTS by_track ON crops (
+    json_extract(provenance, '$.source'), json_extract(provenance, '$.session'),
+    json_extract(provenance, '$.track')
 );
 """
 
@@ -48,6 +60,22 @@ def payload_bytes(db):
         SELECT COALESCE((SELECT SUM(length(image)) FROM crops), 0)
              + COALESCE((SELECT SUM(length(image)) FROM crop_context), 0)
     """).fetchone()[0]
+
+
+def record_edit(db, item, label, updated, undo):
+    crop_id, revision = item["id"], item["revision"]
+    if undo:
+        if revision == 0:
+            raise ValueError("No edit to undo")
+        previous = db.execute(
+            "SELECT label FROM crop_events WHERE crop_id = ? AND revision = ?",
+            (crop_id, revision - 1)).fetchone()
+        label = previous["label"] if previous else None
+    revision += 1
+    db.execute("UPDATE crops SET label = ?, revision = ?, updated = ? WHERE id = ?",
+               (label, revision, updated, crop_id))
+    db.execute("INSERT INTO crop_events VALUES (?, ?, ?, ?)", (crop_id, revision, label, updated))
+    return item | {"label": label, "revision": revision, "updated": updated}
 
 
 class CropQueue:
@@ -181,19 +209,74 @@ class CropQueue:
             item = review_fields(row)
             if item["revision"] != revision:
                 return 409, item
-            if undo:
-                if revision == 0:
-                    raise ValueError("No edit to undo")
-                previous = db.execute(
-                    "SELECT label FROM crop_events WHERE crop_id = ? AND revision = ?",
-                    (crop_id, revision - 1)).fetchone()
-                label = previous["label"] if previous else None
-            revision += 1
-            db.execute("UPDATE crops SET label = ?, revision = ?, updated = ? WHERE id = ?",
-                       (label, revision, updated, crop_id))
-            db.execute("INSERT INTO crop_events VALUES (?, ?, ?, ?)",
-                       (crop_id, revision, label, updated))
-        return 200, item | {"label": label, "revision": revision, "updated": updated}
+            return 200, record_edit(db, item, label, updated, undo)
+
+    @staticmethod
+    def _segment(db, crop_id):
+        anchor = db.execute("SELECT provenance FROM crops WHERE id=?", (crop_id,)).fetchone()
+        if anchor is None:
+            return None
+        meta = json.loads(anchor["provenance"])
+        rows = db.execute("""
+            SELECT c.id, c.revision, c.label, json_extract(c.provenance, '$.captured_utc') AS captured,
+                   s.crop_id IS NOT NULL AS boundary, b.batch_id
+            FROM crops c LEFT JOIN segment_starts s ON c.id=s.crop_id
+            LEFT JOIN batch_edits b ON b.crop_id=c.id AND b.revision=c.revision
+            WHERE json_extract(c.provenance, '$.source') = ?
+              AND json_extract(c.provenance, '$.session') = ?
+              AND json_extract(c.provenance, '$.track') = ?
+              AND json_extract(c.provenance, '$.series') IS ?
+            ORDER BY julianday(captured), c.id
+        """, (meta["source"], meta["session"], meta["track"], meta.get("series")))
+        members = []
+        found = False
+        for row in rows:
+            if row["boundary"]:
+                if found:
+                    break
+                members.clear()
+            if row["id"] == crop_id:
+                found = True
+            members.append(dict(row))
+        signature = sha256(json.dumps(members, sort_keys=True).encode()).hexdigest()
+        labels = {item["label"] for item in members if item["label"] not in (None, "Defer")}
+        batches = {item.pop("batch_id") for item in members}
+        undo = None not in batches and len(batches) == 1
+        index = next(i for i, item in enumerate(members) if item["id"] == crop_id)
+        start = max(0, min(index - 7, len(members) - 16))
+        return {"members": members[start:start + 16], "total": len(members),
+                "start": start, "version": signature, "mixed": len(labels) > 1,
+                "can_undo": undo, "can_split": index > 0}
+
+    def segment(self, crop_id):
+        with self.connect() as db:
+            db.execute("BEGIN")
+            return self._segment(db, crop_id)
+
+    def change_segment(self, crop_id, data, updated):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            segment = self._segment(db, crop_id)
+            if not segment:
+                return 404, {"error": "Crop unavailable"}
+            if segment["version"] != data["version"]:
+                return 409, segment
+            action = data["action"]
+            if action == "split" and segment["can_split"]:
+                db.execute("INSERT INTO segment_starts VALUES (?, ?)", (crop_id, updated))
+            else:
+                if not 2 <= segment["total"] <= 16:
+                    raise ValueError("Review all members in a smaller segment")
+                undo = action == "undo" and segment["can_undo"]
+                label = data.get("label")
+                if not undo and (action != "label" or segment["mixed"] or label not in self.labels):
+                    raise ValueError("Invalid segment edit")
+                batch_id = uuid4().hex
+                for item in segment["members"]:
+                    changed = record_edit(db, item, label, updated, undo)
+                    db.execute("INSERT INTO batch_edits VALUES (?, ?, ?)",
+                               (item["id"], changed["revision"], batch_id))
+            return 200, self._segment(db, crop_id)
 
     def export(self):
         with self.connect() as db:

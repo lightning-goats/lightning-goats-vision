@@ -193,6 +193,19 @@ def dispatch(store, method, target, body=b"", tick=0):
             return json_response(400, {"error": "Invalid queue filter"})
     if path.startswith("/api/crops/"):
         crop_id = path.removeprefix("/api/crops/")
+        if crop_id.endswith("/segment"):
+            crop_id = crop_id.removesuffix("/segment")
+            if method == "GET":
+                segment = store.crops.segment(crop_id)
+                if segment:
+                    return json_response(200, segment)
+                return json_response(404, {"error": "Crop unavailable"})
+            if method == "POST":
+                try:
+                    status, result = store.crops.change_segment(crop_id, json.loads(body), utc_now())
+                    return json_response(status, result)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    return json_response(400, {"error": "Invalid segment edit"})
         if method == "GET":
             if crop_id.endswith(("/image", "/context")):
                 crop_id, kind = crop_id.rsplit("/", 1)

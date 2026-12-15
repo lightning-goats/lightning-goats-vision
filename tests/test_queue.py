@@ -59,3 +59,46 @@ class ReviewQueueTest(unittest.TestCase):
         self.assertFalse(item["has_context"])
         self.assertEqual([entry["label"] for entry in item["history"]], ["Nova", "Defer"])
         self.assertEqual(dispatch(self.store, "GET", "/api/crops?identity=Invalid")[0], 400)
+
+    def add_track(self):
+        return [self.store.crops.add(
+            png((i, 30, 90)), self.provenance | {"captured_utc": f"2025-01-01T12:00:0{i}Z"},
+            10000, 0)[0] for i in (1, 2, 3)]
+
+    def change(self, key, action, segment, label=None):
+        request = {"action": action, "version": segment["version"], "label": label}
+        code, _, result = dispatch(self.store, "POST", f"/api/crops/{key}/segment",
+                                   json.dumps(request).encode())
+        return code, json.loads(result)
+
+    def test_segment_edits_reject_stale_labels_and_undo_every_member(self):
+        first, middle, last = self.add_track()
+        initial = self.get(f"/api/crops/{middle}/segment")
+        self.assertEqual([row["id"] for row in initial["members"]], [first, middle, last])
+        self.store.crops.edit(last, "Newton", 0, "2026-10-01T01:00:00Z")
+        status, current = self.change(middle, "label", initial, "Rowan")
+        self.assertEqual(status, 409)
+        self.assertEqual([row["revision"] for row in current["members"]], [0, 0, 1])
+        status, saved = self.change(middle, "label", current, "Newton")
+        self.assertEqual(status, 200)
+        self.assertTrue(saved["can_undo"])
+        self.assertEqual([row["label"] for row in saved["members"]], ["Newton"] * 3)
+        self.store = Store(self.store.path)
+        status, restored = self.change(first, "undo", saved)
+        self.assertEqual(status, 200)
+        self.assertEqual([row["label"] for row in restored["members"]], [None, None, "Newton"])
+
+    def test_split_mixed_track_before_bulk_label(self):
+        first, middle, last = self.add_track()
+        for key, label in [(first, "Cosmo"), (middle, "Nova")]:
+            self.store.crops.edit(key, label, 0, "2026-10-01T01:00:00Z")
+        mixed = self.store.crops.segment(first)
+        self.assertTrue(mixed["mixed"])
+        self.assertEqual(self.change(first, "label", mixed, "Nova")[0], 400)
+        status, split = self.change(middle, "split", mixed)
+        self.assertEqual(status, 200)
+        self.assertEqual([row["id"] for row in split["members"]], [middle, last])
+        self.assertEqual(self.change(middle, "label", mixed, "Nova")[0], 409)
+        self.assertEqual(self.change(middle, "label", split, "Nova")[0], 200)
+        self.assertEqual(self.store.crops.review(first)["label"], "Cosmo")
+        self.assertEqual(self.store.crops.review(last)["label"], "Nova")

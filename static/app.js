@@ -80,6 +80,9 @@ let loadingQueue = false;
 let reviewRequest = 0;
 let hasNextPage = false;
 let imageReady = false;
+let segment;
+let segmentRequest = 0;
+let thumbnailsReady = false;
 
 function controls() {
   const busy = saving || loadingQueue;
@@ -91,6 +94,12 @@ function controls() {
   byId("skip").disabled = busy || (queue.length < 2 && !hasNextPage);
   byId("undo").disabled = !canEdit || !review.revision;
   for (const button of byId("labels").children) button.disabled = !canEdit;
+  const canBatch = canEdit && thumbnailsReady && segment && segment.total >= 2 && segment.total <= 16;
+  byId("batch-save").disabled = !canBatch || segment.mixed || !byId("batch-label").value;
+  byId("batch-undo").disabled = !canBatch || !segment.can_undo;
+  byId("batch-label").disabled = !canBatch || segment.mixed;
+  byId("split").disabled = !canEdit || !segment?.can_split || !thumbnailsReady;
+  for (const button of byId("track-members").children) button.disabled = busy;
 }
 
 function describeReview(prefix) {
@@ -134,6 +143,10 @@ async function refreshReview(prefix = "Saved state") {
 
 function selectCrop() {
   selectedCrop = queue.value;
+  segmentRequest++;
+  segment = undefined;
+  byId("track").hidden = !selectedCrop;
+  byId("track-members").replaceChildren();
   reviewRequest++;
   review = undefined;
   imageReady = false;
@@ -179,6 +192,7 @@ function selectCrop() {
     byId("image-state").hidden = true;
   }
   refreshReview();
+  if (selectedCrop && byId("track").open) loadSegment();
 }
 
 function optionTitle(item) {
@@ -241,9 +255,87 @@ async function save(label, action = "label") {
     });
     if (selectedCrop) queue.selectedOptions[0].textContent = optionTitle(result.data);
     await refreshReview(result.conflict ? "Conflict · latest saved revision" : "Saved");
+    if (selectedCrop && byId("track").open) loadSegment();
     loadSummary();
   } catch {
     await refreshReview("Save unconfirmed · check the current label before retrying");
+  } finally {
+    saving = false;
+    controls();
+  }
+}
+
+async function loadSegment(message = "") {
+  const seq = ++segmentRequest;
+  const strip = byId("track-members");
+  const status = byId("track-state");
+  status.textContent = "Loading track…";
+  strip.replaceChildren();
+  byId("batch-label").value = "";
+  thumbnailsReady = false;
+  segment = undefined;
+  controls();
+  try {
+    const {data} = await get(reviewPath() + "/segment", {signal: AbortSignal.timeout(3000)});
+    if (seq !== segmentRequest) return;
+    segment = data;
+    const images = [];
+    for (const member of data.members) {
+      const button = document.createElement("button");
+      button.setAttribute("aria-pressed", String(member.id === selectedCrop));
+      const image = new Image();
+      image.src = "/api/crops/" + member.id + "/image";
+      image.alt = "";
+      images.push(image.decode());
+      button.append(image, new Date(member.captured).toLocaleTimeString(), document.createElement("br"),
+                    member.label ?? "Unreviewed");
+      button.addEventListener("click", () => {
+        if (saving || loadingQueue) return;
+        if (![...queue.options].some((option) => option.value === member.id)) {
+          queue.add(new Option("Track member outside filter", member.id));
+        }
+        queue.value = member.id;
+        selectCrop();
+      });
+      strip.append(button);
+    }
+    await Promise.all(images);
+    if (seq !== segmentRequest) return;
+    thumbnailsReady = true;
+    const guidance = data.total > 16 ? "Split into groups of 16 or fewer."
+      : data.mixed ? "Mixed labels. Split before applying one identity."
+      : data.total > 1 ? "Apply a label only if all images show the same animal." : "Single crop.";
+    status.textContent = [message, `${data.total} in segment.`, guidance].filter(Boolean).join(" ");
+  } catch {
+    if (seq === segmentRequest) status.textContent = "Track unavailable. Reopen to retry.";
+  } finally {
+    controls();
+  }
+}
+
+async function changeSegment(action) {
+  if (!segment || saving || loadingQueue || !thumbnailsReady) return;
+  saving = true;
+  controls();
+  byId("track-state").textContent = "Saving segment…";
+  try {
+    const result = await get(reviewPath() + "/segment", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action, version: segment.version, label: byId("batch-label").value}),
+      signal: AbortSignal.timeout(4500),
+    });
+    const message = result.conflict ? "Conflict · segment changed. Check the latest labels."
+      : action === "split" ? "Track split." : "Segment saved.";
+    const revisions = new Map(result.data.members.map((member) => [member.id, member.label]));
+    for (const option of queue.options) {
+      if (revisions.has(option.value)) {
+        const title = option.textContent.split(" · ").slice(0, 3);
+        option.textContent = [...title, revisions.get(option.value) ?? "Unreviewed"].join(" · ");
+      }
+    }
+    await Promise.all([refreshReview(message), loadSegment(message), loadSummary()]);
+  } catch {
+    await Promise.all([refreshReview("Segment save unconfirmed"), loadSegment("Check saved labels before retrying.")]);
   } finally {
     saving = false;
     controls();
@@ -286,6 +378,13 @@ queue.addEventListener("change", selectCrop);
 byId("context").addEventListener("toggle", () => {
   if (byId("context").open && review?.has_context) byId("context-image").src = reviewPath() + "/context";
 });
+byId("track").addEventListener("toggle", () => {
+  if (byId("track").open && selectedCrop && !saving) loadSegment();
+});
+byId("batch-label").addEventListener("change", controls);
+byId("batch-save").addEventListener("click", () => changeSegment("label"));
+byId("batch-undo").addEventListener("click", () => changeSegment("undo"));
+byId("split").addEventListener("click", () => changeSegment("split"));
 byId("skip").addEventListener("click", () => {
   if (hasNextPage && queue.selectedIndex === queue.length - 1) return loadQueue(queueOffset + 50);
   queue.selectedIndex = (queue.selectedIndex + 1) % queue.length;
@@ -293,6 +392,7 @@ byId("skip").addEventListener("click", () => {
 });
 labels.forEach((label, index) => {
   byId("queue-identity").add(new Option(label, label));
+  byId("batch-label").add(new Option(label, label));
   const button = document.createElement("button");
   button.textContent = `${index + 1} · ${label}`;
   button.addEventListener("click", () => save(label));

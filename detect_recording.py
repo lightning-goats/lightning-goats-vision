@@ -91,6 +91,8 @@ def analyze(args, config, store):
         session = file_digest(handle, "sha256").hexdigest()
     started = utc_now()
     sampler = TrackSampler()
+    series = sha256(json.dumps([detector.checksum, args.start, args.step, args.threshold,
+                                args.tiled]).encode()).hexdigest()
     frames = []
     for index in range(args.count):
         offset = round(args.start + index * args.step, 6)
@@ -111,7 +113,7 @@ def analyze(args, config, store):
                 continue
             instant = args.recorded_utc + timedelta(seconds=offset)
             provenance = {
-                "source": "approved-recording", "session": session, "track": str(track),
+                "source": "approved-recording", "session": session, "track": str(track), "series": series,
                 "captured_utc": instant.isoformat(), "offset_s": offset,
                 "timestamp_basis": args.timestamp_basis,
                 "frame_size": frame.size, "box": proposal.box, "crop_box": crop_box,

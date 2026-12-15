@@ -41,6 +41,15 @@
 <details id="history" hidden><summary>Label history</summary><ol id="revisions"></ol></details>
 </div></div>
 <details id="context" hidden><summary>View surrounding frame</summary><img id="context-image" alt="Surrounding view at the same capture time"></details>
+<details id="track" hidden><summary>Review track segment</summary>
+<p id="track-state" role="status"></p>
+<div id="track-members"></div>
+<div class="actions">
+<button id="split" disabled>Split before selected crop</button>
+<select id="batch-label" aria-label="Segment label"><option value="">Choose label</option></select>
+<button id="batch-save" disabled>Apply to segment</button>
+<button id="batch-undo" disabled>Undo segment edit</button>
+</div></details>
 </section>
 <section id="dataset"><h2>Verified examples</h2>
 <p id="dataset-status" role="status"></p><div id="progress"></div><p id="storage"></p></section>

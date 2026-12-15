@@ -106,4 +106,12 @@ Collection defaults to 256 MiB of image payloads and a 10 GiB free disk
 reserve. Set `crop_quota_bytes` and `reserve_bytes` in local configuration
 to adjust. Imports at the limit fail without evicting reviewed samples.
 The recording sampler filters nearby frames and SQLite rejects identical
-crop bytes. Bulk review and age-based retention remain pending.
+crop bytes. Age-based retention remains pending.
+
+Open **Review track segment** for a chronological strip. Select the first
+crop after a change of animal and choose **Split before selected crop**.
+Splits persist. Inspect every crop before using **Apply to segment**.
+Segments with conflicting identities or over 16 members require a split
+first. **Undo segment edit** restores the prior label for every member of
+the current batch. A concurrent edit invalidates the open segment, so the
+dashboard can show the new labels before another attempt.
