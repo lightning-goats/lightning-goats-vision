@@ -1359,5 +1359,17 @@
     "result": "At 0.40, retained all three full-view hits and added four. At 0.20, gained four and lost one. Seven hits, 13 misses, zero unmatched boxes and one potential merge at both thresholds. Warm calls took 84–96 ms. Sampled OBS counters showed zero lag and drops.",
     "decision": "Keep the full frame live. The crop excludes part of the pen and this small training set influenced its selection.",
     "next": "Test on separately annotated training scenes including animals near the omitted edges and difficult negatives."
+  },
+  {
+    "id": "m2-edge-02",
+    "title": "Two views on five additional training images",
+    "timestamp": "2026-12-15T19:59:50Z",
+    "status": "provisional same-day comparison",
+    "recipe": "Use proposal_probe.py --bands and --pen on the second training list. Run scene_audit.py --provisional with --pair on the saved results. Annotation digest starts 993a32fe.",
+    "revision": "66bfe4d",
+    "input": "13 provisional targets across five different stills from the same training day. Two crossed the left crop boundary. Neither empty nor right-edge examples were available.",
+    "result": "Each view matched 7/13 at 0.40, with six shared. The crop separated a possible merge and missed a resting goat. Both found the two boundary animals. At 0.20 the crop matched 8/13. Both views missed four appearances behind mesh across two similar stills.",
+    "decision": "Keep live full-frame detection. No evidence yet for consistent improvement. Ten editable training scene drafts are available. The detector export still has zero approved scenes.",
+    "next": "Prioritize review of misses behind mesh and obtain empty and right-edge examples. Check performance on independent days."
   }
 ]
