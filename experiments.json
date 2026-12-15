@@ -6014,5 +6014,17 @@
         ]
       }
     ]
+  },
+  {
+    "id": "m2-strict-reviewed-cap",
+    "title": "Reviewed originals expire at 30 days or earlier under storage pressure",
+    "timestamp": "2026-12-15T22:23:21Z",
+    "revision": "a0fc99b",
+    "status": "Tested on temporary files and projected on local inventory",
+    "recipe": "Run tests/test_detector_dataset.py. For a read-only projection, use scene_retention.inventory with the current time and offsets of 8 and 31 days. Do not advance the system clock.",
+    "input": "Temporary reviewed originals under a one-image limit. Local inventory of 19 reviewed originals with a 128 MiB limit.",
+    "result": "Previously overflow remained accessible for up to seven days. Now the older image was excluded from the detector export and removed on cleanup. Its label and crop survived byte for byte. Repeated cleanup removed nothing. Current projection retained 19 originals totaling 2,077,235 bytes today and at day 8, zero at day 31. Both environments passed 208 tests.",
+    "decision": "Prefer newer receipts within the 128 MiB cap inside the 512 MiB snapshot budget. Preserve the 10 GiB free-space reserve and seven-day unreviewed lifetime.",
+    "next": "Monitor the next scheduled cleanup. No current originals require eviction."
   }
 ]
