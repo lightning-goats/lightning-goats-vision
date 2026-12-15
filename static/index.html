@@ -22,7 +22,13 @@
 <div id="labels"></div><button id="undo">Undo last edit</button><p id="review-status" role="status">Loading saved label…</p></section>
 <section><h2>Roadmap and operations</h2><ul id="roadmap"></ul><p id="next"></p></section>
 <section><h2>Broadcast health</h2><ul id="health"></ul></section>
-<section><h2>Experiments</h2><ul id="experiments"></ul><article id="experiment"></article></section>
+<section><h2>Experiments</h2><ul id="experiments"></ul><article id="experiment"></article>
+<div id="comparison" hidden>
+<h3>Compare recognition runs</h3>
+<label for="run-left">First run</label><select id="run-left"></select>
+<label for="run-right">Second run</label><select id="run-right"></select>
+<p id="comparison-state" role="status"></p><div id="run-grid"></div>
+</div></section>
 </main>
 </body>
 </html>

@@ -142,6 +142,26 @@ class Store:
         digest = sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
         return manifest | {"dataset_version": digest}
 
+    def import_recognition(self, run):
+        evaluation = run["holdout"]
+        model = run["model_sha256"]
+        report_id = "recognition-" + sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:20]
+        report = {
+            "id": report_id, "title": f"Centroid baseline · {model[:10]}",
+            "status": "synthetic measurement" if run["synthetic"] else "offline measurement",
+            "timestamp": run["timestamp"], "recipe": "python3 recognition.py MANIFEST EMBEDDINGS CONFIG",
+            "revision": run["revision"],
+            "input": f"Manifest {run['dataset_manifest'][:12]} · holdout {run['holdout_set'][:12]}",
+            "result": f"{evaluation['failure_count']} held-out errors or abstentions on named goats and false names on unknowns",
+            "decision": "Stored for review. Model promotion is a separate operation.",
+            "next": "Compare held-out support, coverage and precision, then inspect individual failures.",
+            "recognition": {**evaluation, "holdout_set": run["holdout_set"],
+                            "synthetic": run["synthetic"], "model_sha256": model},
+        }
+        with self.connect() as db:
+            db.execute("INSERT OR IGNORE INTO experiments VALUES (?, ?)", (report_id, json.dumps(report)))
+        return report_id
+
     def experiments(self, experiment_id=None):
         with self.connect() as db:
             if experiment_id is not None:
@@ -221,6 +241,7 @@ def main():
                         help="Print the synthetic review manifest without starting the server")
     parser.add_argument("--import-crop", nargs=2, metavar=("PNG", "PROVENANCE_JSON"))
     parser.add_argument("--export-crops", action="store_true")
+    parser.add_argument("--import-recognition", type=Path)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
     store = Store(ROOT / config["database"])
@@ -241,6 +262,12 @@ def main():
         return
     if args.export_crops:
         print(json.dumps(store.crops.export(), indent=2))
+        return
+    if args.import_recognition:
+        try:
+            print(store.import_recognition(json.loads(args.import_recognition.read_text())))
+        except (OSError, TypeError, ValueError, KeyError, AttributeError) as exc:
+            parser.error(str(exc))
         return
     started = time.monotonic()
     port = config["port"]

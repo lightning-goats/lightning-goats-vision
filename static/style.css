@@ -13,3 +13,7 @@ li { margin:8px 0; }
 
 [hidden] { display: none !important; }
 #review-image { display: block; max-width: 100%; height: auto; }
+
+#run-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 350px),1fr)); gap: 16px; }
+#run-grid table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+#run-grid th, #run-grid td { text-align: left; padding: 4px; border-bottom: 1px solid #3c5146; }

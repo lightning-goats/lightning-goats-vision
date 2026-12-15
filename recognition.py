@@ -1,0 +1,167 @@
+"""Deterministic centroid baseline for versioned crop embeddings."""
+
+import argparse
+from collections import Counter
+from datetime import date, UTC, datetime
+from hashlib import sha256
+import json
+import math
+from pathlib import Path
+import subprocess
+import time
+
+
+NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
+UNKNOWN = ("Unknown", "Not a goat")
+SPLITS = ("train", "validation", "holdout")
+
+
+def digest(value):
+    return sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def validate(manifest, embeddings):
+    if manifest.get("schema") != 1 or not manifest.get("embedding_revision"):
+        raise ValueError("Expected manifest schema 1 and an embedding_revision")
+    if type(manifest.get("synthetic")) is not bool:
+        raise ValueError("Manifest must identify whether inputs are synthetic")
+    seen = {}
+    sample_ids = set()
+    partitions = {name: [] for name in SPLITS}
+    dimension = None
+    for row in manifest["samples"]:
+        split = row["split"]
+        if split not in partitions or row["label"] not in NAMES + UNKNOWN:
+            raise ValueError("Invalid split or identity")
+        sample_id = row["id"]
+        if sample_id in sample_ids or len(sample_id) != 64 or any(c not in "0123456789abcdef" for c in sample_id):
+            raise ValueError("Require unique lowercase SHA-256 crop IDs")
+        sample_ids.add(sample_id)
+        if date.fromisoformat(row["day"]).isoformat() != row["day"]:
+            raise ValueError("Use an ISO calendar day")
+        for key in ("session", "day", "related_group"):
+            value = row[key]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Missing {key}")
+            if seen.setdefault((key, value), split) != split:
+                raise ValueError(f"{key} crosses split boundaries")
+        vector = embeddings[sample_id]
+        if vector is not None:
+            if not isinstance(vector, list) or not vector or any(
+                type(value) not in (float, int) or not math.isfinite(value) for value in vector
+            ):
+                raise ValueError("Invalid embedding")
+            dimension = dimension if dimension is not None else len(vector)
+            if len(vector) != dimension:
+                raise ValueError("Embedding dimensions differ")
+            vector = normalize(vector)
+        partitions[split].append((row, vector))
+    if set(embeddings) != sample_ids or any(not partition for partition in partitions.values()):
+        raise ValueError("Embeddings and manifest must match, with all three partitions populated")
+    return partitions
+
+
+def normalize(vector):
+    norm = math.hypot(*vector)
+    if not math.isfinite(norm) or norm == 0:
+        raise ValueError("Embedding requires finite, nonzero norm")
+    return [value / norm for value in vector]
+
+
+def train(rows):
+    groups = {name: [] for name in NAMES}
+    for sample, vector in rows:
+        if vector is not None and sample["label"] in groups:
+            groups[sample["label"]].append(vector)
+    return {name: normalize([math.fsum(column) / len(vectors) for column in zip(*vectors)])
+            for name, vectors in groups.items() if vectors}
+
+
+def predict(model, query, config):
+    if query is None or len(model) < 2:
+        return "Abstain"
+    scores = sorted(((math.fsum(a * b for a, b in zip(vector, query)), name)
+                     for name, vector in model.items()), reverse=True)
+    best, name = scores[0]
+    if best >= config["minimum_similarity"] and best - scores[1][0] >= config["margin"]:
+        return name
+    return "Abstain"
+
+
+def fraction(numerator, denominator):
+    return numerator / denominator if denominator else None
+
+
+def evaluate(rows, model, config):
+    labels = NAMES + UNKNOWN
+    predicted = NAMES + ("Abstain",)
+    matrix = {actual: dict.fromkeys(predicted, 0) for actual in labels}
+    detected = Counter()
+    failures = []
+    for sample, vector in rows:
+        actual = sample["label"]
+        name = predict(model, vector, config)
+        matrix[actual][name] += 1
+        detected[actual] += vector is not None
+        if (actual in NAMES and name != actual) or (actual in UNKNOWN and name != "Abstain"):
+            failures.append({"crop_id": sample["id"], "actual": actual, "shown": name,
+                             "session": sample["session"], "detected": vector is not None})
+    metrics = {}
+    for name in NAMES:
+        support = sum(matrix[name].values())
+        correct = matrix[name][name]
+        claims = sum(row[name] for row in matrix.values())
+        metrics[name] = {"support": support, "named": claims, "correct": correct,
+                         "precision": fraction(correct, claims), "coverage": fraction(correct, support),
+                         "detection_recall": fraction(detected[name], support),
+                         "abstention_rate": fraction(matrix[name]["Abstain"], support)}
+    unknown = sum(sum(matrix[name].values()) for name in UNKNOWN)
+    return {"per_goat": metrics, "confusion": matrix, "failure_count": len(failures),
+            "failures": failures[:20], "unknown_rejection": fraction(
+                sum(matrix[name]["Abstain"] for name in UNKNOWN), unknown),
+            "unknown_support": unknown}
+
+
+def run(manifest, embeddings, config, revision):
+    started = time.monotonic()
+    required = {"minimum_similarity", "margin"}
+    if set(config) != required or any(type(value) not in (float, int) or not 0 <= value <= 1
+                                      for value in config.values()):
+        raise ValueError("Specify minimum_similarity and margin in [0, 1]")
+    partitions = validate(manifest, embeddings)
+    model = train(partitions["train"])
+    if len(model) < 2:
+        raise ValueError("Train at least two identities for the baseline")
+    artifact = {"algorithm": "cosine-centroid-v1", "centroids": model, "config": config,
+                "embedding_revision": manifest["embedding_revision"]}
+    validation = evaluate(partitions["validation"], model, config)
+    holdout = evaluate(partitions["holdout"], model, config)
+    result = {"schema": 1, "synthetic": manifest["synthetic"], "revision": revision,
+              "timestamp": datetime.now(UTC).isoformat(), "seed": None,
+              "dataset_manifest": digest(manifest), "embedding_input": digest(embeddings),
+              "holdout_set": digest(sorted((row["id"], row["label"]) for row, _ in partitions["holdout"])),
+              "partition_counts": {key: len(rows) for key, rows in partitions.items()},
+              "artifact": artifact, "model_sha256": digest(artifact),
+              "elapsed_seconds": round(time.monotonic() - started, 6),
+              "validation": validation, "holdout": holdout}
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("manifest", "embeddings", "configuration"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parent
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=root).strip()
+    revision += ":" + sha256(Path(__file__).read_bytes()).hexdigest()
+    try:
+        inputs = [json.loads(path.read_text()) for path in
+                  (args.manifest, args.embeddings, args.configuration)]
+        print(json.dumps(run(*inputs, revision), indent=2, allow_nan=False))
+    except (ValueError, TypeError, KeyError, OverflowError, OSError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

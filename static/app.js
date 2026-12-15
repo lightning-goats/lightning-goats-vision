@@ -202,7 +202,65 @@ async function loadProject() {
     link.textContent = report.title + " · " + report.status;
     row.append(link);
   }
+  const recognitionRuns = reports.filter((run) => run.recognition);
+  if (recognitionRuns.length >= 2) {
+    byId("comparison").hidden = false;
+    for (const id of ["run-left", "run-right"]) {
+      byId(id).replaceChildren(...recognitionRuns.map((run) => new Option(run.title, run.id)));
+      byId(id).addEventListener("change", () => showComparison(recognitionRuns));
+    }
+    byId("run-right").selectedIndex = 1;
+    showComparison(recognitionRuns);
+  }
   showExperiment();
+}
+
+function showComparison(runs) {
+  const selected = ["run-left", "run-right"].map((id) => runs.find((run) => run.id === byId(id).value));
+  const [left, right] = selected;
+  byId("comparison-state").textContent = left.recognition.holdout_set === right.recognition.holdout_set
+    ? "Same held-out crop IDs and annotations" : "Different holdout sets · compare with caution";
+  const percent = (value) => value === null ? "Unavailable" : (value * 100).toFixed(1) + "%";
+  const grid = byId("run-grid");
+  grid.replaceChildren();
+  for (const run of selected) {
+    const metrics = run.recognition;
+    const section = document.createElement("article");
+    grid.append(section);
+    const make = (tag, text, parent = section) => {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      parent.append(element);
+      return element;
+    };
+    make("h4", run.title + (metrics.synthetic ? " · Synthetic" : ""));
+    make("p", `Unknown rejection ${percent(metrics.unknown_rejection)} · support ${metrics.unknown_support}`);
+    const table = make("table", "");
+    const heading = make("tr", "", make("thead", "", table));
+    for (const label of ["Goat", "Support", "Precision", "Coverage", "Detection", "Abstention"]) {
+      make("th", label, heading);
+    }
+    const body = make("tbody", "", table);
+    for (const [name, data] of Object.entries(metrics.per_goat)) {
+      const row = make("tr", "", body);
+      for (const cell of [name, data.support, percent(data.precision), percent(data.coverage),
+                         percent(data.detection_recall), percent(data.abstention_rate)]) make("td", cell, row);
+    }
+    const confusion = make("details", "");
+    make("summary", "Confusion counts by expected identity", confusion);
+    for (const [actual, guesses] of Object.entries(metrics.confusion)) {
+      const nonzero = Object.entries(guesses).filter(([, count]) => count)
+        .map(([name, count]) => `${name} ${count}`);
+      make("p", `${actual} → ${nonzero.join(", ") || "no samples"}`, confusion);
+    }
+    const failures = make("details", "");
+    make("summary", `Failure examples (${metrics.failure_count} total)`, failures);
+    for (const failure of metrics.failures) {
+      const row = make("p", `${failure.actual} → ${failure.shown} · `, failures);
+      const link = make("a", "Open crop", row);
+      link.href = "/api/crops/" + encodeURIComponent(failure.crop_id) + "/image";
+    }
+  }
 }
 
 async function showExperiment() {
