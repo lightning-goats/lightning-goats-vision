@@ -6038,5 +6038,17 @@
     "result": "Both saved proposals reproduced exactly. Full frame 0/5, tiled 2/5, no unmatched boxes. Both detections were blocked by overlap, leaving no eligible test of a new warning. Overall 28/63 raw and 24/63 eligible, 3/23 small animals matched. One other scene lacks a run. Two suites passed 212 tests each. Firefox showed the unmatched-box difference in a disposable fixture.",
     "decision": "Retain the existing cutoff and five scheduled passes. Save at most eight proposals per view on assigned training days. Reject partial logs from the paired comparison. Keep public output disabled.",
     "next": "Verify the first scheduled training log against its original output. Measure warnings on eligible boxes when reviewed examples arrive."
+  },
+  {
+    "id": "m1-night-checkpoint",
+    "title": "December 15 shutdown · 34 min 40 s recorded",
+    "timestamp": "2026-12-15T22:31:30Z",
+    "revision": "fd7aba4",
+    "status": "Stopped early for the night. Sustained trial pending.",
+    "recipe": "See M1.md. Analyze the private series starting 21:56:15 UTC and confirm matching camera receipts and profiled CUDA imports. Never join pre-reboot and post-reboot counts.",
+    "input": "417 samples at five-second intervals. Four confirmed capture pairs and three confirmed GPU import pairs.",
+    "result": "Zero rendering misses, encoding skips or network drops across 62,400 frames. All seven comparisons within lag limits. CPU peaked at 100 °C. Throttle counters rose in 343/416 intervals. Largest sampled GPU memory decrease 228 MiB. 213 tests passed in each project environment. Firefox checked historical counts and recovery.",
+    "decision": "Partial intermittent observation only. Public output remains disabled. Snapshot and import timers stopped for the night and still enabled for next user session.",
+    "next": "After restart verify dashboard, camera, timers, OBS and CUDA. Check the first five-view log. Record a fresh uninterrupted observation when the stream is stable."
   }
 ]
