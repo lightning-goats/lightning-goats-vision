@@ -3498,5 +3498,17 @@
     "result": "At 340 seconds, zero rendering or encoding errors in 10200 frames and zero network drops in 10201. First idle and capture windows each lasted 60.033 s with 0/1800 render, 0/1800 encode and 0/1801 network errors. CPU throttle counters rose in 11/12 idle and 10/12 capture intervals. Peak CPU 99 °C. Firefox verified stale display clearing. 194 tests passed in both project environments before the extra receipt test. Five focused report tests passed afterward.",
     "decision": "Continue observing. Keep existing GPU pacing and public labels disabled. Scheduled work is intermittent. Other development tasks can affect host readings.",
     "next": "Check the first CUDA pair and final worker outcome. Full observation expected around 22:57 UTC. Sustained tracking and busy feeding remain separate requirements."
+  },
+  {
+    "id": "m1-pair-cuda-220325",
+    "title": "Did a confirmed GPU import exceed the initial OBS lag limit?",
+    "timestamp": "2026-12-15T22:04:20Z",
+    "revision": "42fc146",
+    "status": "First import pair measured · longer series running",
+    "recipe": "On the private 21:56:15 UTC recording, run obs_experiment.py compare with review-import 72 85. Compare the output with the dashboard observation and the matching scheduled worker record. Check the window start and end against service times.",
+    "input": "Two 60.033-second periods on the same OBS process and settings. CUDA worker active 22:03:25 to 22:04:03 UTC. One channel 13 receipt.",
+    "result": "Both periods had zero late renders and skipped encodes in 1800 frames each and zero network drops in 1801. Lag changes 0.000 percentage points. CPU peak 97 °C in both, throttle counters rose in 7/12 idle and 9/12 worker intervals. Free GPU memory fell by 228 MiB. 230 CUDA convolutions, one new crop. Independent pair calculation agreed. 195 tests passed in each full environment. Standard library passed 133 with 62 skipped.",
+    "decision": "Keep current guarded cadence. No evidence for a higher operating rate. Leave active recording undisturbed. Separate three-box training draft saved for operator review.",
+    "next": "Verify the 733 intended samples and unit outcome after 22:57 UTC. Continue independent detector and tracking checks."
   }
 ]

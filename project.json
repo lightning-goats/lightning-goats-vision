@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-15T22:02:13+00:00",
-  "summary": "Read-only OBS observation underway · first capture pair measured · GPU import memory peak 619 MiB across 19 matched jobs · public labels disabled",
+  "updated": "2026-12-15T22:05:14+00:00",
+  "summary": "195 tests passed · matched capture and GPU import windows each showed zero OBS errors · longer recording underway · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
-    "M1 · First capture pair passed the OBS lag target. CPU throttle counters rose in 11/12 idle intervals and 10/12 capture intervals. Longer observation underway. Power and sustained tracking unverified.",
+    "M1 · First capture and GPU import pairs within lag target. CPU throttle counters rose in 7/12 idle and 9/12 GPU import intervals. Wall power and sustained tracking unverified.",
     "M2 · 19 scenes reviewed. CUDA matched 26/60, including 2/21 small goats and 7/17 overlapping goats. One legacy import matched 3/3. One scene lacks predictions. Empty-scene testing pending.",
     "M3 · Archive 9dcbea4d holds 70 named reviews and one Unknown. 69 usable named inputs. Two overlapping pairs await review.",
     "M4 · Simulated known-pair merges cleared. A second view flagged one suspected merged entry but missed another across three outputs. Recorded crossings and public use remain unverified.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Check matched GPU import results and the 61-minute recording after 22:57 UTC. Continue independent validation collection, review training drafts and resolve two ambiguous pairs."
+  "next": "Verify the observation after 22:57 UTC. Review the three training drafts, two overlapping pairs and the possible scene omission. Independent validation and empty scenes still needed."
 }
