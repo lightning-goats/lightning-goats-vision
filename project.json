@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T17:00:38+00:00",
+  "updated": "2026-12-15T17:04:06+00:00",
   "summary": "M0 and M1 in progress · replay mode",
   "roadmap": [
     "M0 · Dashboard serving from the Dell. Firefox verified replay frames, the crop and experiment links. Development-laptop verification remains pending.",
@@ -7,7 +7,8 @@
     "M2 · Imported a generated crop, rejected its duplicate, and verified correction, conflict, undo and export on the Dell. Approved footage, laptop verification and collection workflow remain pending.",
     "M3 · Recognition training and evaluation require verified examples.",
     "M4 · Synthetic identity gate and six annotated scenarios ran. An injected confident error produced 600 ms of incorrect display. Real annotated clips remain pending.",
-    "M5–M6 · Overlay validation and release remain pending.",
+    "M5 · Isolated Firefox overlay verified with synthetic tags at stream and small viewport sizes. Watchdog cleared tags after service termination. Real geometry and timing remain pending.",
+    "M6 · Shadow trials and public activation remain pending.",
     "M7 · Optional integration deferred until the overlay is stable."
   ],
   "health": [

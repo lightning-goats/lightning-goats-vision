@@ -94,5 +94,17 @@
     "result": "Zero duplicate-name frames across six scenarios. Crossings reacquired in 800 ms. A forced high-confidence error showed Nova on Cosmo for 600 ms at frames 7–9.",
     "decision": "Use the gate in replay and keep thresholds provisional until tested against verified footage.",
     "next": "Run the same metrics on annotated camera recordings and inspect sustained high-confidence errors."
+  },
+  {
+    "id": "m5-isolated-overlay",
+    "title": "M5 isolated Firefox overlay and producer loss",
+    "status": "passed in the isolated synthetic preview",
+    "timestamp": "2026-12-15T17:04:06+00:00",
+    "recipe": "Run python3 overlay.py --demo. Open the root and private preview in Firefox, inspect canvas alpha at two viewport sizes, terminate the isolated producer and time label clearance.",
+    "revision": "Overlay snapshot protocol v1",
+    "input": "Synthetic identity replay and illustrative geometry.",
+    "result": "Root fully transparent. Demo rendered at 1920 × 1080 and 500 × 432. Labels cleared after 804 ms and 207 ms in two stop trials. Browser validation rejected late, old-epoch and duplicate-name packets.",
+    "decision": "Keep overlay on loopback and on demand. Preserve an empty default endpoint.",
+    "next": "Measure real camera-to-OBS geometry and end-to-end timing against recorded private reference events."
   }
 ]
