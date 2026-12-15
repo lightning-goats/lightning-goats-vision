@@ -44,3 +44,18 @@ class DetectionTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "pinned model"):
             Detector(__file__)
+
+    def test_motion_review_segments_end_at_occlusion_or_miss(self):
+        from detect_recording import TrackSampler
+        from detection import Proposal
+        sampler = TrackSampler("motion")
+        first = Proposal((10,10,60,60), .8)
+        other = Proposal((20,10,70,60), .8)
+        original = sampler.associate([first])
+        self.assertEqual(sampler.associate([first]), original)
+        crossing = sampler.associate([first, other])
+        self.assertEqual(sampler.blocked, set(crossing))
+        after = sampler.associate([first])
+        self.assertTrue(set(original+crossing).isdisjoint(after))
+        sampler.associate([])
+        self.assertNotEqual(after, sampler.associate([first]))
