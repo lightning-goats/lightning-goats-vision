@@ -1,14 +1,14 @@
 {
-  "updated": "2026-12-15T17:46:10+00:00",
-  "summary": "Scheduled camera stills · offline review · public labels disabled",
+  "updated": "2026-12-15T17:59:43+00:00",
+  "summary": "Scheduled stills · five identities represented · public labels disabled",
   "roadmap": [
-    "M0 · LAN dashboard opened on the development laptop. Firefox on the Dell recovered a saved edit after restart. Laptop correction, reconnect, conflict and run comparison need verification.",
+    "M0 · Laptop LAN access confirmed. Saved edits survived Dell reconnect. All 43 tests passed with dependencies. A clean checkout passed 28 tests and skipped 15 optional tests. Laptop reconnect, conflict and comparison still need verification.",
     "M1 · Channel 13 selected for JPEG capture. The timer delivered a 720p still. CPU reached 100 °C. Matched OBS Stats, RTSP profiles and safe operating rate remain unknown.",
-    "M2 · Two recording days reviewed. Six verified crops across three identities. Rear animals were missed in an archived clip. Tiled detection separated three goats on one saved camera still.",
-    "M3 · Versioned export and SQLite backup checked. Both days assigned to training. No validation or holdout days yet. Recognition remains unmeasured.",
+    "M2 · 11 operator-labelled crops across all five goats at the latest export. Draw additional targets in Camera stills. Earlier rear-animal misses and limited scene diversity still need work.",
+    "M3 · Latest export and backup agree on all 11 saved revisions. Repeated names on a frame are withheld. Both days are training only. Validation, holdout and recognition performance remain unavailable.",
     "M4 · Six synthetic scenarios ran. An injected confident error produced 600 ms of incorrect display. Real annotated clips remain pending.",
     "M5 · Watchdog cleared synthetic tags after service termination. One reviewed still passed placement checks at 1920 × 1080 and 512 × 288. Actual OBS geometry and motion timing remain untested.",
-    "M6 · No active identity model. Live shadow trials on hold for thermals and OBS counters. No approval or public activation.",
+    "M6 · Dell-only stop persisted in isolated service restart tests. No active model. Thermal pressure and missing OBS counters block live trials. Public activation and live rollback remain unrun.",
     "M7 · Optional integration deferred until the overlay is stable."
   ],
   "health": [
@@ -18,5 +18,5 @@
     "Unavailable · Matched rendering lag, encoding lag and network drops. The stream quality impact of capture is unknown.",
     "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified."
   ],
-  "next": "Review new recording days, especially Rowan and Dexter. Capture waits for thermal headroom. Automatic image analysis waits for OBS to exit. Keep live inference disabled."
+  "next": "Collect new encounters on separate days. Reserve evaluation days and inspect difficult views. Automatic analysis waits for OBS to exit. Establish thermal headroom and matched OBS counters before live inference."
 }

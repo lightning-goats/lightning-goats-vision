@@ -214,5 +214,77 @@
     "result": "1280 × 720, 123,707 bytes, 291 ms. Service used 0.53 CPU seconds, 25 MiB peak. Preview returned HTTP 200 and 116,285 bytes.",
     "decision": "Retain a ten-minute interval with thermal deferral and seven-day expiry. Run automatic crop generation outside OBS.",
     "next": "Track stale or deferred receipts and verify expiry under disk pressure."
+  },
+  {
+    "id": "m2-retention-offline",
+    "title": "Retention with camera access unavailable",
+    "timestamp": "2026-12-15T17:47:25Z",
+    "status": "passed on synthetic files · long-term observation pending",
+    "recipe": "Run test_instar.py in the detector environment. Exercise the offline prune command with a recent inventory.",
+    "revision": "aeff589 · cleanup before camera authorization and thermal checks",
+    "input": "Expired, fresh, modified, linked and unrelated fixtures. Temporary SQLite edits and a private collection inventory.",
+    "result": "An expired original and unattended crop expired. Modified, linked, recent and reviewed items survived. Both quota and reserve refused collection before contact. The Dell cleanup retained all three recent originals.",
+    "decision": "Use seven-day expiry, a 512 MiB original limit, 256 MiB review payload limit and 10 GiB free reserve.",
+    "next": "Verify the first actual expiry and monitor queue size under normal operation."
+  },
+  {
+    "id": "m2-drawn-stills",
+    "title": "Select a saved goat without running inference",
+    "timestamp": "2026-12-15T17:52:33Z",
+    "status": "LAN requests passed · laptop drawing unverified",
+    "recipe": "Open Camera stills. Draw an animal box, open the crop for review and check the surrounding view. Repeat the selection.",
+    "revision": "b873ee0 · retained JPEG browser and normalized boxes",
+    "input": "Saved 720p camera still and synthetic paging, selection, integrity, expiry and duplicate cases.",
+    "result": "Five visual proposals with marked contexts were queued from one receipt. LAN image and context requests succeeded. The isolated drag simulation mapped a reverse selection to the expected source rectangle.",
+    "decision": "Allow private manual selection while automatic detection waits for OBS to exit.",
+    "next": "Verify drag and target placement on the development laptop. Acquire new poses rather than repeated views of the same group."
+  },
+  {
+    "id": "m6-local-stop",
+    "title": "Persistent disable and isolated restart",
+    "timestamp": "2026-12-15T17:55:10Z",
+    "status": "passed for isolated service · broadcast rollback unrun",
+    "recipe": "Run tests/test_control.py through unittest discovery with a temporary control file and loopback servers.",
+    "revision": "9278f83 · local operator control and rollback runbook",
+    "input": "Isolated synthetic producer, temporary review database and old image. No production source.",
+    "result": "Synthetic endpoint returned 200 before disable and 204 after disable and restart. Resuming collection left the prior process empty. A fresh demo served 200. Cleanup and review remained available.",
+    "decision": "Retain a Dell-only persistent stop and require fresh overlay startup after recovery.",
+    "next": "Test end-to-end private renderer recovery with a real candidate before any activation."
+  },
+  {
+    "id": "m1-timer-reload",
+    "title": "Snapshot cadence after reloading user services",
+    "timestamp": "2026-12-15T17:57:24Z",
+    "status": "second automatic capture received · early trigger suppressed",
+    "recipe": "Compare service start and receipt times. Run the early-timer test with a temporary receipt.",
+    "revision": "af3a9ec · minimum scheduled receipt interval",
+    "input": "Two scheduled receipts and a timer event less than ten minutes after the second one.",
+    "result": "Second scheduled receipt arrived after a thermal wait. JPEG 123,440 bytes, 273 ms. A timer event about 144 seconds later was skipped. Four originals occupied 496,787 bytes.",
+    "decision": "Skip early scheduled requests while continuing cleanup. Periods of high temperature may lengthen capture intervals.",
+    "next": "Monitor cadence and expiry over multiple days."
+  },
+  {
+    "id": "m3-five-reviewed",
+    "title": "One corrected frame and all five identities represented",
+    "timestamp": "2026-12-15T17:57:55Z",
+    "status": "11 training examples verified · validation and holdout absent",
+    "recipe": "Run reviewed_dataset.py with the day plan. Check the manifest digest, image hashes, label event revisions and SQLite backup integrity.",
+    "revision": "816c471 · per-frame conflict exclusion and comparison",
+    "input": "Eleven saved manual reviews across two recording days. An initial simultaneous duplicate name was corrected by the reviewer.",
+    "result": "All 11 images and label revisions matched the backup. Each identity is represented. A separate synthetic test withheld both conflicting claims until corrected. No evaluation examples or precision estimate.",
+    "decision": "Keep both days in training and reject repeated same-frame identity claims. Never change an operator label automatically.",
+    "next": "Collect independent days and reserve validation and final evaluation sessions before extracting their features."
+  },
+  {
+    "id": "m0-clean-export-816c471",
+    "title": "Clean checkout and detector-environment tests",
+    "timestamp": "2026-12-15T17:59:43+00:00",
+    "status": "43 passed with dependencies · 28 passed on standard library",
+    "recipe": "Run unittest discovery in the pinned detector environment. Extract git archive HEAD into a temporary directory, invoke python3 -S -m unittest discover -s tests -q and exercise the replay route.",
+    "revision": "816c471 · code under test",
+    "input": "Clean tree, no local configuration, no camera or OBS. Synthetic fixtures and isolated HTTP servers.",
+    "result": "All 43 tests passed in the detector environment. The clean standard-library run passed 28 and skipped 15 optional tests. The root page and changing five-track replay passed.",
+    "decision": "Keep the basic dashboard independent of camera libraries. Use the pinned environment for the full test suite.",
+    "next": "Verify the archived-image selection and comparison views on the development laptop."
   }
 ]
