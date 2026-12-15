@@ -6,7 +6,7 @@ from unittest.mock import patch
 from dashboard import Store
 from recognition import run
 from recognition_demo import png
-from reviewed_dataset import extract, snapshot
+from reviewed_dataset import backup, extract, snapshot
 
 
 class ReviewedDatasetTest(unittest.TestCase):
@@ -70,6 +70,25 @@ class ReviewedDatasetTest(unittest.TestCase):
             snapshot(self.store, self.days, self.timezone)
         manifest = snapshot(self.store, {"2025-03-04": "holdout", "2025-03-07": "train"}, self.timezone)
         self.assertEqual(len(manifest["samples"]), 2)
+
+    def test_recovery_copy_survives_stale_export_and_low_disk(self):
+        self.store.config["reserve_bytes"] = 0
+        crop = self.add(4, 1, "Newton")
+        manifest = snapshot(self.store, self.days, self.timezone)
+        path = backup(self.store, manifest)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.store.crops.edit(crop, "Nova", 1, "2026-01-01T12:34:56Z")
+        with self.assertRaisesRegex(ValueError, "differs"):
+            backup(self.store, manifest)
+        newer = snapshot(self.store, self.days, self.timezone)
+        with patch("reviewed_dataset.shutil.disk_usage") as usage:
+            usage.return_value.free = 1
+            with self.assertRaisesRegex(OSError, "reserve"):
+                backup(self.store, newer)
+        self.assertEqual(snapshot(Store(path), self.days, self.timezone), manifest)
+        self.assertEqual(backup(self.store, newer), path)
+        self.assertEqual(snapshot(Store(path), self.days, self.timezone), newer)
+        self.assertEqual(list(path.parent.iterdir()), [path])
 
     def test_duplicate_identity_in_one_frame_withheld_until_corrected(self):
         first = self.add(4, 1, "Nova")

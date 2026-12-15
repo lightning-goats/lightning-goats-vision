@@ -1,16 +1,20 @@
 """Freeze approved reviews by recording day, then optionally extract baseline features."""
 
 import argparse
+from contextlib import closing
 from datetime import datetime
 from hashlib import sha256
 from io import BytesIO
 import json
 import os
 from pathlib import Path
+import shutil
+import sqlite3
 import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dashboard import ROOT, Store
+from crop_queue import DEFAULT_RESERVE
 from recognition import SPLITS, digest, split_membership
 
 
@@ -96,12 +100,43 @@ def save(path, data):
             temporary.unlink(missing_ok=True)
 
 
+def backup(store, manifest):
+    """Replace one local recovery copy only after verifying the frozen reviews."""
+    folder = store.path.parent / "backups"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    target = folder / "verified-latest.sqlite3"
+    with store.connect() as source:
+        pages = source.execute("PRAGMA page_count").fetchone()[0]
+        size = source.execute("PRAGMA page_size").fetchone()[0]
+        reserve = store.config.get("reserve_bytes", DEFAULT_RESERVE)
+        if shutil.disk_usage(folder).free - pages * size < reserve:
+            raise OSError("Backup would encroach on the recording reserve")
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as handle:
+            temporary = Path(handle.name)
+        try:
+            with closing(sqlite3.connect(temporary)) as copy:
+                source.backup(copy, pages=128)
+                if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                    raise ValueError("Backup integrity check failed")
+                for sample in manifest["samples"]:
+                    row = copy.execute("SELECT label, revision, image FROM crops WHERE id=?",
+                                       (sample["id"],)).fetchone()
+                    if (not row or row[:2] != (sample["label"], sample["revision"])
+                            or sha256(row[2]).hexdigest() != sample["id"]):
+                        raise ValueError("Backup differs from the frozen review. Export again")
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return target
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.example.json")
     parser.add_argument("--days", required=True, type=Path, help="Map each recording day to its fixed split")
     parser.add_argument("--timezone", default="America/Denver", help="Recording calendar timezone")
     parser.add_argument("--extract", action="store_true", help="Extract baseline features")
+    parser.add_argument("--backup", action="store_true", help="Verify and refresh the local SQLite backup")
     parser.add_argument("--final", action="store_true", help="Include holdout features for locked evaluation")
     args = parser.parse_args()
     if args.final and not args.extract:
@@ -112,6 +147,8 @@ def main():
         manifest = snapshot(store, json.loads(args.days.read_text()), args.timezone)
         folder = store.path.parent / "datasets" / manifest["dataset_version"]
         save(folder / "manifest.json", manifest)
+        if args.backup:
+            backup(store, manifest)
         if args.extract:
             filename = "final-embeddings.json" if args.final else "embeddings.json"
             save(folder / filename, extract(store, manifest, args.final))
