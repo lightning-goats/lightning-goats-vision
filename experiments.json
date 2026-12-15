@@ -586,5 +586,29 @@
     "result": "The test service exited after committing Nova, before sending the HTTP response. Firefox disabled edits and showed a stale review. After restart the same selected crop recovered with Nova at revision one.",
     "decision": "Keep the revision checks and reconnect behavior. The temporary service crash covers lost acknowledgements. Unexpected laptop network loss is a separate test.",
     "next": "Verify a laptop interruption without affecting the production stream or recording reviews."
+  },
+  {
+    "id": "m1-private-pacing",
+    "title": "Private GPU trial reduced sampling on CPU heat",
+    "timestamp": "2026-12-15T19:38:53Z",
+    "status": "measured · thermal pressure remains",
+    "recipe": "M1 30-second channel 13 reader trial with --detect-hz 1 --track. Inspect trial_summary.py and the private dashboard status.",
+    "revision": "0f352ae",
+    "input": "Live channel 13, independent decoder, NVIDIA GPU inference. No public output or image archive.",
+    "result": "21 fresh passes in 30 s, 0 expired. Median 116 ms, p95 180 ms from decode. 0/900 rendering, encoding and network errors. CPU peak 99 °C and GPU peak 77 °C. Throttle counts rose in 14/15 intervals vs 6/15 in baseline. No boxes at 0.20 or 0.40.",
+    "decision": "Keep the private rate conservative. Do not promote 5 Hz or claim sustained safety. Observe representative animals before assessing tracking.",
+    "next": "Use a bounded private trial during visible activity and continue thermal comparisons."
+  },
+  {
+    "id": "m6-private-recovery",
+    "title": "Transient camera loss and in-flight disable checks",
+    "timestamp": "2026-12-15T19:40:16Z",
+    "status": "isolated recovery passed · hardware outage untested",
+    "recipe": "Run test_reader_recovery.py and test_shadow_runtime.py with unittest. Use temporary controls and no production camera fault injection.",
+    "revision": "0b0cf9d",
+    "input": "Synthetic camera loss, CPU and GPU pressure, overlapping stop and resume, stale telemetry and interrupted detections.",
+    "result": "Verified staged pacing, suspension, twenty healthy seconds per recovery step, discarded interrupted results, fresh reader after shutdown, bounded five and fifteen second waits, cancellation and terminal failures. 104 tests passed in both configured environments.",
+    "decision": "Keep retries opt-in for measurement. Recreate the entire baseline and tracking epoch after a transient loss. No release approval.",
+    "next": "Check private association on representative motion and sustained resource usage when stable."
   }
 ]
