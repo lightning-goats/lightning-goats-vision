@@ -478,5 +478,17 @@
     "result": "Verified pause, resume, cancellation, OBS deferral, rejection of revised labels, validation-only import and no holdout feature reads. The Dell export contains 28 verified training samples and no independent validation day.",
     "decision": "Keep training and model selection local. No real classifier was trained during OBS.",
     "next": "Collect independent days and more poses before fitting validation candidates."
+  },
+  {
+    "id": "m1-private-gpu-1hz",
+    "title": "Live GPU inference with the broadcast active",
+    "timestamp": "2026-12-15T19:11:10Z",
+    "status": "pipeline measured · localization unknown",
+    "recipe": "Run the 30 s channel 13 reader with --detect-hz 1 under the M1 limits.",
+    "revision": "27e50e4",
+    "input": "Independent hardware reader, full view at 640 input, 0.40 threshold. No images retained.",
+    "result": "30 fresh frames, 0 expired, 0 with boxes. Median age 146 ms and p95 248 ms from decode. 29.93 fps decode, 326 MiB additional GPU memory, peak 76 °C GPU. Zero rendering, encoding or network errors over 900 frames during inference and zero during baseline.",
+    "decision": "The GPU path works. This short run cannot establish detection recall or sustained safety.",
+    "next": "Compare 0.20 and 0.40 on identical frames and measure anonymous tracking privately."
   }
 ]

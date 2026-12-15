@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-15T19:08:20+00:00",
-  "summary": "Channel 13 hardware decode verified at 30 fps · 80 tests passed · public labels disabled",
+  "updated": "2026-12-15T19:13:07+00:00",
+  "summary": "GPU inference verified at 1 Hz · no boxes in first live trial · public labels disabled",
   "roadmap": [
     "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
-    "M1 · Zero rendering, encoding or network errors in 1801 baseline and 1800 decoder-window frames. Power and longer trials remain pending.",
+    "M1 · 30 live CUDA passes at 1 Hz, p95 age 248 ms from decode. Zero OBS frame errors over 900 frames. Sustained load and wall power remain open.",
     "M2 · Latest export has 28 labelled training samples. Two resting animals still missed. Early timer activation now skips repeat GPU work while OBS is open.",
     "M3 · Dell validation queue, pause, resume and cancel tested on isolated fixtures. Both reviewed days are training only. No independent validation results yet.",
     "M4 · Motion tracking eliminated two track changes in the simulated straight crossing. Two changes remained on reversal and ten in the crowd. Scripted overconfidence caused 600 ms of wrong display. Real clips pending.",
@@ -19,5 +19,5 @@
     "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Measure guarded GPU detection on fresh channel 13 frames with no public output. Collect additional review days and inspect shadowed resting animals."
+  "next": "Compare two detection thresholds on identical live frames, then check anonymous motion associations."
 }
