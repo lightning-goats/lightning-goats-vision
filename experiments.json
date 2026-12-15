@@ -358,5 +358,41 @@
     "result": "SQLite integrity, crop digests, labels and revisions verified. A restored copy reproduced the same 23-sample manifest and digest. Tests retained the previous copy on low space and concurrent correction.",
     "decision": "Maintain one rolling verified copy. It shares the Dell disk and provides no protection against disk failure.",
     "next": "Collect varied encounters from additional dates. Keep validation and final evaluation partitions separate."
+  },
+  {
+    "id": "m2-cuda-guarded-obs",
+    "title": "First verified GPU detection during OBS",
+    "timestamp": "2026-12-15T18:41:26Z",
+    "status": "passed · saved image only",
+    "recipe": "Use gpu.lock and the user review importer under its 30% CPU limit. Sample GPU and CPU counters every second before, during and after one import. See GPU.md and M1.md.",
+    "revision": "cf72d56 with the cuDNN pin recorded in 460b152",
+    "input": "INSTAR channel 13, 1280 × 720, one retained image at 18:38:15 UTC. MDV6 MIT compact at 0.40, five 640 px passes. CUDA 12.8, cuDNN 9.8, ONNX Runtime GPU 1.24.4.",
+    "result": "All 230 convolutions among 590 first-pass nodes ran on CUDA. Two proposals queued. Cold 3298 ms, following tiles 89–173 ms, total model calls 3822 ms. Sampled GPU memory +228 MiB, GPU 75–76 °C, encoder 5–11%. CPU throttling counters rose in 19 of 39 service intervals. No new OBS reconnect logged.",
+    "decision": "Resume the ten-minute importer. One stored frame while OBS is open. No CPU detector retry. No real-time or stream quality conclusion.",
+    "next": "Check earlier hand-drawn training targets against the same detector. Obtain matched OBS Stats before continuous inference."
+  },
+  {
+    "id": "m2-cuda-crowd-audit",
+    "title": "Crowded pen on a marked training day",
+    "timestamp": "2026-12-15T18:42:59Z",
+    "status": "measured · partial detection",
+    "recipe": "Use an isolated verified backup. Select the training still with the most earlier manual targets. Run the guarded importer at 0.40. Compare with detector_audit.py at IoU 0.50.",
+    "revision": "460b152",
+    "input": "One 1280 × 720 training still with five manually drawn review crops. MDV6 compact, full view and four tiles on the GTX 1050 Ti.",
+    "result": "First pass verified all 230 convolutions on CUDA. Only one of two proposals overlapped a review crop sufficiently. A whole-body proposal had 0.234 IoU with a head-focused crop. The isolated queue was discarded.",
+    "decision": "Separate operator recognition crops from visible-animal extent boxes for detection audits.",
+    "next": "Compare the score threshold against provisional visible extents on the same training image."
+  },
+  {
+    "id": "m2-cuda-cutoffs",
+    "title": "Comparing six detector thresholds on the same five goats",
+    "timestamp": "2026-12-15T18:44:54Z",
+    "status": "exploratory · two resting animals missed",
+    "recipe": "Run detector_sweep.py as described in M2.md. Reuse the same GPU output for six score cutoffs with one-to-one IoU of at least 0.50.",
+    "revision": "7fd6dc7",
+    "input": "Same training still as the crowded pen audit. Five approximate extent boxes drawn by the assistant after inspecting the predictions, without any identity assignment.",
+    "result": "1 of 5 at 0.50, 2 at 0.40, 3 at 0.30 and identical results at 0.20, 0.10 and 0.05. The extra box scored 0.325 near the tire. No further proposals. All 230 first-pass convolutions used CUDA.",
+    "decision": "Retain 0.40 for the review queue. Compare 0.30 metadata on additional training images. This post-hoc result does not estimate performance on unseen days.",
+    "next": "Check the two resting animals using a tighter field of view. Compare unrelated days including shadows, groups and empty scenes."
   }
 ]
