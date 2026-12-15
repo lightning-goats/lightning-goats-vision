@@ -3222,5 +3222,17 @@
     "result": "58 named training inputs after duplicate exclusion. 56 camera observations across 18 sessions on one day. Only one center in the right third. A new group draft and one unnamed partial crop were queued separately.",
     "decision": "Coverage remains narrow, particularly for Dexter, whose eleven camera examples are all centered in the middle third.",
     "next": "Collect other days and poses. Keep evaluation days separate."
+  },
+  {
+    "id": "m2-scene-diversity-7b9ecd06",
+    "title": "Repeated views and gaps in pen coverage",
+    "timestamp": "2026-12-15T21:10:29Z",
+    "revision": "875681a",
+    "status": "training data only",
+    "recipe": "Run detector_dataset.py --verify-train and scene_diversity.py. Compare mean absolute RGB limits 15 and 25 after full JPEG decoding.",
+    "input": "14 approved training frames on one day, 49 boxes, no empty scenes. Manifest 7b9ecd06.",
+    "result": "One geometrically similar pair. Both views missed both goats. Worst regional difference 22.84. Limit 15 kept all 49 targets. Limit 25 kept 47 and was sensitive to decoder scaling. Left, middle and right thirds held 17, 31 and 1 targets.",
+    "decision": "Keep conservative sampling with full decoding. Rechecked all 14 training inputs. 163 tests passed in both environments. No accuracy claim.",
+    "next": "Prioritize right-side views and empty scenes. Compare with independent days when available."
   }
 ]
