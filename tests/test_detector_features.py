@@ -34,3 +34,84 @@ class FeatureTests(TestCase):
             logits[0,0,0] = invalid
             with self.assertRaisesRegex(ValueError,"mismatch"):
                 unpack(outputs,heads)
+
+    def test_sampling_excludes_ambiguous_matches_and_handles_empty_frames(self):
+        import numpy as np
+        from goat_head import sample
+        values = np.zeros((1,128,2,2))
+        values[0,0] = [[1,2],[3,4]]
+        boxes = np.array([[[0,0,100,100],[0,0,40,100],[0,0,10,10],[40,40,60,60]]])
+        outputs = [None,boxes,np.zeros((1,4,3)),values]
+        heads = [(np.zeros((3,128)),np.zeros(3))]
+        for labels,indices in (([],[1,2,3,4]),([[0,.5,.5,1,1]],[1,3,4])):
+            (x,y), = sample(outputs,heads,(0,0,100,100),labels,np.random.default_rng(1))
+            self.assertEqual(x[:,0].tolist(),indices)
+            self.assertEqual(y.sum(),len(labels))
+
+    def test_optimizer_arithmetic_and_pause_on_tiny_synthetic_arrays(self):
+        import numpy as np
+        from goat_head import fit_level
+        from unittest.mock import Mock
+        rows = [(np.array([[1.,2.],[-1.,2.]]),np.array([1.,0.]))]
+        original = np.zeros((3,2)),np.zeros(3)
+        checkpoint = Mock(side_effect=RuntimeError("paused"))
+        with self.assertRaisesRegex(RuntimeError,"paused"):
+            fit_level(rows,original,checkpoint)
+        vector,stats = fit_level(rows,original,lambda:None)
+        self.assertTrue(stats["adapted"])
+        self.assertGreater(vector[0],0)
+        self.assertAlmostEqual(vector[1],0)
+        self.assertEqual(vector,fit_level(rows,original,lambda:None)[0])
+        self.assertIsNone(fit_level([(rows[0][0],np.zeros(2))],original,lambda:None)[0])
+
+    def test_validation_counts_spurious_boxes_and_clipping(self):
+        import numpy as np
+        from goat_head import evaluate_output
+        final = np.array([[[160,230,480,410,.8,0],[160,230,480,410,.7,0],
+                           [0,0,100,100,.9,0],[0,140,40,180,.9,1]]])
+        for rows in ([],[[0,.5,.5,.5,.5]]):
+            counts = evaluate_output(final,(0,140,640,360),(1280,720),rows)
+            self.assertEqual(counts['hits'],len(rows))
+            self.assertEqual(counts['empty_detections'],1-len(rows))
+
+    def test_private_end_to_end_with_disposable_graph_and_fake_device(self):
+        from contextlib import ExitStack
+        from io import BytesIO
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import Mock, patch
+        from PIL import Image
+        import goat_head as head
+        import numpy as np
+        buf = BytesIO()
+        Image.new("RGB",(64,64)).save(buf,"JPEG")
+        labels = [[0,.5,.5,1,1]]
+        def inputs(store,manifest,split):
+            self.assertIn(split,("train","validation"))
+            return [(buf.getvalue(),labels)]
+        with TemporaryDirectory() as folder, ExitStack() as ctx:
+            root = Path(folder)
+            (root/"local/models").mkdir(parents=True)
+            (root/"local/models/mdv6.onnx").write_bytes(b"original")
+            def device(model,*args):
+                session = Mock()
+                trace = root/"sample.json"
+                trace.write_text('[{"cat":"Node","args":{"provider":"CUDAExecutionProvider","op_name":"Conv"}}]')
+                session.end_profiling.return_value = str(trace)
+                final = np.array([[[0,0,640,640,.9,0]]]) if model==b"new" else np.zeros((1,0,6))
+                maps = np.zeros((1,128,1,2))
+                maps[0,0,0,0] = 1
+                boxes = np.array([[[0,0,640,640],[0,0,12,12]]*3])
+                session.run.return_value = [final,boxes,np.zeros((1,6,3)),maps,maps,maps]
+                return session
+            ctx.enter_context(patch("profile_trial.available"))
+            ctx.enter_context(patch("snapshot_review.SnapshotGuard"))
+            heads = [(np.zeros((3,128)),np.zeros(3))]*3
+            ctx.enter_context(patch.multiple(head,ROOT=root,examples=inputs,collection_allowed=lambda:True,
+                                             obs_running=lambda:False,create_session=device,
+                                             instrument=lambda w:(b"features",heads),apply=lambda w,p:b"new"))
+            result = head.run(None,{"version":"fixture"},lambda:None)
+            self.assertEqual(result["validation"]["candidate"]["hits"],1)
+            self.assertEqual(result["validation"]["baseline"]["hits"],0)
+            self.assertEqual(len(result["traces"]),3)
+            self.assertEqual(len(result["parameters"][0]),129)

@@ -204,6 +204,30 @@ class DetectorDatasetTest(TestCase):
                          dict(version=data["version"],frames=2,days=2,empty=1,targets=2,
                               small=1,larger=1,jpeg_bytes=a.stat().st_size+b.stat().st_size))
 
+    def test_detector_job_eligibility_obs_and_stale_reviews(self):
+        from training_jobs import Jobs
+        jobs = Jobs(self.store)
+        box = [[0,0,10000,10000]]
+        train = self.review("train","red",box)
+        self.review("validation","green",[])
+        self.review("holdout","blue",box).write_bytes(b"reserved")
+        with self.assertRaisesRegex(ValueError,"validation"):
+            jobs.enqueue_detector(self.days)
+        self.review("validation","yellow",box)
+        key = jobs.enqueue_detector(self.days)
+        frozen = json.loads((jobs.root/"inputs"/(key+".json")).read_text())
+        self.assertEqual([s["split"] for s in frozen["samples"]].count("holdout"),0)
+        with patch("training_jobs.obs_running",return_value=True):
+            self.assertEqual(jobs.execute(key,"fixture"),"deferred")
+        self.assertEqual(jobs.control(key,"pause"),"paused")
+        self.assertEqual(jobs.control(key,"resume"),"queued")
+        scene(self.store,train.name,dict(state="unreviewed",revision=1,boxes=[]))
+        with patch("training_jobs.obs_running",return_value=False), patch("training_jobs.collection_allowed",return_value=True):
+            with self.assertRaisesRegex(ValueError,"changed"):
+                jobs.execute(key,"fixture")
+        self.assertEqual(jobs.get(key)["state"],"failed")
+        self.assertFalse((jobs.root/"results"/(key+".json")).exists())
+
     def test_rehashed_manifest_cannot_invent_review_revision_or_duplicate(self):
         from detector_dataset import verify_training
         from recognition import digest

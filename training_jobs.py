@@ -1,4 +1,4 @@
-"""Dell-only controls for reviewed centroid training and validation. Never promotes a model."""
+"""Dell-only controls for reviewed identity and detector jobs. Never promotes a model."""
 
 import argparse
 from contextlib import contextmanager
@@ -67,6 +67,22 @@ class Jobs:
                 return self.change(key, action)
         return self.change(key, action)
 
+    def enqueue_detector(self, days):
+        from detector_dataset import snapshot as scenes
+        manifest = scenes(self.store, days)
+        for split in ("train","validation"):
+            rows = [s for s in manifest["samples"] if s["split"] == split]
+            if not any(s["labels"] for s in rows):
+                raise ValueError("Need reviewed goats on training and independent validation days")
+            if split == "train" and len(rows)>256:
+                raise ValueError("Training sample limit exceeded")
+        key = uuid4().hex
+        job = dict(id=key,kind="goat-head",days=days,version=manifest["version"],
+                   created=utc_now(),history=[])
+        save(self.root/"inputs"/(key+".json"),manifest)
+        self.update(job,"queued")
+        return key
+
     def change(self, key, action):
         allowed, target = {
             "pause": (("queued", "running"), "paused"),
@@ -97,6 +113,12 @@ class Jobs:
                     raise Interrupted("OBS open or vision disabled")
 
             def verify():
+                if job.get("kind") == "goat-head":
+                    from detector_dataset import snapshot as scenes
+                    manifest = scenes(self.store,job["days"])
+                    if manifest["version"] != job["version"]:
+                        raise ValueError("Scene reviews changed since queueing")
+                    return manifest
                 manifest = snapshot(self.store, job["days"], "America/Denver")
                 if manifest["dataset_version"] != job["version"]:
                     raise ValueError("Reviews changed since queueing")
@@ -105,6 +127,17 @@ class Jobs:
             try:
                 checkpoint()
                 manifest = verify()
+                if job.get("kind") == "goat-head":
+                    from goat_head import run as adapt
+                    result = adapt(self.store,manifest,checkpoint)
+                    checkpoint()
+                    verify()
+                    with self.lock():
+                        checkpoint()
+                        save(self.root/"results"/(key+".json"),result | {"revision":revision,"job":key})
+                        job["model"] = result["model"]
+                        job["validation"] = result["validation"]
+                        return self.update(job,"completed")
                 features = extract(self.store, manifest, checkpoint=checkpoint,
                                    audit_path=self.root / "similarity" / (key+".json"))
                 checkpoint()
@@ -133,6 +166,7 @@ def main():
     enqueue = actions.add_parser("queue")
     enqueue.add_argument("days", type=Path)
     enqueue.add_argument("thresholds", type=Path)
+    actions.add_parser("queue-detector").add_argument("days",type=Path)
     actions.add_parser("list")
     for action in ("run", "cancel", "pause", "resume"):
         actions.add_parser(action).add_argument("id")
@@ -141,12 +175,15 @@ def main():
     jobs = Jobs(Store(ROOT / config["database"], config))
     if args.action == "queue":
         print(jobs.enqueue(json.loads(args.days.read_text()), json.loads(args.thresholds.read_text())))
+    elif args.action == "queue-detector":
+        print(jobs.enqueue_detector(json.loads(args.days.read_text())))
     elif args.action == "list":
         for path in sorted(jobs.root.glob("*.json")):
             print(json.dumps(jobs.get(path.stem)))
     elif args.action == "run":
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        for module in ("training_jobs.py", "recognition.py", "reviewed_dataset.py", "crop_similarity.py"):
+        for module in ("training_jobs.py", "recognition.py", "reviewed_dataset.py", "crop_similarity.py",
+                       "goat_head.py", "detector_features.py", "detector_dataset.py", "detection.py", "scene_audit.py"):
             revision += ":" + sha256((ROOT/module).read_bytes()).hexdigest()
         print(jobs.execute(args.id, revision))
     else:
