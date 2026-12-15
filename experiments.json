@@ -442,5 +442,41 @@
     "result": "One full-frame 1920 × 1080 FFmpeg source, zero offset and crop, no rotation or mirroring. Private preview configuration generated. The full-canvas browser layer does not reveal exact occupied regions.",
     "decision": "Use the normalized full frame in private previews. Keep conservative provisional exclusion regions.",
     "next": "Measure timing and dynamic exclusion zones before public output."
+  },
+  {
+    "id": "m1-reader-interruptions",
+    "title": "Reader preflight and startup timestamp failures",
+    "timestamp": "2026-12-15T19:04:36Z",
+    "status": "deferred then stopped",
+    "recipe": "Observe the GPU importer during startup, then run the reader trial with strict timestamps.",
+    "revision": "5a9e968 with initial reader trial, corrected in 1e25274 and d9ed0bd",
+    "input": "Channel 13, OBS active. One early extra timer activation and one independent baseline.",
+    "result": "First attempt deferred when a second import started six seconds after completion. Second attempt stopped before accepting a frame. Follow-up isolated one initial frame missing its presentation timestamp.",
+    "decision": "Skip early scheduled imports for ten minutes after success during OBS. Discard at most five initially unstamped frames. Later missing timestamps stop the reader.",
+    "next": "Repeat the paired comparison and verify hardware decode and recovery."
+  },
+  {
+    "id": "m1-hardware-reader",
+    "title": "One minute of channel 13 hardware decoding",
+    "timestamp": "2026-12-15T19:07:17Z",
+    "status": "measured · reader only",
+    "recipe": "Run reader_trial.py --seconds 60 under the limits in M1.md. Use hardware decoding only.",
+    "revision": "1e25274",
+    "input": "One 60.033 s baseline, eight seconds of warmup, 60 seconds of video-only decoding and six seconds of recovery. Quick Sync failed the offline compatibility check. CUDA decoded all 12 synthetic frames.",
+    "result": "30 fps after discarding one startup frame. Zero rendering misses, encoding skips and network drops in 1801 baseline and 1800 reader frames. Sampled GPU memory grew 98 MiB and recovered. CPU throttle counters increased in 12 of 30 intervals in each window.",
+    "decision": "Retain NVIDIA decode for private tests. This trial excludes live inference and does not validate sustained thermal stability.",
+    "next": "Measure guarded GPU inference using only fresh frames from the one-frame buffer."
+  },
+  {
+    "id": "m3-local-training-jobs",
+    "title": "Validation job controls and OBS deferral",
+    "timestamp": "2026-12-15T19:07:53Z",
+    "status": "isolated tests passed · real evaluation pending",
+    "recipe": "Run the reviewed dataset tests and inspect the training summary on the dashboard.",
+    "revision": "e8dc080",
+    "input": "Temporary review database with generated crops and separate synthetic days.",
+    "result": "Verified pause, resume, cancellation, OBS deferral, rejection of revised labels, validation-only import and no holdout feature reads. The Dell export contains 28 verified training samples and no independent validation day.",
+    "decision": "Keep training and model selection local. No real classifier was trained during OBS.",
+    "next": "Collect independent days and more poses before fitting validation candidates."
   }
 ]

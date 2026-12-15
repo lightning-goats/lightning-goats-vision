@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T19:00:29+00:00",
-  "summary": "OBS counters live · three video profiles measured · 73 tests passed · public labels disabled",
+  "updated": "2026-12-15T19:08:20+00:00",
+  "summary": "Channel 13 hardware decode verified at 30 fps · 80 tests passed · public labels disabled",
   "roadmap": [
     "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
-    "M1 · Three H.264 profiles measured at about 30 fps. Channel 13 selected for reader trials. One-minute comparisons passed for scheduled capture and GPU import. Sustained reader and power evidence pending.",
-    "M2 · Restored 23 reviewed crops across all five goats. Two resting animals still missed. Tight tiles reduced matches at 0.40. Retain the original layout.",
-    "M3 · Both existing days are training only. Two weeks of future days assigned in advance to training, validation or holdout. No unseen-day results yet.",
+    "M1 · Zero rendering, encoding or network errors in 1801 baseline and 1800 decoder-window frames. Power and longer trials remain pending.",
+    "M2 · Latest export has 28 labelled training samples. Two resting animals still missed. Early timer activation now skips repeat GPU work while OBS is open.",
+    "M3 · Dell validation queue, pause, resume and cancel tested on isolated fixtures. Both reviewed days are training only. No independent validation results yet.",
     "M4 · Motion tracking eliminated two track changes in the simulated straight crossing. Two changes remained on reversal and ten in the crowd. Scripted overconfidence caused 600 ms of wrong display. Real clips pending.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
     "M6 · Persistent disable rehearsed in isolation. No approved identity model. Thermal pressure, multi-day shadow measurements, operator approval and live rollback remain open.",
@@ -19,5 +19,5 @@
     "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Test sustained reader-only decoding on channel 13 with OBS telemetry. Keep the GPU still queue active, collect additional days and measure difficult resting animals."
+  "next": "Measure guarded GPU detection on fresh channel 13 frames with no public output. Collect additional review days and inspect shadowed resting animals."
 }
