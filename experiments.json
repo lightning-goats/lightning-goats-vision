@@ -310,5 +310,53 @@
     "result": "GTX 1050 Ti Max-Q, compute capability 6.1, 74 °C before the test. All six classifications agreed. Maximum absolute error across 30 scores was 2.62e-8. Cold setup and forward pass 0.358 s.",
     "decision": "Default detection to GPU. Require an explicit CPU request for offline comparisons. Detector execution and broadcast effects are separate tests.",
     "next": "Check Pascal support in the candidate provider and measure actual detector placement, agreement and frame times with OBS closed."
+  },
+  {
+    "id": "m4-motion-association",
+    "title": "Crossing recovery with anonymous motion tracking",
+    "timestamp": "2026-12-15T18:18:38Z",
+    "status": "synthetic · reversals unresolved",
+    "recipe": "Run python3 tracking_replay.py. Inspect each changes list and compare with M4.md.",
+    "revision": "d948472",
+    "input": "Five 20-tick scenarios at 5 Hz with scripted scores after obstruction.",
+    "result": "Overlap versus motion track changes were 2 vs 0 crossing, 2 vs 2 reversing, 1 vs 0 brief loss, 0 vs 0 cut and 20 vs 10 crowding. Appearance added no improvement. No duplicate or wrong names under clean scripted scores. Recovery took 0.8–2 s.",
+    "decision": "Use motion in recording review and separate segments after gaps. Reversal and crowd fragmentation remain unresolved.",
+    "next": "Review real annotated crossing and feeder clips. Keep the separate 600 ms wrong-name failure in scope."
+  },
+  {
+    "id": "m1-cuda-libraries",
+    "title": "Local ONNX Runtime on the Pascal GPU",
+    "timestamp": "2026-12-15T18:29:19Z",
+    "status": "passed · synthetic sigmoid only",
+    "recipe": "Install gpu.lock in an isolated environment. Run check_gpu_libraries.py --smoke with one CPU thread and inspect the CUDA trace.",
+    "revision": "ff3f196",
+    "input": "60 synthetic values, ONNX Runtime GPU 1.24.4, CUDA runtime 12.8.90 and cuDNN 9.11.0.98.",
+    "result": "Provider linked. A CUDA sigmoid produced maximum absolute error 7.45e-8 with 70 MiB sampled VRAM growth.",
+    "decision": "Basic CUDA execution works. A convolutional detector needs its own execution test.",
+    "next": "Test the pinned MegaDetector on a retained JPEG with the guarded importer."
+  },
+  {
+    "id": "m2-cuda-first-failure",
+    "title": "First GPU detector run while OBS was open",
+    "timestamp": "2026-12-15T18:32:49Z",
+    "status": "failed · first convolution",
+    "recipe": "Run snapshot_review.py --scheduled --limit 1 from the pinned GPU runtime. Repeat with cuDNN diagnostics, then default algorithm and TF32 disabled.",
+    "revision": "ff3f196",
+    "input": "One retained channel 13 JPEG. MDV6 MIT YOLOv9 compact, 640 px, cuDNN 9.11.0.98. Initial service attempt at 18:29:31 UTC.",
+    "result": "cuDNN reported CUDNN_STATUS_EXECUTION_FAILED on the first convolution. Explicit library paths and an alternate search setting also failed. No proposals inserted. No CPU detector retry.",
+    "decision": "Reject this runtime combination for detection. Preserve the driver and production broadcast.",
+    "next": "Test another Pascal-compatible cuDNN package in the isolated environment and require every profiled convolution on CUDA."
+  },
+  {
+    "id": "m2-verified-backup",
+    "title": "Restore the current review export",
+    "timestamp": "2026-12-15T18:35:02Z",
+    "status": "passed · local recovery copy",
+    "recipe": "Run reviewed_dataset.py with the private configuration, assigned days and --backup. Restore into an isolated folder and export again.",
+    "revision": "e02d4ca",
+    "input": "23 eligible manually labelled crops across two training dates, all five goats represented.",
+    "result": "SQLite integrity, crop digests, labels and revisions verified. A restored copy reproduced the same 23-sample manifest and digest. Tests retained the previous copy on low space and concurrent correction.",
+    "decision": "Maintain one rolling verified copy. It shares the Dell disk and provides no protection against disk failure.",
+    "next": "Collect varied encounters from additional dates. Keep validation and final evaluation partitions separate."
   }
 ]
