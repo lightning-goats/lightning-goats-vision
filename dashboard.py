@@ -39,6 +39,34 @@ def utc_now():
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def shortcut_summary(store):
+    """Project only aggregate training counts from the most recent offline audit."""
+    path = store.path.parent/"shortcut-summary.json"
+    try:
+        if path.is_symlink() or path.stat().st_size > 32768:
+            return None
+        report = json.loads(path.read_text())
+        def count(n):
+            if type(n) is not int or not 0 <= n <= 256:
+                raise ValueError("Invalid support")
+            return n
+        rows = []
+        for name in NAMES:
+            record = report["per_goat"][name]
+            thirds = [count(record["thirds"].get(key,0)) for key in ("left","middle","right")]
+            hours = [hour for hour in range(24) if count(record["hours"].get(str(hour),0))]
+            rows.append({"name":name,"thirds":thirds,"hours":hours})
+        with store.connect() as db:
+            newer = db.execute("""SELECT 1 FROM crops WHERE revision>0 AND
+                json_extract(provenance,'$.source')='approved-recording'
+                AND updated>? LIMIT 1""",(report["latest_review"] or "",)).fetchone()
+        return {"version":report["dataset_version"][:8], "samples":count(report["samples"]),
+                "days":count(report["days"]),"sessions":count(report["sessions"]),
+                "newer_reviews":bool(newer),"rows":rows}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, sqlite3.Error):
+        return None
+
+
 def training_summary(folder):
     counts = dict.fromkeys(("queued", "running", "paused", "cancelled", "failed", "completed"), 0)
     try:
@@ -306,7 +334,8 @@ def dispatch(store, method, target, body=b"", tick=0):
         return json_response(200, store.crops.summary(
             NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
             store.config.get("reserve_bytes", DEFAULT_RESERVE)) |
-            {"training": training_summary(store.path.parent / "training"), "scenes": scene_audit.summary(store)})
+            {"training": training_summary(store.path.parent / "training"), "scenes": scene_audit.summary(store),
+             "shortcuts": shortcut_summary(store)})
     if method == "GET" and path == "/api/crops":
         query = parse_qs(url.query)
         try:

@@ -448,11 +448,34 @@ function showSceneAudit(audit) {
   }
 }
 
+function showCoverage(report) {
+  byId("coverage-map").hidden = !report;
+  byId("coverage-rows").replaceChildren();
+  if (!report) return;
+  byId("coverage-note").textContent = "Training export " + report.version + " · " +
+    report.samples + " named camera crops · " + report.sessions + " receipts · days " + report.days +
+    (report.newer_reviews ? " · Newer reviews available. This snapshot predates them." : "");
+  for (const entry of report.rows) {
+    const row = append("coverage-rows", "tr", "");
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.textContent = entry.name;
+    row.append(name);
+    for (const count of entry.thirds) {
+      const cell = row.insertCell();
+      cell.textContent = count;
+      if (!count) cell.className = "missing";
+    }
+    row.insertCell().textContent = entry.hours.map(h => String(h).padStart(2,"0")).join(", ") || "None";
+  }
+}
+
 async function loadSummary() {
   try {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
     showConflicts(data);
     showSceneAudit(data.scenes);
+    showCoverage(data.shortcuts);
     const jobs = data.training && Object.entries(data.training)
       .filter(([, count]) => count > 0).map(([state, count]) => count + " " + state);
     byId("training-status").textContent = jobs
@@ -481,6 +504,7 @@ async function loadSummary() {
     byId("storage").textContent = `Images use ${mib(data.used_bytes)} / ${mib(data.quota_bytes)} MiB · ${gib(data.free_bytes)} GiB free · ${gib(data.reserve_bytes)} GiB reserved`;
   } catch {
     showSceneAudit(null);
+    showCoverage(null);
     byId("dataset-status").textContent = "Stale · dataset counts unavailable";
     byId("training-status").textContent = "Stale · training status unavailable";
   }

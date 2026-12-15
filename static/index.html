@@ -90,6 +90,13 @@
 <p id="training-status">Checking local training jobs…</p>
 <p id="dataset-status" role="status"></p><div id="conflicts" hidden></div>
 <div id="progress"></div><p id="storage"></p>
+<div id="coverage-map" hidden>
+<h3>Where training examples were recorded</h3>
+<p id="coverage-note"></p>
+<table class="motion-table"><thead><tr><th>Goat</th><th>Left</th><th>Middle</th><th>Right</th><th>Hours seen</th></tr></thead>
+<tbody id="coverage-rows"></tbody></table>
+<p>Each column covers a third of the camera frame, based on the center of the box. Look for examples in the highlighted gaps. Hours use the Denver clock.</p>
+</div>
 <h3>Detector checks on training scenes</h3>
 <a href="#misses">Check training stills with no detections</a>
 <p id="scene-audit" role="status">Checking reviewed scenes…</p>
