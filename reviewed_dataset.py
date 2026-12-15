@@ -167,6 +167,10 @@ def backup(store, manifest):
                 source.backup(copy, pages=128)
                 if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                     raise ValueError("Backup integrity check failed")
+                copy.row_factory = sqlite3.Row
+                eligible = [r["id"] for r in store.crops.export_samples(copy) if r["training_eligible"]]
+                if eligible != [r["id"] for r in manifest["samples"]]:
+                    raise ValueError("Backup membership differs from the frozen review. Export again")
                 for sample in manifest["samples"]:
                     row = copy.execute("SELECT label, revision, image FROM crops WHERE id=?",
                                        (sample["id"],)).fetchone()

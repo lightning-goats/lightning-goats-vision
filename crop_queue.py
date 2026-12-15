@@ -596,10 +596,16 @@ class CropQueue:
     def export(self):
         with self.connect() as db:
             db.execute("BEGIN")
-            samples = [review_fields(row) for row in db.execute(
-                "SELECT id, provenance, label, revision, updated FROM crops "
-                "WHERE label IS NOT NULL AND label <> 'Defer' ORDER BY id")]
-            conflicts, duplicates = review_groups(samples, self.labels, db)
+            samples = self.export_samples(db)
+        manifest = {"schema": 1, "samples": samples}
+        return manifest | {"dataset_version": sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()}
+
+    def export_samples(self, db):
+        """Resolve eligibility inside a single database snapshot, including recovery copies."""
+        samples = [review_fields(row) for row in db.execute(
+            "SELECT id, provenance, label, revision, updated FROM crops "
+            "WHERE label IS NOT NULL AND label <> 'Defer' ORDER BY id")]
+        conflicts, duplicates = review_groups(samples, self.labels, db)
         held = {key for group in conflicts for key in group["ids"]}
         for sample in samples:
             sample["training_eligible"] = (sample["provenance"]["source"] == "approved-recording"
@@ -609,5 +615,4 @@ class CropQueue:
                 sample["withheld_reason"] = "Duplicate of another reviewed crop"
             if sample["id"] in held:
                 sample["withheld_reason"] = "Conflicting identity on the same frame"
-        manifest = {"schema": 1, "samples": samples}
-        return manifest | {"dataset_version": sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()}
+        return samples

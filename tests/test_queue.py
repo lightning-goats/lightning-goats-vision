@@ -188,7 +188,14 @@ class ReviewQueueTest(unittest.TestCase):
         self.assertEqual(samples[b]["duplicate_of"],a)
         self.assertTrue(samples[a]["training_eligible"])
         self.assertFalse(samples[b]["training_eligible"])
+        from reviewed_dataset import backup, snapshot
+        self.store.config["reserve_bytes"] = 0
+        frozen = snapshot(self.store,{"2025-01-01":"train"},"America/Denver")
+        path = backup(self.store,frozen)
         self.assertEqual(submit(saved,None),200)
+        with self.assertRaisesRegex(ValueError,"membership differs"):
+            backup(self.store,frozen)
+        self.assertEqual(Store(path).crops.review(b)["confirmed_pair"]["chosen"],a)
         self.assertEqual(submit(pair,b),409)
         current = self.get("/api/dataset")
         self.assertEqual(current["held"],2)

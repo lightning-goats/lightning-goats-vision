@@ -165,6 +165,18 @@ class ReviewedDatasetTest(unittest.TestCase):
         self.assertEqual(snapshot(Store(path), self.days, self.timezone), newer)
         self.assertEqual(list(path.parent.iterdir()), [path])
 
+    def test_backup_rejects_changed_eligibility_without_label_edits(self):
+        self.store.config["reserve_bytes"] = 0
+        self.add(4, 1, "Newton")
+        manifest = snapshot(self.store, self.days, self.timezone)
+        path = backup(self.store, manifest)
+        original = path.read_bytes()
+        self.add(4, 2, "Newton")
+        with self.assertRaisesRegex(ValueError, "membership differs"):
+            backup(self.store, manifest)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(list(path.parent.iterdir()), [path])
+
     def test_duplicate_identity_in_one_frame_withheld_until_corrected(self):
         first = self.add(4, 1, "Nova")
         second = self.add(4, 2, "Nova")
