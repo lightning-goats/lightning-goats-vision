@@ -40,7 +40,7 @@ def capture(path, anchors, db, report):
             raise RuntimeError("Control changed")
 
     detector = Detector(LOCAL/"models/mdv6.onnx", snapshot_guard=check)
-    report.update(source=session, detector=detector.checksum, frames=[], hz=HZ)
+    report.update(source=session, detector=detector.checksum, frames=[], hz=HZ, threshold=.4, proposal_floor=.2)
     start = time.monotonic()
     with av.open(str(path), format="matroska", options={"protocol_whitelist":"file"},
                  hwaccel=HWAccel("cuda", allow_software_fallback=False)) as video:
@@ -60,12 +60,13 @@ def capture(path, anchors, db, report):
             if frame.time > target+.04:
                 raise ValueError("Missing sample")
             image = frame.to_image()
-            boxes = detector.detect(image, threshold=.4)
+            boxes = detector.detect(image, threshold=.2)
             if not gate.allows_output():
                 raise RuntimeError("Control changed")
             report.update(trace=detector.trace)
             report["frames"].append({"timestamp":frame.time, "forward_ms":detector.forward_ms[0],
-                "items":[{"box":p.box, "score":p.score, "appearance":appearance(image,p.box)} for p in boxes]})
+                "items":[{"box":p.box, "score":p.score, "appearance":appearance(image,p.box)} for p in boxes if p.score >= .4],
+                "weak":[{"box":p.box, "score":p.score} for p in boxes if .2 <= p.score < .4]})
             if index+1 == len(anchors["boxes"]):
                 return
     raise ValueError("Recording ended early")

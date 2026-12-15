@@ -52,3 +52,36 @@ class MotionAuditTest(unittest.TestCase):
         self.assertEqual(cases[0]["rows"][2],[500,1,1,1,True])
         self.assertEqual([r[0] for r in cases[-1]["rows"]],[900,1900,2900])
         self.assertNotIn("appearance",str(cases))
+
+    def test_weak_box_can_bridge_one_miss_without_issuing_evidence(self):
+        self.report.update(proposal_floor=.2, threshold=.4)
+        frames = self.report["frames"]
+        for frame in frames:
+            frame["weak"] = []
+        proposal = {"box":[10,10,60,60],"score":.2}
+        frames[9].update(items=[],weak=[proposal])
+        def run():
+            return compare(self.report,self.reference)["weak_continuation"]["overlap"]
+        result = run()
+        self.assertEqual(result["changes"],0)
+        self.assertIsNone(result["sequence"][9])
+        self.assertEqual(result["bridges"],[dict(index=9,track=1,on_reference=True)])
+        self.assertNotIn(2300,result["scripted_gate"]["180"]["eligible_at_ms"])
+        frames[10].update(items=[],weak=[proposal])
+        self.assertEqual(len(run()["bridges"]),1)
+        self.assertEqual(run()["changes"],1)
+        frames[9]["weak"] = [proposal,proposal]
+        self.assertEqual(run()["bridges"],[])
+        frames[9]["weak"] = [proposal | {"score":.4}]
+        with self.assertRaises(ValueError):
+            run()
+
+    def test_weak_box_never_starts_or_crosses_an_epoch(self):
+        from motion_audit import replay
+        frames = self.report["frames"]
+        for frame in frames:
+            frame["weak"] = [{"box":[10,10,60,60],"score":.399}]
+        frames[0]["items"] = frames[9]["items"] = []
+        result = replay(frames,self.reference["boxes"],"motion",bridge=True,cut=9)
+        self.assertEqual(result["bridges"],[])
+        self.assertEqual(result["sequence"][1],1)

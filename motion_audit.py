@@ -7,7 +7,8 @@ from statistics import median
 
 from identity import IdentityGate, Observation
 from regions import iou
-from tracking import Detection, Tracker
+from tracking import Detection, Tracker, MAX_ANIMALS
+from dataclasses import replace
 
 METHODS = ("overlap", "motion", "appearance")
 
@@ -28,8 +29,39 @@ def gate_timing(samples, end_ms, delay_ms):
     return {"eligible_at_ms":shown, "visible_ms":visible_ms, "unnamed_ms":end_ms-visible_ms}
 
 
-def replay(frames, boxes, method, *, dropped=(), cut=None, stride=1, start=0):
+def bridge_once(tracker, clean, observations, matches, weak):
+    """Offline only. Extend a unique previous strong track without issuing a match."""
+    if len(weak) > MAX_ANIMALS:
+        return []
+    assigned = {m.track for m in matches}
+    updates = {}
+    for proposal in weak:
+        box = tuple(proposal["box"])
+        a,b,c,d = box
+        if not (.2 <= proposal["score"] < .4 and 0 <= a < c <= 1920 and 0 <= b < d <= 1080):
+            raise ValueError("Invalid weak proposal")
+        if any(iou(box, item.box) >= .1 for item in observations):
+            continue
+        nearby = [key for key,t in tracker.tracks.items() if iou(box,t.box) >= .1]
+        if len(nearby) != 1:
+            continue
+        key = nearby[0]
+        track = tracker.tracks[key]
+        if (key in clean and key not in assigned and track.tick == tracker.tick-1
+                and iou(box,track.box) >= .5):
+            updates.setdefault(key, []).append(box)
+    accepted = []
+    for key, candidates in updates.items():
+        if len(candidates) == 1:
+            tracker.tracks[key] = replace(tracker.tracks[key], box=candidates[0], tick=tracker.tick)
+            accepted.append(key)
+    return accepted
+
+
+def replay(frames, boxes, method, *, dropped=(), cut=None, stride=1, start=0, bridge=False):
     tracker = Tracker(method)
+    clean = set()
+    bridges = []
     previous = None
     last_seen = None
     events = []
@@ -44,6 +76,11 @@ def replay(frames, boxes, method, *, dropped=(), cut=None, stride=1, start=0):
         items = [] if index in dropped else frame["items"]
         observations = [Detection(tuple(item["box"]), tuple(item["appearance"])) for item in items]
         tracks = tracker.step(epoch, tick, observations)
+        if bridge and index not in dropped:
+            for key in bridge_once(tracker, clean, observations, tracks, frame["weak"]):
+                bridges.append({"index":index, "track":key,
+                                "on_reference":iou(tracker.tracks[key].box,boxes[index]) >= .5})
+        clean = {m.track for m in tracks if not m.obstructed}
         overlap, choice = max(((iou(boxes[index], item.box), n) for n,item in enumerate(observations)),
                               default=(0., None))
         if overlap < .50:
@@ -60,7 +97,7 @@ def replay(frames, boxes, method, *, dropped=(), cut=None, stride=1, start=0):
                            "reset":previous[0] != epoch, "new_id":previous[1] != selected.track})
         previous = (epoch,selected.track)
         last_seen = tick
-    return {"observations":len(sequence), "matches":len(overlaps), "blocked":blocked,
+    return {"bridges":bridges, "observations":len(sequence), "matches":len(overlaps), "blocked":blocked,
             "changes":sum(e["new_id"] and not e["reset"] for e in events),
             "median_iou":round(median(overlaps),3) if overlaps else None,
             "minimum_iou":round(min(overlaps),3) if overlaps else None,
@@ -85,6 +122,8 @@ def compare(report, anchors):
     mid = len(frames)//2
     cases = {"observed":{}, "one_hz":{"stride":5}, "two_misses":{"dropped":(mid-1,mid)},
              "three_misses":{"dropped":(mid-1,mid,mid+1)}, "new_epoch":{"cut":mid}}
+    if report.get("proposal_floor") == .2 and report.get("threshold") == .4:
+        cases["weak_continuation"] = {"bridge":True}
     cases.update({f"one_hz_offset_{i}":{"stride":5,"start":i} for i in range(1,5)})
     return {name:{method:replay(frames, boxes, method, **options) for method in METHODS}
             for name,options in cases.items()}
