@@ -46,7 +46,8 @@ def inference_status(path):
             raise ValueError("Invalid importer state")
         return {"backend": "cuda", "state": record["state"], "updated": record["updated"],
                 "stale": not 0 <= (datetime.now(UTC) - when).total_seconds() <= 1200,
-                **{key: record[key] for key in ("inference_ms", "inserted", "cuda_convolutions", "sampled_vram_mib")
+                **{key: record[key] for key in ("inference_ms", "forward_ms", "proposals", "inserted",
+                                                "cuda_convolutions", "sampled_vram_mib")
                    if type(record.get(key)) is int}}
     except (OSError, ValueError, TypeError, KeyError):
         return {"backend": "cuda", "state": "unavailable"}

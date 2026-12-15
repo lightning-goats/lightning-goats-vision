@@ -30,7 +30,8 @@ class IntakeTest(unittest.TestCase):
                     patch.object(worker, "pending", return_value=[old,new]), \
                     patch.object(worker, "SnapshotGuard", return_value=guard), \
                     patch("detection.Detector", return_value=model) as factory, \
-                    patch.object(worker, "process", return_value={"inserted": 3, "inference_ms": 150}) as process, \
+                    patch.object(worker, "process", return_value={"inserted": 3, "proposals": 4,
+                                 "inference_ms": 150, "forward_ms": [30, 10, 10, 10, 10]}) as process, \
                     patch("builtins.print"), patch.object(worker, "status") as status, \
                     patch("sys.argv", ["snapshot_review.py","--config",str(config),"--scheduled","--limit","6"]):
                 worker.main()
@@ -38,6 +39,8 @@ class IntakeTest(unittest.TestCase):
                 process.assert_called_once()
                 self.assertEqual(process.call_args.args[1], new)
                 self.assertEqual(status.call_args.kwargs["sampled_vram_mib"], 400)
+                self.assertEqual(status.call_args.kwargs["forward_ms"], 70)
+                self.assertEqual(status.call_args.kwargs["proposals"], 4)
 
     def test_guard_allows_hot_but_stable_cpu_and_checks_every_pass(self):
         import snapshot_review as worker

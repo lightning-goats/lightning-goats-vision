@@ -477,7 +477,9 @@ async function loadCamera() {
       "Saved image detection · CUDA default", inference?.stale && "Stale",
       inference?.state ?? "awaiting status",
       inference?.cuda_convolutions && `${inference.cuda_convolutions} CUDA convolutions verified on first pass`,
-      inference?.inference_ms && `${inference.inference_ms} ms including guard waits`,
+      inference?.proposals != null && `${inference.proposals} proposals, ${inference.inserted} newly queued`,
+      inference?.forward_ms != null && `${inference.forward_ms} ms across five model passes`,
+      inference?.inference_ms && `${inference.inference_ms} ms including preparation and guard waits`,
       inference?.sampled_vram_mib != null && `${inference.sampled_vram_mib} MiB sampled VRAM increase`,
       inference?.updated && new Date(inference.updated).toLocaleString(),
     ].filter(Boolean).join(" · ");

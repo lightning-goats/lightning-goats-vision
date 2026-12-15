@@ -20,11 +20,14 @@ class ProbeTest(unittest.TestCase):
             path = Path(folder) / "status.json"
             self.assertEqual(inference_status(path)["state"], "unavailable")
             record = {"updated": datetime.now(UTC).isoformat(), "state": "processed",
-                      "backend": "cuda", "cuda_convolutions": 50, "sensitive": "ignore"}
+                      "backend": "cuda", "cuda_convolutions": 50, "sensitive": "ignore",
+                      "forward_ms": 123, "inserted": 0, "proposals": 2}
             path.write_text(json.dumps(record))
             self.assertNotIn("sensitive", inference_status(path))
             self.assertFalse(inference_status(path)["stale"])
             self.assertEqual(inference_status(path)["cuda_convolutions"], 50)
+            self.assertEqual(inference_status(path)["forward_ms"], 123)
+            self.assertEqual(inference_status(path)["inserted"], 0)
             record["updated"] = (datetime.now(UTC)-timedelta(hours=1)).isoformat()
             path.write_text(json.dumps(record))
             self.assertTrue(inference_status(path)["stale"])

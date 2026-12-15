@@ -163,6 +163,7 @@ def main():
         print(json.dumps(report), flush=True)
         if automatic:
             status("processed", inference_ms=report["inference_ms"], inserted=report["inserted"],
+                   proposals=report["proposals"], forward_ms=round(sum(report["forward_ms"])),
                    cuda_convolutions=detector.trace["convolutions"]["CUDAExecutionProvider"],
                    sampled_vram_mib=guard.initial["free_mib"]-guard.minimum_free)
         if obs_running():
