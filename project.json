@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-15T19:22:55+00:00",
-  "summary": "87 tests passed · scene review available under saved stills · public labels disabled",
+  "updated": "2026-12-15T19:29:23+00:00",
+  "summary": "92 tests passed · detector matched 9/20 provisional extents · public labels disabled",
   "roadmap": [
     "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
     "M1 · 30 live CUDA passes at 1 Hz, p95 age 248 ms from decode. Zero OBS frame errors over 900 frames. Sustained load and wall power remain open.",
-    "M2 · The rear crop added no matches on two stills. Three unlabelled proposals queued. The latest export has 32 named crops and one Unknown, all training only.",
+    "M2 · Whole-scene scoring is live. The current detector matched 9/20 exploratory extents. A second detector added just one possible match. Operator-scored scenes and empty views are still pending.",
     "M3 · Version 76a6b9ed exported and backup verified. No validation or holdout samples yet. Training controls tested in isolation.",
     "M4 · Synthetic straight crossing passed. The live tracker received no boxes at 1 Hz. Two goats were missed behind mesh on the inspected frame. Real associations remain unverified.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
@@ -19,5 +19,5 @@
     "Measured · Two private CUDA runs at 1 Hz. Zero OBS frame errors. Throttle counters rose in 14/15 intervals in both runs versus 7/15 and 9/15 during baseline. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Score saved detector outputs against complete training scenes and empty views. Continue collecting independently reviewed days."
+  "next": "Prepare a bounded detector dataset from complete scene reviews and explicit empty views. Gather varied lighting and independently reviewed days."
 }

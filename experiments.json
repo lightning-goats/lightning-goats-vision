@@ -526,5 +526,29 @@
     "result": "Firefox saved revisions 1–3 and retained the empty state across reload. The first browser check raced a reload. Repeating with a completed navigation passed. Tests rejected stale writes, duplicates, expired and modified images. Both configured environments passed 87 tests.",
     "decision": "Use separate scene revisions for detector evaluation. Keep identity labels independent and preserve normal JPEG expiry.",
     "next": "Compare saved detector outputs to the latest complete and empty reviews on eligible training days."
+  },
+  {
+    "id": "m2-training-scene-audit",
+    "title": "Detector review on complete training scenes",
+    "timestamp": "2026-12-15T19:26:27Z",
+    "status": "exploratory · operator scenes pending",
+    "recipe": "Run scene_audit.py with local provisional scene set 01. Operator results use only the latest whole-scene revision.",
+    "revision": "426dc22",
+    "input": "Five saved training receipts on one day. Twenty provisional extents. Channel 13 scheduled CUDA imports, IoU 0.50.",
+    "result": "9/20 matches, 11 misses, one partial unmatched box and one possible merge at 0.40. The paired four scenes scored 8/15 at each cutoff. No empty scene in this sample. Isolated Firefox verified matched, empty and withdrawn reviews. Both configured environments passed 91 tests.",
+    "decision": "Keep 0.40. Treat exploratory and operator counts separately. The marked crowd includes two overlapping resting animals in one detector box.",
+    "next": "Evaluate alternate proposal categories without changing live detection."
+  },
+  {
+    "id": "m2-open-images-proposals",
+    "title": "Broader animal categories add one possible match",
+    "timestamp": "2026-12-15T19:28:49Z",
+    "status": "measured · no model change",
+    "recipe": "Run proposal_probe.py on provisional scene set 01 under M2 GPU limits. Compare to stored channel 13 predictions on the same receipts.",
+    "revision": "4012de8",
+    "input": "Five training stills with 20 provisional extents. Pinned YOLOv8n Open Images V7, one full-view pass per image.",
+    "result": "Goat alone matched 1/20 at 0.01. Eight pooled classes matched 6/20 with one unmatched proposal. Combining all boxes with the existing detector before deduplication could match 10/20 versus 9/20. No gain behind mesh. Two runs returned identical predictions. 64/64 profiled convolutions ran on CUDA, with two other nodes on CPU.",
+    "decision": "Do not add the second detector to the stream. Only one additional marked animal could be localized.",
+    "next": "Prepare a bounded detector dataset from complete reviewed scenes, including hard negatives, with independent day splits."
   }
 ]
