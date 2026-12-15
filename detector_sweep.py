@@ -39,7 +39,29 @@ def check_sample(db, session, annotation):
         raise ValueError("Only previously assigned training images can be swept")
 
 
-def run(path, annotation, db, *, tight=False):
+def rear_comparison(image, detector, targets):
+    """One full view and one fixed rear-pen region, scored separately and together."""
+    from detection import Proposal, suppress
+
+    w, h = image.size
+    if (w, h) != (1280, 720):
+        raise ValueError("Rear region requires the measured 1280 x 720 profile")
+    region = (352, 0, 960, 480)
+    full = detector.detect(image, threshold=min(CUTOFFS))
+    timings = list(detector.forward_ms)
+    x, y = region[:2]
+    rear = [Proposal((a+x, b+y, c+x, d+y), p.score)
+            for p in detector.detect(image.crop(region), threshold=min(CUTOFFS))
+            for a,b,c,d in [p.box]]
+    timings.extend(detector.forward_ms)
+    result = {}
+    for key, boxes in (("full", full), ("rear", rear), ("combined", suppress(full + rear))):
+        proposals = [{"box": p.box, "score": p.score} for p in boxes]
+        result[key] = {"detections": proposals, "comparison": compare(targets, proposals)}
+    return {"views": [(0, 0, w, h), region], "forward_ms": timings, **result}
+
+
+def run(path, annotation, db, *, tight=False, rear=False):
     from PIL import Image
     from detection import Detector, views
     from snapshot_review import SnapshotGuard
@@ -67,6 +89,12 @@ def run(path, annotation, db, *, tight=False):
             raise ValueError("Invalid target box")
     guard = SnapshotGuard()
     detector = Detector(LOCAL / "models/mdv6.onnx", snapshot_guard=guard)
+    if rear:
+        paired = rear_comparison(image, detector, targets)
+        return {"timestamp": datetime.now(UTC).isoformat(), "session": info["session"],
+                "detector": detector.checksum, "backend": detector.backend, "targets": targets,
+                "annotation_kind": annotation.get("kind", "unspecified"), "iou": .50,
+                "trace": detector.trace, **paired}
     proposals = [{"box": p.box, "score": p.score}
                  for p in detector.detect(image, threshold=min(CUTOFFS), tiled=not tight, tight=tight)]
     return {"timestamp": datetime.now(UTC).isoformat(), "session": info["session"],
@@ -82,10 +110,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("annotations", type=Path)
-    parser.add_argument("--tight", action="store_true", help="Try four smaller central squares after the full view")
+    layouts = parser.add_mutually_exclusive_group()
+    layouts.add_argument("--rear", action="store_true", help="Compare full view and enlarged rear pen")
+    layouts.add_argument("--tight", action="store_true", help="Try four smaller central squares after the full view")
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     args = parser.parse_args()
     database = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
-        report = run(args.receipt, json.loads(args.annotations.read_text()), db, tight=args.tight)
+        report = run(args.receipt, json.loads(args.annotations.read_text()), db, tight=args.tight, rear=args.rear)
     print(json.dumps(report, indent=2))

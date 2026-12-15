@@ -93,3 +93,25 @@ class DetectionTest(unittest.TestCase):
         self.assertTrue(set(original+crossing).isdisjoint(after))
         sampler.associate([])
         self.assertNotEqual(after, sampler.associate([first]))
+
+    def test_rear_comparison_keeps_full_view_and_merges_duplicates(self):
+        from unittest.mock import Mock
+        from PIL import Image
+        from detection import Proposal
+        from detector_sweep import rear_comparison
+
+        detector = Mock(forward_ms=[24])
+        left = Proposal((100, 50, 200, 140), .55)
+        rear = Proposal((500, 150, 600, 250), .35)
+        detector.detect.side_effect = [[left, rear], [Proposal((148, 150, 248, 250), .65)]]
+        targets = [left.box, rear.box]
+        with self.assertRaises(ValueError):
+            rear_comparison(Image.new("RGB", (640, 360)), detector, targets)
+        report = rear_comparison(Image.new("RGB", (1280, 720)), detector, targets)
+        self.assertEqual(detector.detect.call_count, 2)
+        self.assertEqual(report["forward_ms"], [24, 24])
+        self.assertEqual(report["rear"]["detections"][0]["box"], rear.box)
+        self.assertEqual(report["full"]["comparison"][4]["hits"], 1)
+        self.assertEqual(report["rear"]["comparison"][4]["missed"], [0])
+        self.assertEqual(report["combined"]["comparison"][4]["hits"], 2)
+        self.assertEqual(len(report["combined"]["detections"]), 2)
