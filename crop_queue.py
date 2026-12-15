@@ -1,6 +1,8 @@
 """Local crop storage and revision history for the operator review queue."""
 
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 from hashlib import sha256
 import json
 import shutil
@@ -186,8 +188,61 @@ class CropQueue:
                 db.execute("INSERT INTO crop_context VALUES (?, ?)", (crop_id, context))
         return crop_id, True
 
+    def priority_page(self, db, filters, values, offset):
+        """Order pending training views by distinct reviewed receipts in each region and hour."""
+        db.execute("BEGIN")
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone():
+            return []
+        days = {row[0] for row in db.execute(
+            "SELECT identifier FROM dataset_roles WHERE kind='day' AND split='train'")}
+        zone = ZoneInfo("America/Denver")
+        views, hours = defaultdict(set), defaultdict(set)
+        pending = []
+        rows = db.execute("""
+            SELECT id, provenance, label, revision, updated, (""" + " AND ".join(filters) + """) AS eligible
+            FROM crops JOIN dataset_roles ON kind='session' AND split='train'
+              AND identifier=json_extract(provenance,'$.session')
+            WHERE json_extract(provenance,'$.source')='approved-recording'
+              AND json_extract(provenance,'$.origin') IN ('instar-manual','instar-snapshot')
+            """, values)
+        for row in rows:
+            item = review_fields(row)
+            meta = item["provenance"]
+            stamp = datetime.fromisoformat(meta["captured_utc"]).astimezone(zone)
+            if stamp.date().isoformat() not in days or meta.get("timestamp_basis") != "received":
+                continue
+            frame,box = meta.get("frame_size"),meta.get("box")
+            if not (isinstance(frame,list) and len(frame)==2 and isinstance(box,list) and len(box)==4
+                    and all(type(n) is int for n in frame+box) and 0 <= box[0] < box[2] <= frame[0]
+                    and 0 <= box[1] < box[3] <= frame[1]):
+                continue
+            third = ("left","middle","right")[(3*(box[0]+box[2]))//(2*frame[0])]
+            camera = (meta.get("channel"),*frame)
+            region = (camera,third)
+            hour = (camera,stamp.hour)
+            if item["label"] not in (None,"Defer"):
+                views[region].add(meta["session"])
+                hours[hour].add(meta["session"])
+            elif item.pop("eligible"):
+                pending.append((item,region,hour))
+        def rank(entry):
+            item,region,hour = entry
+            return (item["label"] is not None,len(views[region]),len(hours[hour]),
+                    item["provenance"].get("score") or 0,item["provenance"]["captured_utc"],item["id"])
+        # Round-robin receipts so one crowded image cannot fill the first page.
+        seen = defaultdict(int)
+        ordered = []
+        for item,region,hour in sorted(pending,key=rank):
+            item["priority"] = {"third":region[1],"receipts":len(views[region]),
+                                "hour":hour[1],"hour_receipts":len(hours[hour])}
+            key = (item["label"] is not None,item["provenance"]["session"])
+            ordered.append(((key[0],seen[key]),item))
+            seen[key] += 1
+        ordered.sort(key=lambda pair:pair[0])
+        return [item for _,item in ordered[offset:offset+50]]
+
     def page(self, status=None, offset=0, identity=None, source=None, score=None):
-        predicates = {None: "1", "pending": "label IS NULL OR label = 'Defer'",
+        predicates = {None: "1", "priority": "label IS NULL OR label = 'Defer'", "pending": "label IS NULL OR label = 'Defer'",
                       "reviewed": "label IS NOT NULL AND label <> 'Defer'"}
         if status not in predicates or not 0 <= offset <= 1_000_000:
             raise ValueError("Invalid queue filter")
@@ -209,6 +264,8 @@ class CropQueue:
                 raise ValueError("Invalid detector score filter")
             filters.append("json_extract(provenance, '$.score') " + comparison[score])
         with self.connect() as db:
+            if status == "priority":
+                return self.priority_page(db,filters,values,offset)
             return [review_fields(row) for row in db.execute(
                 "SELECT id, provenance, label, revision, updated FROM crops WHERE "
                 + " AND ".join(filters) +

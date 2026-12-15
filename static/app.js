@@ -234,6 +234,10 @@ function optionTitle(item) {
   const meta = item.provenance;
   const source = meta.source === "synthetic" ? "Synthetic" : "Recording";
   const time = new Date(meta.captured_utc).toLocaleString();
+  if (item.priority) {
+    const p = item.priority;
+    return `${p.third} · ${p.receipts} reviewed receipts · ${time} · ${item.label ?? "Unreviewed"}`;
+  }
   if (meta.origin?.startsWith("instar-")) return `INSTAR · ${time} · Crop ${meta.track} · ${item.label ?? "Unreviewed"}`;
   return `${source} · ${time} · Track ${meta.track} · ${item.label ?? "Unreviewed"}`;
 }
@@ -270,6 +274,9 @@ async function loadQueue(offset = 0, preserve = false) {
     byId("queue-status").textContent = data.length
       ? `Crops ${offset + 1}–${offset + data.length}`
       : "No imported crops on this page";
+    if (byId("queue-filter").value === "priority") {
+      byId("queue-status").textContent += " · Training stills only. Fewer reviewed receipts in this third of the frame and Denver hour rank first. Use appearance to identify goats.";
+    }
     selectCrop();
   } catch {
     if (request !== queueRequest) return;
