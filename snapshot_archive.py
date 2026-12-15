@@ -139,10 +139,8 @@ def review_image(store, filename, selection=None, *, proposed=False):
     return {"id": crop_id, "added": added}
 
 
-def drafts(db, root, items):
+def draft_targets(db, root):
     """Offer local provisional extents only on previously assigned training receipts."""
-    from zoneinfo import ZoneInfo
-
     source = root / "scene-drafts.json"
     if not source.is_file() or source.is_symlink() or source.stat().st_size > 256*1024:
         return {}
@@ -151,9 +149,15 @@ def drafts(db, root, items):
     try:
         with source.open("rb") as stream:
             records = json.loads(stream.read(256*1024+1))
-        targets = {r["source"]: r["targets"] for r in records if r["state"] == "complete"}
+        return {r["source"]: r["targets"] for r in records if r["state"] == "complete"}
     except (OSError, ValueError, TypeError, KeyError):
         return {}
+
+
+def drafts(db, root, items, targets=None):
+    from zoneinfo import ZoneInfo
+    if targets is None:
+        targets = draft_targets(db, root)
     result = {}
     for item in items:
         session = item["session"]
@@ -175,7 +179,7 @@ def drafts(db, root, items):
 def review_listing(store, offset, mode="all"):
     from zoneinfo import ZoneInfo
 
-    if mode not in ("all","misses"):
+    if mode not in ("all","misses","drafts"):
         raise ValueError("Invalid still filter")
     with store.connect() as db:
         db.execute("BEGIN")
@@ -201,9 +205,18 @@ def review_listing(store, offset, mode="all"):
                 WHERE session=? ORDER BY revision DESC LIMIT 1""",(session,)).fetchone()
             return not latest or latest[0] == "unreviewed"
 
-        page = listing(store.path.parent, offset, needs_check if mode == "misses" else None)
+        targets = draft_targets(db, store.path.parent)
+
+        def needs_review(item):
+            if not drafts(db, store.path.parent, [item], targets):
+                return False
+            return not reviewed or not db.execute(
+                "SELECT 1 FROM scene_reviews WHERE session=? LIMIT 1", (item["session"],)).fetchone()
+
+        include = {"all": None, "misses": needs_check, "drafts": needs_review}[mode]
+        page = listing(store.path.parent, offset, include)
         page["mode"] = mode
-        available = drafts(db, store.path.parent, page["items"])
+        available = drafts(db, store.path.parent, page["items"], targets)
         for item in page["items"]:
             row = reviewed and db.execute("""SELECT json_extract(record, '$.state') FROM scene_reviews
                 WHERE session=? ORDER BY revision DESC LIMIT 1""", (item["session"],)).fetchone()

@@ -22,7 +22,7 @@
   const normalized = () => box.map((n, i) => Math.round(n * 10000 / (i % 2 ? canvas.height : canvas.width)));
   const endpoint = () => "/api/stills/" + encodeURIComponent(select.value);
 
-  for (const name of ["near", "far", "side", "front", "shadow", "group", "partial", "feeding"]) {
+  for (const name of ["near", "far", "side", "front", "shadow", "group", "partial", "feeding", "resting", "mesh"]) {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
@@ -33,7 +33,9 @@
 
   function buttons() {
     const locked = busy || !scene || !source || !!drag;
-    byId("scene-suggestion").hidden = !scene?.draft || dirty;
+    const batch = filter.value === "drafts";
+    byId("draft-tools").hidden = !batch;
+    byId("scene-suggestion").hidden = batch || !scene?.draft || dirty;
     byId("scene-draft").disabled = locked || dirty || !!box || !scene?.draft;
     const boxList = byId("scene-boxes");
     boxList.replaceChildren();
@@ -54,12 +56,26 @@
         reviewTarget.onclick = () => openTarget({scene_revision: scene.revision, scene_number: index + 1});
         group.append(reviewTarget);
       }
+      if (box && !locked) {
+        const replace = document.createElement("button");
+        replace.textContent = "Replace " + (index + 1);
+        replace.onclick = () => {
+          scene.boxes[index] = normalized();
+          dirty = true;
+          reset();
+        };
+        group.append(replace);
+      }
       group.append(remove);
       boxList.append(group);
     }
     byId("scene-add").disabled = locked || !box || scene.boxes.length >= 8;
     byId("scene-undo").disabled = locked || !scene.boxes.length;
     byId("scene-save").disabled = locked || !!box || !dirty || !scene.boxes.length;
+    byId("draft-load").disabled = byId("scene-draft").disabled;
+    byId("draft-save").disabled = byId("scene-save").disabled;
+    byId("draft-skip").textContent = dirty || box ? "Discard and skip" : "Skip scene";
+    byId("draft-skip").disabled = busy || !!drag || !select.length;
     byId("scene-empty").disabled = locked || !!box || !!scene.boxes.length || scene.state === "empty";
     byId("scene-clear").disabled = locked || dirty || scene.state === "unreviewed";
     byId("scene-reload").disabled = busy || !source;
@@ -73,7 +89,7 @@
     conditions.disabled = busy || !source;
     byId("still-add").disabled = busy || !box || !!drag;
     byId("still-reset").disabled = busy || !box;
-    if (dirty || drag) {
+    if (dirty || drag || box) {
       for (const control of [select, byId("still-newer"), byId("still-older"), byId("still-refresh")]) control.disabled = true;
     }
   }
@@ -127,7 +143,7 @@
         select.replaceChildren();
         more = canGoBack = false;
         const {data} = await get("/api/stills?offset=" + page + "&mode=" + filter.value, {signal: AbortSignal.timeout(4000)});
-        if (filter.value === "misses" && data.mode !== "misses") throw new Error("Filter unavailable");
+        if (filter.value !== "all" && filter.value !== data.mode) throw new Error("Filter unavailable");
         select.replaceChildren(...data.items.map(item =>
           new Option(new Date(item.received).toLocaleString() + " · Channel " + item.channel +
             (item.draft ? " · Draft available" : item.scene !== "unreviewed" ? " · " + item.scene : ""), item.id)));
@@ -137,7 +153,7 @@
         next = page + data.items.length;
       }
       if (!select.length) {
-        message.textContent = filter.value === "misses" ? "No unreviewed training stills with zero detections on this page." : "No saved stills on this page.";
+        message.textContent = filter.value === "drafts" ? "No more drafts on this page. Refresh to revisit skipped scenes." : filter.value === "misses" ? "No unreviewed training stills with zero detections on this page." : "No saved stills on this page.";
         return;
       }
       const image = new Image();
@@ -153,7 +169,9 @@
       canvas.height = image.naturalHeight;
       canvas.hidden = false;
       draw();
-      message.textContent = filter.value === "misses" ?
+      message.textContent = filter.value === "drafts" ?
+        (scene?.draft ? "Load the draft to inspect its boxes." : "Draft unavailable. Skip or refresh the list.") :
+        filter.value === "misses" ?
         "No detections. Check behind mesh and along both edges before confirming an empty scene." :
         "Saved still · Dell receipt time shown above. Select one goat at a time.";
     } catch {
@@ -252,7 +270,29 @@
     reset();
   };
   byId("scene-reload").onclick = () => load();
-  async function saveScene(state) {
+  function advance() {
+    if (busy || !select.length) return;
+    select.remove(select.selectedIndex);
+    if (select.length) {
+      select.selectedIndex = 0;
+      load();
+    } else if (more) {
+      load(next);
+    } else {
+      source = scene = undefined;
+      canvas.hidden = true;
+      dirty = false;
+      reset();
+      message.textContent = "End of this page. Refresh to revisit skipped scenes or load remaining drafts.";
+    }
+  }
+  byId("draft-load").onclick = () => {
+    editor.open = true;
+    byId("scene-draft").click();
+  };
+  byId("draft-skip").onclick = advance;
+  byId("draft-save").onclick = async () => { if (await saveScene("complete", true)) advance(); };
+  async function saveScene(state, proceed = false) {
     if (busy || !source || !scene) return;
     busy = true;
     buttons();
@@ -267,6 +307,7 @@
         message.textContent = data.error;
         return;
       }
+      if (filter.value === "drafts" && scene.revision === 0) next--;
       scene = data;
       const choice = select.selectedOptions[0];
       choice.text = choice.text.replace(/ · (Draft available|complete|empty)$/, "") +
@@ -274,6 +315,9 @@
       loadSummary();
       dirty = false;
       reset();
+      if (proceed) {
+        return true;
+      }
       message.textContent = filter.value === "misses" && state !== "unreviewed" ?
         "Scene saved. Refresh to remove reviewed stills from this list." :
         "Scene saved. Identity reviews are unchanged.";
@@ -289,7 +333,7 @@
   byId("scene-clear").onclick = () => saveScene("unreviewed");
 
   filter.addEventListener("change", () => {
-    if (filter.value === "misses") editor.open = true;
+    if (filter.value !== "all") editor.open = true;
     load(0);
   });
   byId("still-refresh").addEventListener("click", () => load(0));
@@ -300,11 +344,11 @@
   browser.addEventListener("toggle", () => { if (browser.open && !source) load(0); });
   function openLink() {
     if (location.hash === "#stills") browser.open = true;
-    if (location.hash !== "#misses") return;
+    if (!["#misses","#drafts"].includes(location.hash)) return;
     browser.open = true;
     browser.scrollIntoView();
     if (filter.disabled || busy || dirty || drag || box) return;
-    filter.value = "misses";
+    filter.value = location.hash.slice(1);
     editor.open = true;
     load(0);
   }

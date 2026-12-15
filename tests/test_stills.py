@@ -128,7 +128,7 @@ class StillArchiveTest(TestCase):
         self.assertEqual(self.post(edit)[0], 404)
 
     def test_review_saved_target_requires_current_revision_and_preserves_history(self):
-        selection = {"scene_revision":1,"scene_number":2,"conditions":["partial"]}
+        selection = {"scene_revision":1,"scene_number":2,"conditions":["partial","resting","mesh"]}
         self.assertEqual(self.post(selection)[0],409)
         for bad in ({"scene_number":True},{"scene_revision":0},{"scene_number":-1},
                     {"scene_number":9},{"box":self.selection["box"]}):
@@ -146,7 +146,7 @@ class StillArchiveTest(TestCase):
         self.assertTrue(item["has_context"])
         meta = item["provenance"]
         self.assertEqual(meta["box"],[320,90,760,360])
-        self.assertEqual(meta["conditions"],["partial"])
+        self.assertEqual(meta["conditions"],["partial","resting","mesh"])
         self.assertEqual((meta["scene_revision"],meta["scene_number"],meta["scene_assisted"]),(1,2,False))
         self.store.crops.edit(saved["id"],"Unknown",0,self.now.isoformat())
         self.assertEqual(self.post(selection)[1],{"id":saved["id"],"added":False})
@@ -214,21 +214,27 @@ class StillArchiveTest(TestCase):
         (self.root/"scene-drafts.json").write_text(json.dumps(draft))
         def get():
             return json.loads(dispatch(self.store, "GET", self.route)[2])
+        def queue():
+            return json.loads(dispatch(self.store,"GET","/api/stills?mode=drafts")[2])["items"]
+        self.assertEqual(queue(),[])
         self.assertNotIn("draft", get())
         with self.store.connect() as db:
             db.execute("CREATE TABLE dataset_roles(kind,identifier,split)")
             db.execute("INSERT INTO dataset_roles VALUES ('session',?,'train')",(session,))
             db.execute("INSERT INTO dataset_roles VALUES ('day',?,'holdout')",(day,))
         self.assertNotIn("draft", get())
+        self.assertEqual(queue(),[])
         with self.store.connect() as db:
             db.execute("UPDATE dataset_roles SET split='train' WHERE kind='day'")
         result = get()
         self.assertEqual(result["state"], "unreviewed")
         self.assertEqual(result["draft"], [[1000,1000,5000,5000]])
         self.assertFalse(self.store.crops.page())
+        self.assertEqual([i["id"] for i in queue()],[self.path.name])
         edit = {"revision":0, "state":"complete", "boxes":result["draft"], "assisted":True}
         self.assertEqual(self.post(edit)[0], 200)
         self.assertTrue(get()["assisted"])
+        self.assertEqual(queue(),[])
         self.assertNotIn("draft", get())
         self.assertEqual(self.post(edit)[0], 409)
         self.assertTrue(self.post({**edit,"revision":1,"assisted":False})[1]["assisted"])

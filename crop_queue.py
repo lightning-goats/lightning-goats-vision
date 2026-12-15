@@ -17,7 +17,7 @@ MAX_EDGE = 512
 MAX_CONTEXT = 768 * 1024
 DEFAULT_QUOTA = 256 * 1024**2
 DEFAULT_RESERVE = 10 * 1024**3
-CONDITIONS = ("near", "far", "side", "front", "shadow", "group", "partial", "feeding")
+CONDITIONS = ("near", "far", "side", "front", "shadow", "group", "partial", "feeding", "resting", "mesh")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS crops (
     id TEXT PRIMARY KEY, image BLOB NOT NULL, provenance TEXT NOT NULL,
