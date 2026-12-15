@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from dashboard import Store
 
@@ -13,6 +13,56 @@ available = all(find_spec(name) for name in ("PIL", "numpy", "onnxruntime"))
 
 @unittest.skipUnless(available, "Install detector.lock for camera sample intake tests")
 class IntakeTest(unittest.TestCase):
+    def test_active_obs_permits_one_guarded_gpu_image_newest_first(self):
+        import snapshot_review as worker
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "test.json"
+            config.write_text('{"database":"unused","channel":13}')
+            model = Mock(trace={"convolutions": {"CUDAExecutionProvider": 7}})
+            guard = Mock(initial={"free_mib": 3200}, minimum_free=2800)
+            old = Path(folder) / "old.jpg"
+            new = Path(folder) / "new.jpg"
+            for path in (old, new):
+                path.touch()
+            with patch.object(worker, "SETTINGS", config), patch.object(worker, "Store"), \
+                    patch.object(worker, "collection_allowed", return_value=True), \
+                    patch.object(worker, "obs_running", return_value=True), \
+                    patch.object(worker, "pending", return_value=[old,new]), \
+                    patch.object(worker, "SnapshotGuard", return_value=guard), \
+                    patch("detection.Detector", return_value=model) as factory, \
+                    patch.object(worker, "process", return_value={"inserted": 3, "inference_ms": 150}) as process, \
+                    patch("builtins.print"), patch.object(worker, "status") as status, \
+                    patch("sys.argv", ["snapshot_review.py","--config",str(config),"--scheduled","--limit","6"]):
+                worker.main()
+                self.assertEqual(factory.call_args.kwargs, {"backend":"cuda","snapshot_guard":guard})
+                process.assert_called_once()
+                self.assertEqual(process.call_args.args[1], new)
+                self.assertEqual(status.call_args.kwargs["sampled_vram_mib"], 400)
+
+    def test_guard_allows_hot_but_stable_cpu_and_checks_every_pass(self):
+        import snapshot_review as worker
+        stable = {"cpu_c": 96, "critical_c": 100, "throttle_total": 20}
+        gpu = {"name": "GTX 1050 Ti", "sm": "6.1", "gpu_c": 75,
+               "busy_pct": 10, "encoder_pct": 12, "free_mib": 3550}
+        with patch("host_pressure.time.sleep"), patch("host_pressure.cpu_state", return_value=stable) as cpu, \
+                patch("snapshot_review.telemetry", return_value=gpu) as read, \
+                patch("snapshot_review.collection_allowed", return_value=True), \
+                patch("pascal_probe.collection_allowed", return_value=True):
+            guard = worker.SnapshotGuard()
+            guard()
+            guard()
+            self.assertEqual(read.call_count, 2)
+            for change in ({"free_mib": 1000}, {"gpu_c": 82}, {"busy_pct": 99}, {"encoder_pct": 90}):
+                read.return_value = gpu | change
+                with self.assertRaisesRegex(worker.Deferred, "GPU"):
+                    guard()
+            cpu.return_value = stable | {"cpu_c": 99}
+            with self.assertRaisesRegex(worker.Deferred, "thermal"):
+                guard()
+            cpu.side_effect = [stable | {"throttle_total": n} for n in range(13)]
+            with self.assertRaisesRegex(worker.Deferred, "thermal"):
+                guard()
+
     def test_import_idempotent_and_queued_as_unlabelled(self):
         from PIL import Image
         from detection import Proposal

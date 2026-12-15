@@ -55,11 +55,11 @@ KERNEL = b"""
 
 def telemetry():
     raw = subprocess.check_output([
-        "nvidia-smi", "-i", "0", "--query-gpu=name,compute_cap,memory.free,temperature.gpu,utilization.gpu",
+        "nvidia-smi", "-i", "0", "--query-gpu=name,compute_cap,memory.free,temperature.gpu,utilization.gpu,utilization.encoder",
         "--format=csv,noheader,nounits"], text=True, timeout=4)
-    name, sm, free, temperature, busy = [item.strip() for item in raw.split(",")]
+    name, sm, free, temperature, busy, encoder = [item.strip() for item in raw.split(",")]
     return {"name": name, "sm": sm, "free_mib": int(free), "gpu_c": int(temperature),
-            "busy_pct": int(busy)}
+            "busy_pct": int(busy), "encoder_pct": int(encoder)}
 
 
 def check_headroom(gpu):
@@ -67,7 +67,7 @@ def check_headroom(gpu):
         raise RuntimeError("Vision disabled")
     if gpu["sm"] != "6.1" or "1050 Ti" not in gpu["name"]:
         raise RuntimeError("Expected the configured Pascal GPU")
-    if gpu["free_mib"] < 2304 or gpu["gpu_c"] >= 80 or gpu["busy_pct"] >= 40:
+    if gpu["free_mib"] < 2304 or gpu["gpu_c"] >= 80 or gpu["busy_pct"] >= 40 or gpu["encoder_pct"] >= 50:
         raise RuntimeError("Insufficient GPU headroom")
 
 

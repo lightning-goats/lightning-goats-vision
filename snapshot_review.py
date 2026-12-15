@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
 import json
+import subprocess
 from pathlib import Path
 import time
 
@@ -82,68 +83,102 @@ def pending(store, folder, channel):
     return result
 
 
+class Deferred(Exception):
+    pass
+
+
+class SnapshotGuard:
+    """Require a quiet interval and fresh GPU readings before each pass."""
+
+    def __init__(self):
+        self.initial = None
+        self.minimum_free = None
+
+    def __call__(self):
+        if not collection_allowed():
+            raise Deferred("disabled")
+        if self.initial is None:
+            reason = defer_reason(max_wait=30, quiet_seconds=3, margin=2)
+        else:
+            reason = defer_reason(max_wait=12, quiet_seconds=1, margin=2)
+        if reason:
+            raise Deferred("waiting for thermal headroom")
+        try:
+            gpu = telemetry()
+            if self.initial is None:
+                check_headroom(gpu)
+                self.initial = gpu
+                self.minimum_free = gpu["free_mib"]
+            self.minimum_free = min(self.minimum_free, gpu["free_mib"])
+            if (gpu["free_mib"] < 1024 or self.initial["free_mib"]-gpu["free_mib"] > 2048
+                    or gpu["gpu_c"] >= 80 or gpu["busy_pct"] >= 40 or gpu["encoder_pct"] >= 50):
+                raise Deferred("waiting for GPU headroom")
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            raise Deferred("waiting for GPU headroom") from error
+        if not collection_allowed():
+            raise Deferred("disabled")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     parser.add_argument("--model", type=Path, default=ROOT / "local/models/mdv6.onnx")
     parser.add_argument("--limit", type=int, default=1)
     parser.add_argument("--backend", choices=("cuda", "cpu"), default="cuda")
-    parser.add_argument("--idle-only", action="store_true",
-                        help="Defer unattended inference while OBS is running")
+    parser.add_argument("--scheduled", action="store_true", help="Publish automatic importer status")
+    parser.add_argument("--idle-only", action="store_true", help="Additionally require OBS to be closed")
     args = parser.parse_args()
     if not 1 <= args.limit <= 12:
         parser.error("Process one to twelve images at a time")
-    if args.idle_only and args.backend != "cuda":
-        parser.error("Automatic import requires the GPU")
+    automatic = args.scheduled or args.idle_only
+    if args.backend != "cuda" and (automatic or obs_running()):
+        parser.error("Automatic import and OBS sessions require CUDA")
     if not collection_allowed():
-        if args.idle_only:
-            status("disabled")
-        return
+        raise Deferred("disabled")
     if args.idle_only and obs_running():
-        status("waiting for OBS to close")
-        return
+        raise Deferred("waiting for OBS to close")
     config = json.loads(args.config.read_text())
     store = Store(ROOT / config["database"], config)
     channel = json.loads(SETTINGS.read_text())["channel"]
     paths = pending(store, FOLDER, channel)
     if not paths:
-        if args.idle_only:
+        if automatic:
             status("queue empty")
         return
+    guard = SnapshotGuard() if args.backend == "cuda" else None
     detector = None
-    for path in paths[:args.limit]:
-        if args.idle_only:
-            cause = defer_reason()
-            if cause or obs_running():
-                status("waiting for thermal headroom" if cause else "waiting for OBS to close")
-                break
-            try:
-                check_headroom(telemetry())
-            except (RuntimeError, OSError):
-                status("waiting for GPU headroom")
-                break
+    for index, path in enumerate(reversed(paths)):
+        if index >= args.limit or (index and obs_running()):
+            break
         if not path.is_file():
             continue
         if detector is None:
             from detection import Detector
-            detector = Detector(args.model, backend=args.backend)
+            detector = Detector(args.model, backend=args.backend, snapshot_guard=guard)
         if not collection_allowed() or (args.idle_only and obs_running()):
-            if args.idle_only:
-                status("paused")
-            break
+            raise Deferred("paused")
         report = process(store, path, detector, threshold=0.40)
         print(json.dumps(report), flush=True)
-        if args.idle_only:
+        if automatic:
             status("processed", inference_ms=report["inference_ms"], inserted=report["inserted"],
-                   cuda_convolutions=detector.trace["convolutions"]["CUDAExecutionProvider"])
+                   cuda_convolutions=detector.trace["convolutions"]["CUDAExecutionProvider"],
+                   sampled_vram_mib=guard.initial["free_mib"]-guard.minimum_free)
+        if obs_running():
+            break
 
 
 if __name__ == "__main__":
     import sys
 
+    automatic = "--scheduled" in sys.argv or "--idle-only" in sys.argv
     try:
         main()
+    except Deferred as error:
+        if automatic:
+            status(str(error))
+        else:
+            raise SystemExit(str(error))
     except Exception:
-        if "--idle-only" in sys.argv:
+        if automatic:
             status("import failed")
         raise

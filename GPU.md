@@ -3,7 +3,7 @@
 Detection defaults to CUDA. A missing CUDA provider or failed provider
 initialization stops the run. The unattended importer rejects CPU mode.
 The archived recording and foreground still commands accept an explicit
-`--backend cpu` for comparison. JPEG capture, review and dashboard replay
+`--backend cpu` for comparison when OBS is closed. JPEG capture, review and dashboard replay
 do not require the detector runtime.
 
 ## Driver smoke test
@@ -86,3 +86,38 @@ and vendor package terms, including the [CUDA Toolkit license](https://docs.nvid
 and [cuDNN agreement](https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html)
 before any redistribution. This repository distributes no vendor binaries.
 No change to the system driver or host toolkit is needed for this setup.
+
+## GPU use during a broadcast
+
+The operator requested CUDA during streams. OBS process detection now
+limits the automatic importer to one stored image per run. No CPU
+detector is allowed during an OBS session. Loading, decoding, resizing,
+filtering and database writes still need CPU time. ONNX can place
+individual support operators on the CPU. The first forward pass must
+show actual convolution operations on CUDA or the image is rejected.
+
+The importer checks for three quiet seconds over at most 30 seconds
+before session creation, then one quiet second over at most 12 seconds
+before each full or tiled pass. Quiet means no new core or package
+throttle counts and temperature below the reported CPU limit by more
+than 2 °C. This accommodates the observed hot host without treating a
+high average CPU temperature alone as a reason to stop GPU work.
+Capture has its own [more conservative conditions](CAMERA.md).
+
+The initial headroom check requires 2304 MiB free. Subsequent passes
+stop below 1024 MiB free or over 2048 MiB sampled growth. GPU temperature
+must be below 80 °C, GPU utilization below 40% and encoder utilization
+below 50%. These provisional deferral thresholds are independent of the
+release criteria. They cannot establish broadcast stability. Logs
+distinguish a deferral from a failed inference. Guard waits are included
+in the importer's reported image duration. Use the separate offline
+benchmark for latency.
+
+The dashboard reads process presence and recent output markers in the
+matching Snap OBS log. It shows the time of the last known event in Dell
+local time. An open process, a successful connection message or a lack
+of new log entries cannot establish uninterrupted streaming.
+
+Run `local/gpu-env/bin/python check_gpu_libraries.py --smoke` under a
+resource-limited scope to additionally verify a 60-value sigmoid graph
+against a numeric reference and its CUDA execution trace.

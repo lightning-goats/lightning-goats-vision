@@ -85,12 +85,13 @@ def create_session(weights, backend, profile_prefix=None):
 
 
 class Detector:
-    def __init__(self, path, *, backend="cuda", profile_prefix=None):
+    def __init__(self, path, *, backend="cuda", profile_prefix=None, snapshot_guard=None):
         weights = Path(path).read_bytes()
         self.checksum = sha256(weights).hexdigest()
         if self.checksum not in (OPEN_IMAGES, MEGADETECTOR):
             raise ValueError("Expected a pinned model from the M2 guide")
         self.backend = backend
+        self.snapshot_guard = snapshot_guard
         self.check_enabled()
         self.trace = None
         self.workspace = None
@@ -110,8 +111,10 @@ class Detector:
     def check_enabled(self):
         if not collection_allowed():
             raise RuntimeError("Vision disabled")
-        if self.backend == "cuda" and obs_running():
-            raise RuntimeError("CUDA detector deferred while OBS is running")
+        if obs_running() and (self.backend != "cuda" or self.snapshot_guard is None):
+            raise RuntimeError("OBS is running. Only guarded CUDA still detection is allowed")
+        if self.snapshot_guard is not None:
+            self.snapshot_guard()
 
     def decode(self, prediction, threshold):
         if self.checksum == MEGADETECTOR:

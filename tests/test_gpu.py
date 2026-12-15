@@ -36,8 +36,12 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(signature(Detector).parameters["backend"].default, "cuda")
         with patch("detection.obs_running", return_value=True), patch("detection.collection_allowed", return_value=True):
             with self.assertRaisesRegex(RuntimeError, "OBS"):
-                Detector.check_enabled(SimpleNamespace(backend="cuda"))
-            Detector.check_enabled(SimpleNamespace(backend="cpu"))
+                Detector.check_enabled(SimpleNamespace(backend="cuda", snapshot_guard=None))
+            with self.assertRaisesRegex(RuntimeError, "OBS"):
+                Detector.check_enabled(SimpleNamespace(backend="cpu", snapshot_guard=None))
+            guard = Mock()
+            Detector.check_enabled(SimpleNamespace(backend="cuda", snapshot_guard=guard))
+            guard.assert_called_once()
 
     def test_reference_inference_and_disagreement(self):
         manifest, embeddings, _ = fixture()

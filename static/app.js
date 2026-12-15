@@ -457,6 +457,7 @@ async function loadSummary() {
   }
 }
 
+let throttleCount;
 async function loadCamera() {
   const status = byId("camera-status");
   const storage = byId("camera-storage");
@@ -466,11 +467,18 @@ async function loadCamera() {
   try {
     const {data} = await get("/api/camera", {signal: AbortSignal.timeout(2500)});
     const inference = data.inference;
+    byId("obs-status").textContent = [
+      data.obs?.running ? "OBS process running" : "OBS process not detected",
+      data.obs?.output && "Last output marker · " + data.obs.output,
+      data.obs?.event_time && data.obs.event_time + " Dell time",
+      data.obs?.reconnects != null && data.obs.reconnects + " reconnect attempts logged",
+    ].filter(Boolean).join(" · ");
     byId("inference-state").textContent = [
       "Saved image detection · CUDA default", inference?.stale && "Stale",
       inference?.state ?? "awaiting status",
       inference?.cuda_convolutions && `${inference.cuda_convolutions} CUDA convolutions verified on first pass`,
-      inference?.inference_ms && `${inference.inference_ms} ms per tiled image`,
+      inference?.inference_ms && `${inference.inference_ms} ms including guard waits`,
+      inference?.sampled_vram_mib != null && `${inference.sampled_vram_mib} MiB sampled VRAM increase`,
       inference?.updated && new Date(inference.updated).toLocaleString(),
     ].filter(Boolean).join(" · ");
     byId("control-state").textContent = (
@@ -480,6 +488,11 @@ async function loadCamera() {
     byId("cpu-status").textContent = data.cpu
       ? `Dell CPU package ${data.cpu.cpu_c} °C · sampled ${new Date().toLocaleTimeString()}`
       : "CPU temperature unavailable";
+    if (data.cpu?.throttle_total != null && throttleCount != null) {
+      byId("cpu-status").textContent += data.cpu.throttle_total > throttleCount
+        ? " · Throttling recorded since last reading" : " · No new throttle counts since last reading";
+    }
+    throttleCount = data.cpu?.throttle_total;
     still.hidden = data.state !== "received" || !data.preview;
     if (still.hidden) {
       image.removeAttribute("src");
@@ -511,6 +524,7 @@ async function loadCamera() {
     byId("control-state").textContent = "Stale · control state unavailable";
     byId("inference-state").textContent = "Stale · inference state unavailable";
     byId("cpu-status").textContent = "CPU reading stale";
+    byId("obs-status").textContent = "OBS state unavailable";
     status.textContent = "Stale · capture status unavailable";
   }
 }

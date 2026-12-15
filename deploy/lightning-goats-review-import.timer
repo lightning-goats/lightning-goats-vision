@@ -1,9 +1,9 @@
 [Unit]
-Description=Check stored INSTAR snapshots for idle-time review every 15 minutes
+Description=Check saved INSTAR snapshots for guarded GPU review every ten minutes
 
 [Timer]
-OnActiveSec=15min
-OnUnitInactiveSec=15min
+OnActiveSec=10min
+OnUnitInactiveSec=10min
 AccuracySec=30s
 
 [Install]

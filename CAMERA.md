@@ -79,12 +79,14 @@ An early timer event within ten minutes of a successful receipt runs
 expiry and skips the request. The foreground command deliberately makes
 one request immediately if collection is permitted.
 
-The separate review importer checks every 15 minutes. It defers when
-OBS is running, checks thermal headroom before each image and processes
-at most six pending files per batch. It uses the isolated GPU environment
+The separate review importer checks every ten minutes. It takes the newest
+pending image first. With OBS running, it processes one saved image per
+invocation on the GPU. With OBS closed, it can process up to six.
+The importer uses the isolated GPU environment
 and verifies CUDA convolution events in the first pass. Failure leaves
 the image pending for a later attempt. See **Roadmap and operations** for
-the timestamped importer state. It crops each proposal and its
+the timestamped importer state. The [GPU guide](GPU.md) lists resource
+checks. It crops each proposal and its
 surroundings from exactly the same JPEG, with no identity suggestion.
 The capture timestamp is the Dell receipt time. The camera's own exposure
 time is unknown. Each still is independent. No track ID is carried across

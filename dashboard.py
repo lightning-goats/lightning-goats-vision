@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
-from host_pressure import cpu_state
+from host_pressure import broadcast_state, cpu_state
 import snapshot_archive
 import vision_control
 
@@ -46,7 +46,7 @@ def inference_status(path):
             raise ValueError("Invalid importer state")
         return {"backend": "cuda", "state": record["state"], "updated": record["updated"],
                 "stale": not 0 <= (datetime.now(UTC) - when).total_seconds() <= 1200,
-                **{key: record[key] for key in ("inference_ms", "inserted", "cuda_convolutions")
+                **{key: record[key] for key in ("inference_ms", "inserted", "cuda_convolutions", "sampled_vram_mib")
                    if type(record.get(key)) is int}}
     except (OSError, ValueError, TypeError, KeyError):
         return {"backend": "cuda", "state": "unavailable"}
@@ -252,6 +252,7 @@ def dispatch(store, method, target, body=b"", tick=0):
     if method == "GET" and path == "/api/camera":
         control = vision_control.state()
         return json_response(200, camera_status(store.path.parent / "instar-status.json") | {
+            "obs": broadcast_state(),
             "inference": inference_status(store.path.parent / "inference-status.json"),
             "cpu": cpu_state(), "collection": control["mode"], "control_updated": control["updated"]})
     if method == "GET" and path == "/api/camera/preview":

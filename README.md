@@ -12,7 +12,8 @@ with Ctrl+C. Run the hardware-free tests with
 The dashboard and synthetic replay use the Python standard library and
 were tested with CPython 3.14.4. The [camera collector](CAMERA.md)
 and [offline detector](M2.md) use isolated environments. The detector
-defaults to [CUDA](GPU.md) and pauses during OBS sessions. Copy
+defaults to [CUDA](GPU.md). Only guarded GPU processing of saved
+stills is permitted while OBS runs. Copy
 `config.example.json` to `config.json` for local settings and start with
 `python3 dashboard.py --config config.json`. The dashboard persists synthetic
 and recorded reviews in SQLite. Keep local data under `local/`.
