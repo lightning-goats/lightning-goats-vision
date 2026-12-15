@@ -1,0 +1,98 @@
+"""Explore possible clipping at tile boundaries on saved training predictions only."""
+
+import argparse
+from collections import Counter
+from contextlib import closing
+import json
+from pathlib import Path
+import sqlite3
+
+from detector_audit import match
+from recognition import digest
+from regions import iou
+from scene_audit import scores
+from snapshot_archive import training_scene
+
+
+def expand(boxes, extras, size):
+    """Replace only uniquely contained edge fragments. Never use annotations for selection."""
+    w,h = size
+    def crosses(box,other):
+        x,y,r,b = box
+        a,c,d,e = other
+        common = max(0,min(r,d)-max(a,x))*max(0,min(b,e)-max(c,y))
+        if common < .90*(r-x)*(b-y) or (d-a)*(e-c)<1.5*(r-x)*(b-y):
+            return False
+        # detection.views starts the second tile at one third of each dimension.
+        return (abs(x-w//3)<=2 and a<x-2 or abs(y-h//3)<=2 and c<y-2 or
+                abs(r-(w-w//3))<=2 and d>r+2 or abs(b-(h-h//3))<=2 and e>b+2)
+    result = []
+    for p in boxes:
+        candidates = [q for q in extras if crosses(p["box"],q["box"]) and
+                      all(iou(q["box"],other["box"])<.10 and not crosses(other["box"],q["box"])
+                          for other in boxes if other is not p)]
+        result.append(candidates[0] if len(candidates)==1 else p)
+    return result
+
+
+def audit(db, drafts=None):
+    if drafts is None:
+        records = (json.loads(raw) for raw, in db.execute("""
+            SELECT record FROM scene_reviews JOIN
+            (SELECT session,MAX(revision) AS revision FROM scene_reviews GROUP BY session)
+            USING(session,revision) JOIN dataset_roles ON kind='session'
+            AND identifier=session AND split='train' ORDER BY session"""))
+    else:
+        records = drafts
+    groups = {}
+    seen = set()
+    for record in records:
+        key = record["source"]
+        if key in seen:
+            raise ValueError("Duplicate receipt")
+        seen.add(key)
+        if (record["state"] not in ("complete","empty") or
+                (drafts is None and record.get("kind")!="operator scene review") or
+                not training_scene(db,dict(session=key,received=record["received"]),record)):
+            continue
+        row = db.execute("SELECT report FROM snapshot_runs WHERE checksum=?",(key,)).fetchone()
+        if not row:
+            continue
+        report = json.loads(row[0])
+        comparison = report.get("comparison") or {}
+        if (report.get("received")!=record["received"] or report.get("threshold")!=.40 or
+                comparison.get("threshold")!=.30 or comparison.get("truncated") is not False or
+                not isinstance(report.get("detections"),list) or len(report["detections"])!=report["proposals"]):
+            continue
+        group = (report["detector"],report["backend"],report["channel"])
+        counts,versions = groups.setdefault(group,(Counter(),[]))
+        targets,base = record["targets"],report["detections"]
+        extra = comparison["extra"]
+        candidate = expand(base,extra,record["frame_size"])
+        versions.append(digest([record,base,extra]))
+        counts["frames"] += 1
+        counts["targets"] += len(targets)
+        counts["replacements"] += sum(x is not y for x,y in zip(base,candidate))
+        before = set(match(targets,base))
+        for label,boxes in (("original",base),("expanded",candidate),("all",base+extra)):
+            hits = set(match(targets,boxes))
+            counts[label+"_hits"] += len(hits)
+            counts[label+"_gained"] += len(hits-before)
+            counts[label+"_lost"] += len(before-hits)
+            for metric,value in scores(targets,boxes).items():
+                if metric in ("unmatched","possible_merges","disjoint_predictions"):
+                    counts[label+"_"+metric] += value
+    return dict(scope="operator" if drafts is None else "provisional",runs=[
+        dict(detector=k[0],backend=k[1],channel=k[2],version=digest(sorted(v)),**c)
+        for k,(c,v) in groups.items()])
+
+
+if __name__=="__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provisional",type=Path)
+    parser.add_argument("--config",type=Path,default=Path("config.json"))
+    args = parser.parse_args()
+    path = Path(json.loads(args.config.read_text())["database"]).resolve()
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
+        db.execute("BEGIN")
+        print(json.dumps(audit(db,json.loads(args.provisional.read_text()) if args.provisional else None),indent=2))
