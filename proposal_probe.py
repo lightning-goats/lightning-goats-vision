@@ -81,8 +81,26 @@ def score_bands(targets, proposals):
             "unmatched_weak": len(unused)-duplicates}
 
 
-def run(db, records, *, bands=False):
+PEN = (128, 0, 896, 720)
+
+
+def animal_frame(detector, image, targets, region):
+    """Score in original coordinates including all goats outside the selected view."""
+    x,y,r,b = region
+    if not 0 <= x < r <= image.width or not 0 <= y < b <= image.height:
+        raise ValueError("Invalid view")
+    predictions = []
+    for p in detector.detect(image.crop(region), threshold=.20):
+        left,top,right,bottom = p.box
+        predictions.append({"box":(left+x,top+y,right+x,bottom+y), "score":p.score})
+    contained = sum(x <= a and y <= c and d <= r and e <= b for a,c,d,e in targets)
+    return {"region":region, "contained":contained, "predictions":predictions,
+            "forward_ms":detector.forward_ms, **score_bands(targets, predictions)}
+
+
+def run(db, records, *, bands=False, pen=False):
     from profile_trial import available
+    bands = bands or pen
     guard = SnapshotGuard()
     def check():
         available()
@@ -119,10 +137,9 @@ def run(db, records, *, bands=False):
                 if bands and detector.checksum != MEGADETECTOR:
                     raise ValueError("Expected the pinned MegaDetector model")
             if bands:
-                predictions = [{"box":p.box, "score":p.score}
-                               for p in detector.detect(image.convert("RGB"), threshold=.20)]
-                frames.append({"source":session, "forward_ms":detector.forward_ms,
-                               "predictions":predictions, **score_bands(record["targets"], predictions)})
+                region = PEN if pen else (0,0,*image.size)
+                frames.append({"source":session, **animal_frame(detector, image.convert("RGB"),
+                                                                record["targets"], region)})
                 continue
             proposals = candidates(detector, image.convert("RGB"))
         frames.append({"source": session, "forward_ms": detector.forward_ms,
@@ -137,7 +154,8 @@ if __name__ == "__main__":
     parser.add_argument("annotations", type=Path)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     parser.add_argument("--bands", action="store_true", help="Compare full-view MegaDetector 0.20 and 0.40")
+    parser.add_argument("--pen", action="store_true", help="Run paired thresholds on a fixed enlarged pen view")
     args = parser.parse_args()
     db_path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(db_path.as_uri()+"?mode=ro", uri=True)) as db:
-        print(json.dumps(run(db, json.loads(args.annotations.read_text()), bands=args.bands)))
+        print(json.dumps(run(db, json.loads(args.annotations.read_text()), bands=args.bands, pen=args.pen)))

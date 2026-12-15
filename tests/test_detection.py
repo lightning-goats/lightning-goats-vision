@@ -7,6 +7,21 @@ available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onn
 
 @unittest.skipUnless(available, "Install detector.lock for offline detector tests")
 class DetectionTest(unittest.TestCase):
+    def test_single_view_preserves_original_coordinates_and_counts_outside_miss(self):
+        from PIL import Image
+        from unittest.mock import Mock
+        from proposal_probe import animal_frame, Proposal
+        detector = Mock(forward_ms=[50])
+        detector.detect.return_value = [Proposal((10,10,60,60),.7)]
+        result = animal_frame(detector, Image.new("RGB",(300,200)),
+                              [(110,30,160,80),(0,0,50,50)], (100,20,200,120))
+        self.assertEqual(detector.detect.call_count,1)
+        self.assertEqual(detector.detect.call_args.args[0].size,(100,100))
+        self.assertEqual(result["contained"],1)
+        self.assertEqual(result["strong"]["hits"],1)
+        self.assertEqual(result["strong"]["misses"],1)
+        self.assertEqual(result["predictions"][0]["box"],(110,30,160,80))
+
     def test_extra_boxes_keep_strong_matches_and_count_duplicates(self):
         from proposal_probe import score_bands
         a,b,c = [(x,0,x+50,50) for x in (0,60,120)]
