@@ -40,7 +40,7 @@ details { margin-top:12px; }
 .workspace { display:grid; gap:24px; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-items:start; }
 .subject { border-radius:10px; background:#111a16; display:grid; place-items:center; min-height:270px; overflow:hidden; }
 #review-image { width:auto; max-height:410px; object-fit:contain; }
-#context-image { max-width:100%; margin:12px auto; display:block; }
+#context-image, #camera-image { max-width:100%; margin:12px auto; display:block; }
 #labels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
 #labels button { text-align:left; padding-inline:14px; }
 #labels button:nth-child(-n+5) { background:#344e3b; border-color:#69896c; }

@@ -1,4 +1,6 @@
 from email.message import Message
+from datetime import UTC, datetime, timedelta
+import json
 from hashlib import sha256
 from importlib.util import find_spec
 from io import BytesIO
@@ -9,7 +11,7 @@ import time
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 
-from dashboard import Store
+from dashboard import Store, dispatch
 from recognition_demo import png
 
 
@@ -43,7 +45,8 @@ class SnapshotTest(TestCase):
         self.client.request.assert_called_once()
         self.assertEqual(self.client.request.call_args.args, ("GET", "/snap.cgi?chn=13"))
         self.assertTrue(capture(self.config, b"mock-password", self.folder)["duplicate"])
-        self.assertEqual(len(list(self.folder.iterdir())), 1)
+        self.assertEqual(len(list(self.folder.glob("instar-*.jpg"))), 1)
+        self.assertTrue((self.folder / "latest-preview.jpg").exists())
 
     def test_invalid_input_never_saved(self):
         from instar import capture, Unavailable
@@ -56,6 +59,28 @@ class SnapshotTest(TestCase):
         with self.assertRaises(Unavailable):
             capture(self.config, b"x", self.folder)
         self.assertFalse(list(self.folder.iterdir()))
+
+    def test_dashboard_only_serves_the_matching_fresh_preview(self):
+        from instar import capture
+        store = Store(self.folder / "test.sqlite3")
+        folder = self.folder / "recordings" / "instar"
+        result = capture(self.config, b"mock-password", folder)
+        status = self.folder / "instar-status.json"
+        result.update(state="received", password="mock-password", host="example")
+        status.write_text(json.dumps(result))
+        code, _, summary = dispatch(store, "GET", "/api/camera")
+        self.assertEqual(code, 200)
+        self.assertNotIn(b"password", summary)
+        self.assertNotIn(b"host", summary)
+        url = "/api/camera/preview"
+        self.assertEqual(dispatch(store, "GET", url)[:2], (200, "image/jpeg"))
+        self.assertEqual(dispatch(store, "POST", url)[0], 404)
+        result["received_utc"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+        status.write_text(json.dumps(result))
+        self.assertEqual(dispatch(store, "GET", url)[0], 404)
+        result.update(received_utc=datetime.now(UTC).isoformat(), preview="wrong")
+        status.write_text(json.dumps(result))
+        self.assertEqual(dispatch(store, "GET", url)[0], 404)
 
     def test_cleanup_preserves_unmanaged_files_and_stops_before_quota(self):
         from instar import capture, remaining_space, Unavailable
@@ -92,3 +117,18 @@ class QueueRetentionTest(TestCase):
             for crop in (b, c, d):
                 self.assertIsNotNone(store.crops.review(crop))
                 self.assertIsNotNone(store.crops.image(crop, context=True))
+
+class CaptureThermalTest(TestCase):
+    @patch("host_pressure.time.sleep")
+    def test_skip_hot_system_and_require_recovery(self, sleep):
+        from host_pressure import defer_reason
+        cool = {"cpu_c": 80, "critical_c": 100, "throttle_total": 0}
+        hot = cool | {"cpu_c": 96}
+        with patch("host_pressure.cpu_state", return_value=hot):
+            self.assertEqual(defer_reason(), "CPU near thermal limit")
+        with patch("host_pressure.cpu_state", return_value=None):
+            self.assertEqual(defer_reason(), "CPU temperature unavailable")
+        with patch("host_pressure.cpu_state", side_effect=[hot] + [cool] * 6):
+            self.assertIsNone(defer_reason(max_wait=6))
+        with patch("host_pressure.cpu_state", side_effect=[cool] * 5 + [cool | {"throttle_total": 1}]):
+            self.assertEqual(defer_reason(), "CPU throttling detected")

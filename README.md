@@ -5,11 +5,12 @@ http://127.0.0.1:8790/ on the Dell after the server prints its URL. Stop it
 with Ctrl+C. Run the hardware-free tests with
 `python3 -m unittest discover -s tests -v`.
 
-The initial implementation uses the Python standard library to support an
-offline setup. It was tested with CPython 3.14.4. Copy
+The dashboard and synthetic replay use the Python standard library and
+were tested with CPython 3.14.4. The [camera collector](CAMERA.md)
+and [offline detector](M2.md) use an isolated environment. Copy
 `config.example.json` to `config.json` for local settings and start with
 `python3 dashboard.py --config config.json`. The dashboard persists synthetic
-reviews in SQLite. Keep local data under `local/`.
+and recorded reviews in SQLite. Keep local data under `local/`.
 
 ## Laptop access
 
@@ -26,7 +27,8 @@ port and add it to the Dell configuration's `browser_ports` along with the
 Dell port, then restart the dashboard. Verify preview updates, save a
 synthetic label, reopen the tunnel and confirm its revision persists.
 Open two tabs at the same revision and confirm a stale edit reports a
-conflict. Laptop verification remains pending.
+conflict. Direct LAN access was confirmed on the development laptop.
+The correction, conflict and reconnect checks still need laptop verification.
 
 ## Broadcast baseline
 
@@ -57,7 +59,7 @@ Start or stop it with `systemctl --user start` or
 `systemctl --user stop` followed by the unit name. The unit runs from
 this checkout, with a 25% CPU quota, 160 MiB memory limit and bounded
 restart attempts. [Unit file](deploy/lightning-goats-vision-dashboard.service). Starting or stopping it only affects the synthetic
-dashboard.
+dashboard. The two camera timers have independent [stop and recovery commands](CAMERA.md).
 
 ### Direct access on a private LAN
 
@@ -106,7 +108,8 @@ Collection defaults to 256 MiB of image payloads and a 10 GiB free disk
 reserve. Set `crop_quota_bytes` and `reserve_bytes` in local configuration
 to adjust. Imports at the limit fail without evicting reviewed samples.
 The recording sampler filters nearby frames and SQLite rejects identical
-crop bytes. Age-based retention remains pending.
+crop bytes. The [camera collector](CAMERA.md) handles age-based cleanup
+of raw stills and untouched camera proposals.
 
 Open **Review track segment** for a chronological strip. Select the first
 crop after a change of animal and choose **Split before selected crop**.

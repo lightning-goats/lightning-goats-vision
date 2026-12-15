@@ -146,7 +146,7 @@ class CropQueue:
             return [review_fields(row) for row in db.execute(
                 "SELECT id, provenance, label, revision, updated FROM crops WHERE "
                 + " AND ".join(filters) +
-                " ORDER BY json_extract(provenance, '$.source'), rowid LIMIT 50 OFFSET ?",
+                " ORDER BY json_extract(provenance, '$.source'), label IS NOT NULL, rowid LIMIT 50 OFFSET ?",
                 [*values, offset])]
 
     def review(self, crop_id):

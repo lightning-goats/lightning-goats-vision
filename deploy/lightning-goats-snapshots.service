@@ -10,6 +10,6 @@ ExecStart=%h/lightning-goats-vision/.venv/bin/python instar.py --scheduled
 Nice=15
 CPUQuota=25%
 MemoryMax=160M
-TimeoutStartSec=20
+TimeoutStartSec=65
 NoNewPrivileges=yes
 UMask=0077

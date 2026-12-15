@@ -20,6 +20,7 @@ import time
 from PIL import Image
 from dashboard import Store
 from crop_queue import DEFAULT_RESERVE
+from host_pressure import defer_reason
 
 
 ROOT = Path(__file__).resolve().parent
@@ -28,6 +29,7 @@ PASSWORD = Path.home() / ".config" / "lightning-goats-vision" / "instar-password
 FOLDER = ROOT / "local" / "recordings" / "instar"
 STATUS = ROOT / "local" / "instar-status.json"
 MAX_JPEG = 8 * 1024**2
+MAX_PREVIEW = 512 * 1024
 SNAPSHOT = re.compile(r"instar-(\d{8}T\d{12}Z)-(11|12|13)-([a-f0-9]{64})\.jpg")
 PRIVATE_LANS = tuple(IPv4Network(cidr) for cidr in ("192.168.0.0/16", "172.16.0.0/12", "10.0.0.0/8"))
 
@@ -104,6 +106,9 @@ def remaining_space(folder, config):
     if any(type(limit) is not int or limit <= 0 for limit in (quota, reserve, max_age)):
         raise Unavailable("Invalid collection limits")
     cutoff = time.time() - max_age * 86400
+    preview = folder / "latest-preview.jpg"
+    if preview.is_file() and not preview.is_symlink() and preview.stat().st_mtime < cutoff:
+        preview.unlink()
     total = 0
     for path in folder.glob("instar-*.jpg"):
         if not SNAPSHOT.fullmatch(path.name) or path.is_symlink() or not path.is_file():
@@ -119,7 +124,7 @@ def remaining_space(folder, config):
 
 def capture(config, password, folder):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if remaining_space(folder, config) < MAX_JPEG:
+    if remaining_space(folder, config) < MAX_JPEG + MAX_PREVIEW:
         raise Unavailable("Snapshot quota or disk reserve reached")
     before = time.monotonic()
     data, (width, height) = fetch(config, password)
@@ -128,13 +133,21 @@ def capture(config, password, folder):
     checksum = sha256(data).hexdigest()
     existing = next(folder.glob(f"instar-*-{checksum}.jpg"), None)
     if existing is None:
-        if remaining_space(folder, config) < len(data):
+        if remaining_space(folder, config) < len(data) + MAX_PREVIEW:
             raise Unavailable("Snapshot quota or disk reserve reached")
         stamp = received.strftime("%Y%m%dT%H%M%S%fZ")
         save(folder / f"instar-{stamp}-{config['channel']}-{checksum}.jpg", data)
+    with Image.open(BytesIO(data), formats=["JPEG"]) as image:
+        image.thumbnail((960, 540), Image.Resampling.BILINEAR)
+        preview = BytesIO()
+        image.convert("RGB").save(preview, "JPEG", quality=78)
+        thumbnail = preview.getvalue()
+        if len(thumbnail) > MAX_PREVIEW:
+            raise Unavailable("Preview exceeds storage limit")
+        save(folder / "latest-preview.jpg", thumbnail)
     return {"channel": config["channel"], "width": width, "height": height,
             "received_utc": received.isoformat(), "elapsed_ms": elapsed_ms, "bytes": len(data),
-            "duplicate": existing is not None}
+            "preview": sha256(thumbnail).hexdigest(), "duplicate": existing is not None}
 
 
 def main():
@@ -170,7 +183,19 @@ def main():
         password = PASSWORD.read_bytes()
         if not password or len(password) > 1024:
             raise Unavailable("Invalid password file")
+        if args.scheduled:
+            cause = defer_reason(max_wait=45)
+            if cause:
+                status.update(state="deferred", reason=cause)
+                save(STATUS, json.dumps(status).encode())
+                print(json.dumps(status))
+                return
         status.update(capture(config, password, FOLDER))
+        managed = [path.stat().st_size for path in FOLDER.glob("instar-*.jpg")
+                   if SNAPSHOT.fullmatch(path.name) and not path.is_symlink()]
+        status.update(snapshot_count=len(managed), used_bytes=sum(managed),
+                      quota_bytes=config.get("snapshot_quota_bytes", 512 * 1024**2),
+                      days=config.get("snapshot_days", 7))
         status["state"] = "received"
     except Unavailable as error:
         status["reason"] = str(error)

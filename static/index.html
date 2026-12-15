@@ -55,7 +55,12 @@
 <p id="dataset-status" role="status"></p><div id="progress"></div><p id="storage"></p></section>
 <section id="replay"><h2>Replay preview <span class="badge">SIMULATION</span></h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>
 <section id="operations"><h2>Roadmap and operations</h2><ul id="roadmap"></ul><p id="next"></p></section>
-<section id="broadcast"><h2>Broadcast health</h2><ul id="health"></ul></section>
+<section id="broadcast"><h2>Broadcast health</h2>
+<h3>INSTAR snapshots</h3><p id="camera-status" role="status">Checking capture status…</p>
+<p id="camera-storage"></p>
+<details id="camera-still" hidden><summary>View latest camera snapshot</summary>
+<img id="camera-image" alt="Latest still from the pen camera"></details>
+<h3>OBS baseline</h3><p id="cpu-status"></p><ul id="health"></ul></section>
 <section id="experiments-view"><h2>Experiments</h2><ul id="experiments"></ul><article id="experiment"></article>
 <div id="comparison" hidden>
 <h3>Compare recognition runs</h3>

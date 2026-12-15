@@ -1,0 +1,120 @@
+# INSTAR snapshot collection
+
+The Dell takes a single JPEG on a ten-minute user timer. Camera access is
+a GET to `/snap.cgi?chn=N` on the configured private IPv4 address. Only
+channels 11, 12 and 13 are accepted. The collector sends HTTP Basic
+authorization in a header and does not follow redirects. The password is
+kept in a user-only file outside the checkout. Plain HTTP sends Basic
+credentials without encryption. For HTTPS, enter the camera's configured
+web port and a certificate hostname that validates for that camera.
+The TCP connection still goes to the selected local IP.
+
+[INSTAR IN-9408 streaming and snapshot paths](https://wiki.instar.com/en/Outdoor_Cameras/IN-9408_WQHD/Video_Streaming/) ·
+[INSTAR web access encryption](https://wiki.instar.com/en/Web_User_Interface/1440p_Series/Network/IP_Configuration/)
+
+## Measured profile comparison
+
+One JPEG was sampled per channel using the existing settings. The views
+were taken at different instants. The platform, tires and shed lined up
+visually. The figures describe those stills and exclude any RTSP or OBS
+synchronization claim.
+
+| Channel | Dimensions | Size | Fetch and decode | Animal proposals at 0.40, tiled |
+| --- | --- | ---: | ---: | ---: |
+| 11 | 2560 × 1440 | 392 KiB | 473 ms | 3 |
+| 12 | 1920 × 1080 | 244 KiB | 267 ms | 3 |
+| 13 | 1280 × 720 | 122 KiB | 208 ms | 3 |
+
+Channel 13 kept all three visible goats at the smallest tested size.
+The higher threshold removes the oversized false proposals observed at
+0.20. This choice is provisional and needs further checks in low light,
+crowded scenes and at the far end. At the observed size, 144 captures
+per day would consume about 17 MiB per day before cleanup. Actual JPEG
+size depends on the scene.
+
+## Set up or recover
+
+Install the [detector environment](M2.md) first. From the checkout on
+the Dell, put the following fields into `local/instar.json`, using the
+actual LAN address, web protocol, channel and account. The sample address
+is a placeholder. The example uses the default HTTP port. For certificate
+validation on HTTPS, add `certificate_hostname` when the certificate uses
+a DNS name.
+
+```json
+{
+  "host": "192.168.1.100",
+  "port": 80,
+  "channel": 13,
+  "user": "camera-user",
+  "protocol": "http",
+  "snapshot_days": 7,
+  "snapshot_quota_bytes": 536870912,
+  "unreviewed_days": 7
+}
+```
+
+Enter the password from an interactive terminal on the Dell, including
+over SSH. Authentication refusal pauses scheduled requests until the
+password file is updated. Test one request before installing the timers.
+The units expect a checkout under `~/lightning-goats-vision`.
+
+```sh
+python3 camera_password.py
+.venv/bin/python instar.py
+mkdir -p ~/.config/systemd/user
+install -m 0644 deploy/lightning-goats-snapshots.* deploy/lightning-goats-review-import.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now lightning-goats-snapshots.timer lightning-goats-review-import.timer
+systemctl --user list-timers 'lightning-goats-*'
+```
+
+The timers run in the Dell user manager. Scheduled snapshot requests
+wait up to 45 seconds for five seconds of readings with no CPU throttle
+counter increase and temperature more than 8 °C below the host's critical
+threshold. Missing readings or sustained pressure defer that capture.
+After the service exits, the next opportunity is ten minutes later.
+The foreground command deliberately makes one request immediately.
+
+The separate review importer checks every 15 minutes. It defers when
+OBS is running, checks thermal headroom before each image and processes
+at most six pending files per batch. It crops each proposal and its
+surroundings from exactly the same JPEG, with no identity suggestion.
+The capture timestamp is the Dell receipt time. The camera's own exposure
+time is unknown. Each still is independent. No track ID is carried across
+the ten-minute gap. It uses the [MegaDetector weights and license](M2.md).
+
+## Storage and status
+
+- Inspect **Broadcast health → INSTAR snapshots** on the operator dashboard.
+  A single replaceable JPEG preview is served on demand for a fresh
+  matching receipt. It expires from view after 20 minutes. Raw camera
+  files remain on the Dell under `local/recordings/instar/`.
+- The collector removes its own checksum-matching originals after seven
+  days and reclaims the SQLite pages of unattended camera crops after
+  seven days in the queue. It keeps edited samples, label history, saved
+  track splits and reviewed contexts. Original operator recordings and
+  manual imports are outside this cleanup. SQLite may reuse released pages
+  on the next insert without shrinking the database file.
+- The default caps are 512 MiB of raw stills and 256 MiB of crop and
+  context payloads. The default disk reserve is 10 GiB. Adjust
+  `reserve_bytes` and `crop_quota_bytes` in the private dashboard
+  configuration. At the limits, collection stops before spending the
+  reserve. Review archived data before raising limits.
+- Run `.venv/bin/python instar.py --prune` to perform one cleanup pass
+  without contacting the camera. The collector expires up to 16
+  unreviewed crops per pass, bounding the size of a cleanup transaction.
+
+Inspect the user logs or stop collection and pending imports from the Dell.
+
+```sh
+journalctl --user -u lightning-goats-snapshots.service -u lightning-goats-review-import.service -n 30
+systemctl --user disable --now lightning-goats-snapshots.timer lightning-goats-review-import.timer
+systemctl --user stop lightning-goats-snapshots.service lightning-goats-review-import.service
+```
+
+The independent dashboard remains available for reviewing saved data.
+Resume by enabling the timers again. For full service removal, delete
+the four matching unit files from the user unit directory and reload the
+user manager. The account password file is
+`~/.config/lightning-goats-vision/instar-password`.

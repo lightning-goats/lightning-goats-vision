@@ -1,0 +1,16 @@
+[Unit]
+Description=Queue local snapshot crops outside OBS sessions
+ConditionPathExists=%h/lightning-goats-vision/local/instar.json
+ConditionPathExists=%h/lightning-goats-vision/local/models/mdv6.onnx
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/lightning-goats-vision
+ExecStart=%h/lightning-goats-vision/.venv/bin/python snapshot_review.py --idle-only --limit 6
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+Nice=15
+CPUQuota=50%
+MemoryMax=640M
+TimeoutStartSec=150
+NoNewPrivileges=yes
+UMask=0077

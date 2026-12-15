@@ -10,7 +10,8 @@ let selectedCrop = "";
 let queueOffset = 0;
 let queueRequest = 0;
 const reviewPath = () => selectedCrop ? "/api/crops/" + selectedCrop : "/api/review";
-let lastFrame = 0;
+let lastFrame = -Infinity;
+let disconnected = false;
 let currentTracks = [];
 let positions = new Map();
 
@@ -35,6 +36,7 @@ function render() {
   context.clearRect(0, 0, preview.width, preview.height);
   if (performance.now() - lastFrame > 850) {
     positions.clear();
+    if (Number.isFinite(lastFrame)) markDisconnected();
     byId("preview-status").textContent = "Stale · waiting for replay";
   } else {
     const next = new Map();
@@ -59,19 +61,33 @@ function render() {
   requestAnimationFrame(render);
 }
 
-async function poll() {
-  try {
-    const {data} = await get("/api/preview", {signal: AbortSignal.timeout(700)});
+function markDisconnected() {
+  lastFrame = -Infinity;
+  disconnected = true;
+  reviewRequest++;
+  review = undefined;
+  byId("review-status").textContent = "Stale · waiting for the Dell to reconnect";
+  controls();
+}
+
+function streamPreview() {
+  const events = new EventSource("/api/events");
+  events.onerror = markDisconnected;
+  events.onmessage = (event) => {
+    const data = JSON.parse(event.data);
     currentTracks = data.tracks;
     lastFrame = performance.now();
     const reasons = [...new Set(currentTracks.map((track) => track.reason).filter(Boolean))];
     byId("preview-status").textContent = data.status === "replay"
       ? `Replay frame ${data.tick} · ${reasons.join(", ") || "all five visible"}`
       : `Simulated ${data.status} · preview cleared`;
-  } catch {
-    lastFrame = 0;
-  }
-  setTimeout(poll, 200);
+    if (disconnected && !saving && !loadingQueue) {
+      disconnected = false;
+      loadQueue(queueOffset, true);
+      loadSummary();
+      loadCamera();
+    }
+  };
 }
 
 const filters = ["queue-source", "queue-filter", "queue-identity", "queue-score"];
@@ -86,7 +102,7 @@ let thumbnailsReady = false;
 
 function controls() {
   const busy = saving || loadingQueue;
-  const canEdit = !busy && review && imageReady;
+  const canEdit = !busy && !disconnected && review && imageReady;
   for (const id of filters) byId(id).disabled = busy;
   queue.disabled = busy || !queue.length;
   byId("queue-next").disabled = busy || !hasNextPage;
@@ -114,10 +130,12 @@ function describeReview(prefix) {
   }
   byId("context").hidden = !review.has_context;
   if (meta) {
-    byId("crop-source").textContent = (meta.source === "synthetic" ? "Synthetic" : "Recording") +
-      " · Track " + meta.track;
+    const type = meta.source === "synthetic" ? "Synthetic" : "Recording";
+    byId("crop-source").textContent = meta.origin === "instar-snapshot"
+      ? "INSTAR · Channel " + meta.channel + " · Crop " + meta.track : type + " · Track " + meta.track;
     const details = [new Date(meta.captured_utc).toLocaleString()];
     if (meta.timestamp_basis === "estimated") details.push("Time estimated");
+    if (meta.timestamp_basis === "received") details.push("Dell receipt time");
     if (Number.isFinite(meta.score)) details.push(`${meta.category} score ${meta.score.toFixed(2)}`);
     byId("crop-time").textContent = details.join(" · ");
   }
@@ -198,7 +216,8 @@ function selectCrop() {
 function optionTitle(item) {
   const meta = item.provenance;
   const source = meta.source === "synthetic" ? "Synthetic" : "Recording";
-  const time = new Date(meta.captured_utc).toLocaleTimeString();
+  const time = new Date(meta.captured_utc).toLocaleString();
+  if (meta.origin === "instar-snapshot") return `INSTAR · ${time} · Crop ${meta.track} · ${item.label ?? "Unreviewed"}`;
   return `${source} · ${time} · Track ${meta.track} · ${item.label ?? "Unreviewed"}`;
 }
 
@@ -243,7 +262,7 @@ async function loadQueue(offset = 0, preserve = false) {
 }
 
 async function save(label, action = "label") {
-  if (!review || !imageReady || saving || loadingQueue) return;
+  if (disconnected || !review || !imageReady || saving || loadingQueue) return;
   saving = true;
   controls();
   byId("review-status").textContent = action === "undo" ? "Undoing last edit…" : `Saving ${label}…`;
@@ -314,7 +333,7 @@ async function loadSegment(message = "") {
 }
 
 async function changeSegment(action) {
-  if (!segment || saving || loadingQueue || !thumbnailsReady) return;
+  if (disconnected || !segment || saving || loadingQueue || !thumbnailsReady) return;
   saving = true;
   controls();
   byId("track-state").textContent = "Saving segment…";
@@ -371,6 +390,51 @@ async function loadSummary() {
   }
 }
 
+async function loadCamera() {
+  const status = byId("camera-status");
+  const storage = byId("camera-storage");
+  const still = byId("camera-still");
+  const image = byId("camera-image");
+  storage.textContent = "";
+  try {
+    const {data} = await get("/api/camera", {signal: AbortSignal.timeout(2500)});
+    byId("cpu-status").textContent = data.cpu
+      ? `Dell CPU package ${data.cpu.cpu_c} °C · sampled ${new Date().toLocaleTimeString()}`
+      : "CPU temperature unavailable";
+    still.hidden = data.state !== "received" || !data.preview;
+    if (still.hidden) {
+      image.removeAttribute("src");
+      still.open = false;
+    } else if (image.dataset.version !== data.preview) {
+      image.dataset.version = data.preview;
+      image.removeAttribute("src");
+      if (still.open) image.src = "/api/camera/preview";
+    }
+    if (!data.received_utc) {
+      status.textContent = ["Capture " + data.state, data.reason].filter(Boolean).join(" · ");
+      return;
+    }
+    const date = new Date(data.received_utc).toLocaleString();
+    const prefix = data.state === "stale" ? "Stale · " : "";
+    status.textContent = prefix + `Channel ${data.channel} · ${data.width} × ${data.height} · ${data.elapsed_ms} ms · received ${date}`;
+    if (data.quota_bytes) {
+      const used = (data.used_bytes / 2**20).toFixed(1);
+      storage.textContent = `${data.snapshot_count} snapshots · ${used} / ${data.quota_bytes / 2**20} MiB · ${data.days}-day retention`;
+    }
+  } catch {
+    still.hidden = true;
+    still.open = false;
+    image.removeAttribute("src");
+    byId("cpu-status").textContent = "CPU reading stale";
+    status.textContent = "Stale · capture status unavailable";
+  }
+}
+
+byId("camera-still").addEventListener("toggle", () => {
+  const image = byId("camera-image");
+  if (byId("camera-still").open && !image.hasAttribute("src")) image.src = "/api/camera/preview";
+});
+
 for (const id of filters) byId(id).addEventListener("change", () => loadQueue());
 byId("queue-prev").addEventListener("click", () => loadQueue(Math.max(0, queueOffset - 50)));
 byId("queue-next").addEventListener("click", () => loadQueue(queueOffset + 50));
@@ -408,7 +472,7 @@ document.addEventListener("keydown", (event) => {
   if (label) save(label);
   if (event.key === "ArrowRight") byId("skip").click();
 });
-window.addEventListener("online", () => { if (!saving) loadQueue(queueOffset, true); });
+window.addEventListener("offline", markDisconnected);
 
 function append(id, tag, value) {
   const element = document.createElement(tag);
@@ -514,6 +578,13 @@ async function showExperiment() {
 window.addEventListener("hashchange", showExperiment);
 loadProject().catch(() => { byId("summary").textContent = "Project record unavailable"; });
 loadSummary();
+loadCamera();
+setInterval(() => {
+  if (!document.hidden) {
+    loadSummary();
+    loadCamera();
+  }
+}, 60000);
 loadQueue();
-poll();
+streamPreview();
 render();

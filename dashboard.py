@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
+from host_pressure import cpu_state
 
 ROOT = Path(__file__).resolve().parent
 NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
@@ -28,6 +29,25 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
 
 def utc_now():
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def camera_status(path):
+    if not path.exists():
+        return {"state": "unavailable"}
+    try:
+        record = json.loads(path.read_text())
+        if record["state"] == "deferred":
+            return {"state": "deferred", "reason": record["reason"], "updated": record["updated"]}
+        if record["state"] != "received":
+            return {"state": record["state"], "updated": record["updated"]}
+        public_fields = ("channel", "width", "height", "received_utc", "elapsed_ms", "preview",
+                         "snapshot_count", "used_bytes", "quota_bytes", "days")
+        received = datetime.fromisoformat(record["received_utc"])
+        age = (datetime.now(UTC) - received).total_seconds()
+        return {"state": "received" if 0 <= age <= 1200 else "stale",
+                **{field: record[field] for field in public_fields if field in record}}
+    except (OSError, TypeError, ValueError, KeyError):
+        return {"state": "unavailable"}
 
 
 def fixture_frame(tick):
@@ -178,6 +198,20 @@ class Store:
 def dispatch(store, method, target, body=b"", tick=0):
     url = urlsplit(target)
     path = url.path
+    if method == "GET" and path == "/api/camera":
+        return json_response(200, camera_status(store.path.parent / "instar-status.json") | {"cpu": cpu_state()})
+    if method == "GET" and path == "/api/camera/preview":
+        folder = store.path.parent
+        capture = camera_status(folder / "instar-status.json")
+        if capture.get("state") == "received" and capture.get("preview"):
+            try:
+                with (folder / "recordings/instar/latest-preview.jpg").open("rb") as image:
+                    data = image.read(512 * 1024 + 1)
+                if len(data) <= 512 * 1024 and sha256(data).hexdigest() == capture["preview"]:
+                    return 200, "image/jpeg", data
+            except OSError:
+                pass
+        return json_response(404, {"error": "Fresh snapshot unavailable"})
     if method == "GET" and path == "/api/dataset":
         return json_response(200, store.crops.summary(
             NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
@@ -303,6 +337,26 @@ def main():
     lan_host = f"{lan_address}:{port}"
 
     class Handler(BaseHTTPRequestHandler):
+        def stream_replay(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.connection.settimeout(3)
+            try:
+                self.wfile.write(b"retry: 1500\n\n")
+                while True:
+                    elapsed = time.monotonic() - started
+                    tick = int(elapsed * 5)
+                    frame = replay(tick)
+                    frame["generated_ms"] = round(time.time() * 1000)
+                    self.wfile.write(b"data: " + json.dumps(frame).encode() + b"\n\n")
+                    self.wfile.flush()
+                    time.sleep(max(0, started + (tick + 1) / 5 - time.monotonic()))
+            except (ConnectionError, TimeoutError):
+                return
+
         def respond(self):
             peer = IPv4Address(self.client_address[0])
             host = self.headers.get("Host")
@@ -314,6 +368,9 @@ def main():
                 allowed = peer in lan_network and host == lan_host
             if not allowed or (origin and origin != f"http://{host}"):
                 self.send_error(403)
+                return
+            if self.command == "GET" and self.path == "/api/events":
+                self.stream_replay()
                 return
             try:
                 size = int(self.headers.get("Content-Length", "0"))
@@ -331,7 +388,7 @@ def main():
                 self.rfile.read(size), int((time.monotonic() - started) * 5),
             )
             self.send_response(status)
-            self.send_header("Content-Type", f"{mime}; charset=utf-8" if mime != "image/png" else mime)
+            self.send_header("Content-Type", mime if mime.startswith("image/") else f"{mime}; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
