@@ -9,6 +9,7 @@ from broadcast_window import latest, window, public_stats
 from dashboard import Store, dispatch
 from obs_stats import identify, publish, read, sample, READS
 from obs_experiment import paired
+from obs_geometry import geometry, layer
 
 
 def fixture():
@@ -21,6 +22,23 @@ def fixture():
 
 
 class ObserveTest(TestCase):
+    def test_preview_geometry_filters_private_fields_and_rejects_unmeasured_transforms(self):
+        transform = dict(sourceWidth=1920, sourceHeight=1080, width=1920, height=1080,
+                         positionX=0, positionY=0, scaleX=1, scaleY=1, rotation=0, alignment=5,
+                         cropLeft=0, cropRight=0, cropTop=0, cropBottom=0, boundsType="OBS_BOUNDS_NONE")
+        item = dict(sceneItemTransform=transform, sceneItemEnabled=True,
+                    inputKind="ffmpeg_source", sourceName="private")
+        self.assertIsNone(layer(item | {"sceneItemEnabled": False}))
+        video = layer(item)
+        self.assertNotIn("private", json.dumps(video))
+        report = dict(canvas=[1920, 1080], output=[1920, 1080], layers=[video])
+        self.assertEqual(geometry(report)["crop"], [0, 0, 1, 1])
+        for change in ({"scaleX": -1}, {"rotation": 90}, {"cropRight": 1}, {"positionX": 20}):
+            with self.assertRaises(ValueError):
+                geometry(report | {"layers": [video | change]})
+        with self.assertRaises(ValueError):
+            geometry(report | {"layers": [video, video]})
+
     def test_matched_windows_reject_overlap_and_discontinuity_in_gap(self):
         start = datetime.now(UTC)
         rows = []
@@ -109,4 +127,3 @@ class ObserveTest(TestCase):
             self.assertEqual(public_stats(file)["state"], "unavailable")
             file.write_bytes(b" " * 5000)
             self.assertEqual(public_stats(file)["state"], "unavailable")
-

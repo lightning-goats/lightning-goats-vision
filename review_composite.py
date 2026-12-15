@@ -74,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
     parser.add_argument("--config", type=Path, default=ROOT / "config.example.json")
+    parser.add_argument("--geometry", type=Path, default=ROOT / "overlay_geometry.example.json")
     parser.add_argument("--offset", type=float, required=True)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
@@ -85,7 +86,7 @@ def main():
         tracks = reviewed_tracks(store.crops.export()["samples"], session, args.offset, frame.size)
     except (KeyError, ValueError) as exc:
         parser.error(str(exc))
-    geometry = json.loads((ROOT / "overlay_geometry.example.json").read_text())
+    geometry = json.loads(args.geometry.read_text())
     folder = ROOT / "local" / "composites"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = folder / f"{session[:12]}-{args.offset:.3f}.html"
