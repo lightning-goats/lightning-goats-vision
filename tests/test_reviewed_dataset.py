@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from crop_similarity import Signature
 from dashboard import Store, training_summary
+from model_registry import select, status
 from recognition import run
 from recognition_demo import png
 from reviewed_dataset import backup, extract, snapshot
@@ -14,7 +15,7 @@ from training_jobs import Jobs
 def fixture_features(data):
     # Distinct patterns for the synthetic solid-color PNGs used in stdlib tests.
     from hashlib import sha256
-    return [len(data), 1], Signature(int.from_bytes(sha256(data).digest()[:8],"big"), b"abc", 1.5)
+    return [len(data), 1] + [0] * 382, Signature(int.from_bytes(sha256(data).digest()[:8],"big"), b"abc", 1.5)
 
 
 class ReviewedDatasetTest(unittest.TestCase):
@@ -73,6 +74,19 @@ class ReviewedDatasetTest(unittest.TestCase):
             self.assertNotIn(held, [call.args[0] for call in reader.call_args_list])
         report = self.store.experiments(jobs.get(key)["experiment"])
         self.assertEqual(report["recognition"]["split"], "validation")
+        checksum = report["recognition"]["model_sha256"]
+        with self.store.connect() as db:
+            with self.assertRaises(ValueError):
+                select(db, jobs.root, 0, key, "0"*64)
+            self.assertEqual(status(db)["generation"], 0)
+            chosen = select(db, jobs.root, 0, key, checksum)
+            self.assertEqual(chosen["model_sha256"], checksum)
+            self.assertEqual(chosen["config"], config)
+            path = jobs.root / "inputs" / (key + ".json")
+            path.write_text(path.read_text().replace("Nova", "Cosmo"))
+            with self.assertRaises(ValueError):
+                select(db, jobs.root, 1, key, checksum)
+            self.assertEqual(status(db), chosen)
         self.assertEqual(training_summary(jobs.root)["completed"], 1)
         with self.assertRaises(ValueError):
             jobs.control(key, "resume")
