@@ -687,6 +687,51 @@ async function loadSummary() {
   }
 }
 
+function showObservation(data) {
+  const state = byId("budget-state");
+  const host = byId("budget-host");
+  host.textContent = "";
+  byId("budget-pairs").replaceChildren();
+  if (!data.observed) {
+    state.textContent = "Recording · " + data.state;
+    return;
+  }
+  const counts = row => ["rendering_lag","encoding_lag","network_drops"].map(key => {
+    const v = row.metrics[key];
+    return v.count + "/" + v.total;
+  }).join(" · ");
+  const thermal = row => row.throttle_intervals === null ? "unavailable" :
+    row.throttle_intervals + "/" + row.intervals;
+  const total = data.observed;
+  state.textContent = (data.state==="recent" ? "Recent samples" : "Historical samples") +
+    " · " + new Date(data.start).toLocaleString() + " to " + new Date(data.end).toLocaleString() +
+    " · " + total.duration_s.toFixed(1) + " seconds · rendering lag, encoding lag and network drops in order · " +
+    counts(total);
+  host.textContent = "Peak CPU " + total.peak_cpu_c + " °C · peak GPU " + total.peak_gpu_c +
+    " °C · minimum free GPU memory " + total.min_free_mib + " MiB · CPU throttle counters rose in " +
+    thermal(total) + " intervals · " + data.activations.snapshots + " capture starts observed · " +
+    data.activations["review-import"] + " import starts observed · " + data.pairs.length + " matched pairs";
+  for (const pair of data.pairs.slice().reverse()) {
+    const pp = key => pair.change_pp[key].toFixed(3);
+    append("budget-pairs","li",(pair.stage==="snapshots" ? "Capture" : "Import") +
+      " · " + new Date(pair.start).toLocaleTimeString() + " · idle " + pair.before.duration_s.toFixed(1) +
+      " s · " + counts(pair.before) + " · worker window " + pair.during.duration_s.toFixed(1) +
+      " s · " + counts(pair.during) + " · rendering and encoding lag change " +
+      pp("rendering_lag") + " and " + pp("encoding_lag") + " percentage points · " +
+      (pair.lag_target_met ? "within 0.1 point lag limit" : "lag limit exceeded") +
+      " · throttle intervals " + thermal(pair.before) + " → " + thermal(pair.during));
+  }
+}
+
+async function loadObservation() {
+  if (document.hidden) return;
+  try {
+    showObservation((await get("/api/observation", {signal: AbortSignal.timeout(4000)})).data);
+  } catch {
+    showObservation({state:"unavailable"});
+  }
+}
+
 let throttleCount;
 async function loadBroadcast() {
   const notice = byId("obs-measurement");
@@ -990,6 +1035,8 @@ loadProject().catch(() => { byId("summary").textContent = "Project record unavai
 loadSummary();
 loadCamera();
 loadBroadcast();
+loadObservation();
+setInterval(loadObservation, 30000);
 setInterval(() => { if (!document.hidden) loadBroadcast(); }, 10000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {

@@ -94,6 +94,24 @@ def check(folder):
                 request(base+"/url", "POST", {"url":app+"/"})
                 ready = f"el('queue-item').value === '{crop}' && !el('labels').children[1].disabled"
                 wait_for(lambda: js("return "+ready), "Synthetic crop not ready")
+                js("""
+                  const counts = {rendering_lag:{count:0,total:1800},encoding_lag:{count:0,total:1800},
+                    network_drops:{count:2,total:1800}};
+                  const row = {duration_s:60,metrics:counts,intervals:12,throttle_intervals:5,
+                    peak_cpu_c:97,peak_gpu_c:73,min_free_mib:3400};
+                  showObservation({start:new Date(),end:new Date(),state:'historical',observed:row,
+                    activations:{snapshots:0,'review-import':1},pairs:[{stage:'review-import',
+                    start:new Date(),before:row,during:row,lag_target_met:true,
+                    change_pp:{rendering_lag:0,encoding_lag:0}}]});
+                """)
+                if not js("""return el('budget-state').textContent.includes('Historical samples') &&
+                    el('budget-pairs').textContent.includes('2/1800') &&
+                    el('budget-host').textContent.includes('5/12')"""):
+                    raise RuntimeError("Incorrect historical budget display")
+                js("showObservation({state:'invalid or interrupted'})")
+                if not js("return !el('budget-pairs').children.length && !el('budget-host').textContent"):
+                    raise RuntimeError("Stale budget readings remained after interruption")
+                print("Historical service comparison cleared on interruption.")
                 js("el('labels').children[1].click()")
                 if server.wait(timeout=10) != 73:
                     raise RuntimeError("Fault was not injected after commit")

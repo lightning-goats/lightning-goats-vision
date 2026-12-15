@@ -1,0 +1,83 @@
+from datetime import datetime,UTC,timedelta
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from budget_report import analyze,latest_report,LIMIT
+from dashboard import Store,dispatch
+
+
+def recording(count=60):
+    start = datetime.now(UTC)-timedelta(seconds=5*(count-1))
+    return [dict(utc=(start+timedelta(seconds=5*i)).isoformat(),tick=i,
+                 obs_start=["private"],settings_id="private",active=True,reconnecting=False,
+                 duration_ms=i*5000,rendering_missed=2 if i>=18 else 0,rendering_total=150*i,
+                 encoding_skipped=1 if i>=45 else 0,encoding_total=150*i,
+                 network_dropped=3 if i>=48 else 0,network_total=150*i,
+                 cpu=dict(cpu_c=84,throttle_total=i//2),gpu=dict(gpu_c=74,free_mib=3520),
+                 snapshots="activating" if i==15 else "inactive",
+                 **{"review-import":"activating" if 45<=i<50 else "inactive"})
+            for i in range(count)]
+
+
+class BudgetTest(unittest.TestCase):
+    def test_counts_nonoverlapping_pairs_and_limits(self):
+        result = analyze(recording())
+        self.assertNotIn("private",json.dumps(result))
+        self.assertEqual(result["observed"]["metrics"]["network_drops"],dict(count=3,total=8850))
+        self.assertEqual(result["observed"]["throttle_intervals"],29)
+        first,second = result["pairs"]
+        self.assertEqual(first["stage"],"snapshots")
+        self.assertFalse(first["lag_target_met"])
+        self.assertAlmostEqual(first["change_pp"]["rendering_lag"],100*2/1800)
+        self.assertEqual(second["stage"],"review-import")
+        self.assertTrue(second["lag_target_met"])
+        self.assertEqual(second["before"]["metrics"]["rendering_lag"]["count"],0)
+        self.assertEqual(second["during"]["metrics"]["network_drops"]["count"],3)
+
+    def test_rejects_gaps_resets_and_reconnects(self):
+        for change in (dict(tick=12),dict(settings_id="new"),dict(obs_start=[]),
+                       dict(reconnecting=True),dict(cpu=dict(cpu_c=85,throttle_total=0)),
+                       dict(gpu=dict(gpu_c=float("nan"),free_mib=35))):
+            rows = recording()
+            rows[31].update(change)
+            with self.assertRaises(ValueError):
+                analyze(rows)
+
+    def test_incomplete_mixed_repeated_and_overlapping_windows(self):
+        for tick,worker in ((10,"snapshots"),(17,"review-import"),(18,"snapshots"),(26,"snapshots")):
+            rows = recording(30)
+            rows[tick][worker]="activating"
+            self.assertFalse(analyze(rows)["pairs"])
+        self.assertFalse(analyze(recording(25))["pairs"])
+        rows = recording(51)
+        for i,row in enumerate(rows):
+            row["review-import"]="activating" if i==37 else "inactive"
+        self.assertEqual(len(analyze(rows)["pairs"]),1)
+
+    def test_dashboard_recent_historical_invalid_and_partial_lines(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = Store(root/"demo.sqlite3")
+            url = "/api/observation"
+            def read():
+                return json.loads(dispatch(store,"GET",url)[2])
+            self.assertEqual(read()["state"],"unavailable")
+            self.assertNotEqual(dispatch(store,"POST",url)[0],200)
+            path = root/"obs-window-20261215T215614Z.jsonl"
+            rows = recording()
+            lines = [json.dumps(r)+"\n" for r in rows]
+            path.write_text(lines[0])
+            self.assertEqual(read()["state"],"insufficient samples")
+            path.write_text("".join(lines)+"{")
+            self.assertEqual(read()["state"],"recent")
+            path.write_text("".join(lines[:-6]))
+            self.assertEqual(read()["state"],"historical")
+            path.write_text("".join(lines)+"{\n")
+            self.assertEqual(read()["state"],"invalid or interrupted")
+            path.write_bytes(b" "*(LIMIT+1))
+            self.assertEqual(latest_report(root)["state"],"invalid or interrupted")
+            path.unlink()
+            path.symlink_to(store.path)
+            self.assertEqual(read()["state"],"invalid or interrupted")
