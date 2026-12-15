@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-15T19:13:07+00:00",
-  "summary": "GPU inference verified at 1 Hz · no boxes in first live trial · public labels disabled",
+  "updated": "2026-12-15T19:16:07+00:00",
+  "summary": "Two private GPU trials · two confirmed missed goats · public labels disabled",
   "roadmap": [
     "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
     "M1 · 30 live CUDA passes at 1 Hz, p95 age 248 ms from decode. Zero OBS frame errors over 900 frames. Sustained load and wall power remain open.",
     "M2 · Latest export has 28 labelled training samples. Two resting animals still missed. Early timer activation now skips repeat GPU work while OBS is open.",
     "M3 · Dell validation queue, pause, resume and cancel tested on isolated fixtures. Both reviewed days are training only. No independent validation results yet.",
-    "M4 · Motion tracking eliminated two track changes in the simulated straight crossing. Two changes remained on reversal and ten in the crowd. Scripted overconfidence caused 600 ms of wrong display. Real clips pending.",
+    "M4 · Synthetic straight crossing passed. The live tracker received no boxes at 1 Hz. Two goats were missed behind mesh on the inspected frame. Real associations remain unverified.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
     "M6 · Persistent disable rehearsed in isolation. No approved identity model. Thermal pressure, multi-day shadow measurements, operator approval and live rollback remain open.",
     "M7 · Optional integration deferred until the overlay is stable."
@@ -16,8 +16,8 @@
     "Measured · 340 s with one scheduled still. CPU 80–100 °C. Throttle counters rose in 48 of 68 intervals, including 41 of 55 before the capture service started.",
     "Measured · OBS process unchanged, 780 MiB resident. GPU memory 350 MiB, temperature 73–75 °C.",
     "Measured · Normal broadcast with idle workers, one still capture and one GPU import each showed zero rendering lag, encoding lag and network drops over separate 60 s windows. Sustained operation remains unverified.",
-    "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified.",
+    "Measured · Two private CUDA runs at 1 Hz. Zero OBS frame errors. Throttle counters rose in 14/15 intervals in both runs versus 7/15 and 9/15 during baseline. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Compare two detection thresholds on identical live frames, then check anonymous motion associations."
+  "next": "Evaluate a rear-pen crop against full-view detection on saved frames. Continue independent-day collection."
 }
