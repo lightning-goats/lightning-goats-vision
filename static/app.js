@@ -139,6 +139,8 @@ function describeReview(prefix) {
     if (meta.timestamp_basis === "received") details.push("Dell receipt time");
     if (Number.isFinite(meta.score)) details.push(`${meta.category} score ${meta.score.toFixed(2)}`);
     if (meta.proposal) details.push(meta.proposal);
+    if (meta.scene_revision) details.push("Scene revision " + meta.scene_revision +
+      " · Box " + meta.scene_number + (meta.scene_assisted ? " · Draft-assisted" : ""));
     if (meta.conditions?.length) details.push(meta.conditions.join(", "));
     byId("crop-time").textContent = details.join(" · ");
     if (meta.context_box && meta.box) {

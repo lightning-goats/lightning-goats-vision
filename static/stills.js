@@ -46,7 +46,16 @@
         dirty = true;
         reset();
       };
-      boxList.append(remove);
+      const group = document.createElement("span");
+      if (scene.state === "complete" && !dirty) {
+        const reviewTarget = document.createElement("button");
+        reviewTarget.textContent = "Review goat " + (index + 1);
+        reviewTarget.disabled = locked || !!box;
+        reviewTarget.onclick = () => openTarget({scene_revision: scene.revision, scene_number: index + 1});
+        group.append(reviewTarget);
+      }
+      group.append(remove);
+      boxList.append(group);
     }
     byId("scene-add").disabled = locked || !box || scene.boxes.length >= 8;
     byId("scene-undo").disabled = locked || !scene.boxes.length;
@@ -186,8 +195,12 @@
     buttons();
   });
   canvas.addEventListener("lostpointercapture", () => { if (drag) reset(); });
-  byId("still-add").addEventListener("click", async () => {
-    if (busy || !box || !source || drag) return;
+  byId("still-add").addEventListener("click", () => {
+    if (box) openTarget({box: normalized()});
+  });
+
+  async function openTarget(target) {
+    if (busy || !source || drag) return;
     if (saving || loadingQueue || disconnected) {
       message.textContent = "Wait for Dataset review to reconnect or finish saving.";
       return;
@@ -199,7 +212,7 @@
       const response = await fetch(endpoint(), {
         method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
-          box: box.map((n, i) => Math.round(n * 10000 / (i % 2 ? canvas.height : canvas.width))),
+          ...target,
           conditions: [...conditions.querySelectorAll(":checked")].map(input => input.value),
         }), signal: AbortSignal.timeout(5000),
       });
@@ -218,7 +231,7 @@
       busy = false;
       buttons();
     }
-  });
+  }
 
   editor.addEventListener("toggle", draw);
   byId("scene-draft").onclick = () => {

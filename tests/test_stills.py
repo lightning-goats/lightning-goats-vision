@@ -127,6 +127,38 @@ class StillArchiveTest(TestCase):
         self.route = "/api/stills/" + self.frame(self.now-timedelta(days=8)).name + "/scene"
         self.assertEqual(self.post(edit)[0], 404)
 
+    def test_review_saved_target_requires_current_revision_and_preserves_history(self):
+        selection = {"scene_revision":1,"scene_number":2,"conditions":["partial"]}
+        self.assertEqual(self.post(selection)[0],409)
+        for bad in ({"scene_number":True},{"scene_revision":0},{"scene_number":-1},
+                    {"scene_number":9},{"box":self.selection["box"]}):
+            self.assertEqual(self.post(selection | bad)[0],400)
+        def save(edit):
+            return dispatch(self.store,"POST",self.route+"/scene",json.dumps(edit).encode())[0]
+        boxes = [[0,0,1500,1000],[4000,2000,9500,8000]]
+        self.assertEqual(save({"revision":0,"state":"complete","boxes":boxes}),200)
+        self.assertFalse(self.store.crops.page())
+        code, saved = self.post(selection)
+        self.assertEqual(code,200)
+        self.assertTrue(saved["added"])
+        item = self.store.crops.review(saved["id"])
+        self.assertIsNone(item["label"])
+        self.assertTrue(item["has_context"])
+        meta = item["provenance"]
+        self.assertEqual(meta["box"],[320,90,760,360])
+        self.assertEqual(meta["conditions"],["partial"])
+        self.assertEqual((meta["scene_revision"],meta["scene_number"],meta["scene_assisted"]),(1,2,False))
+        self.store.crops.edit(saved["id"],"Unknown",0,self.now.isoformat())
+        self.assertEqual(self.post(selection)[1],{"id":saved["id"],"added":False})
+        self.assertEqual(save({"revision":1,"state":"complete","boxes":boxes[::-1]}),200)
+        self.assertEqual(self.post(selection)[0],409)
+        self.assertEqual(save({"revision":2,"state":"unreviewed","boxes":[]}),200)
+        self.assertEqual(self.post(selection | {"scene_revision":3})[0],409)
+        self.assertEqual(len(self.store.crops.page()),1)
+        self.assertEqual(self.store.crops.review(saved["id"])["label"],"Unknown")
+        self.path.unlink()
+        self.assertEqual(self.post(selection)[0],404)
+
     def test_misses_only_include_matching_unreviewed_training_receipts(self):
         from zoneinfo import ZoneInfo
         from reviewed_dataset import ensure_roles, freeze_receipt

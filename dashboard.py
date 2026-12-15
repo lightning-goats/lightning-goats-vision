@@ -264,9 +264,12 @@ def dispatch(store, method, target, body=b"", tick=0):
             if method == "GET":
                 return 200, "image/jpeg", snapshot_archive.review_image(store, name)
             selection = json.loads(body)
-            if not isinstance(selection, dict) or set(selection) - {"box", "conditions"}:
+            if not isinstance(selection, dict) or set(selection) - {"conditions"} not in (
+                    {"box"}, {"scene_revision", "scene_number"}):
                 raise ValueError("Invalid crop request")
             return json_response(200, snapshot_archive.review_image(store, name, selection))
+        except snapshot_archive.SceneChanged:
+            return json_response(409, {"error":"Scene changed. Reload before choosing a saved box."})
         except ImportError:
             return json_response(503, {"error": "Install Pillow for archived image review"})
         except OSError:

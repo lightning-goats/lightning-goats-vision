@@ -58,6 +58,28 @@ def listing(root, offset, include=None):
             "previous": max(0, offset - PAGE_SIZE)}
 
 
+class SceneChanged(ValueError):
+    pass
+
+
+def saved_target(store, info, size, selection):
+    """Resolve a numbered target from the current saved revision under the still request lock."""
+    revision, number = selection["scene_revision"], selection["scene_number"]
+    if type(revision) is not int or revision < 1 or type(number) is not int or not 1 <= number <= 8:
+        raise ValueError("Invalid saved target")
+    with store.connect() as db:
+        exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_reviews'").fetchone()
+        row = exists and db.execute("""SELECT record FROM scene_reviews WHERE session=?
+            ORDER BY revision DESC LIMIT 1""",(info["session"],)).fetchone()
+    record = json.loads(row[0]) if row else {}
+    if (record.get("revision") != revision or record.get("state") != "complete"
+            or record["source"] != info["session"] or record["received"] != info["received"]
+            or record["frame_size"] != list(size) or number > len(record["targets"])):
+        raise SceneChanged
+    return tuple(record["targets"][number-1]), {
+        "scene_revision":revision, "scene_number":number, "scene_assisted":record.get("assisted",False)}
+
+
 def review_image(store, filename, selection=None, *, proposed=False):
     """A selection is a rectangle in ten-thousandths of the uncropped image."""
     from PIL import Image
@@ -84,11 +106,15 @@ def review_image(store, filename, selection=None, *, proposed=False):
                 raise ValueError("Oversized preview")
             return result.getvalue()
 
-        rect = selection["box"]
-        if (not isinstance(rect, list) or len(rect) != 4 or
-                any(type(n) is not int or not 0 <= n <= 10000 for n in rect)):
-            raise ValueError("Invalid box")
-        box = tuple(round(n * edge / 10000) for n, edge in zip(rect, image.size * 2))
+        provenance = {}
+        if "scene_revision" in selection:
+            box, provenance = saved_target(store, info, image.size, selection)
+        else:
+            rect = selection["box"]
+            if (not isinstance(rect, list) or len(rect) != 4 or
+                    any(type(n) is not int or not 0 <= n <= 10000 for n in rect)):
+                raise ValueError("Invalid box")
+            box = tuple(round(n * edge / 10000) for n, edge in zip(rect, image.size * 2))
         if min(box[2] - box[0], box[3] - box[1]) < 12:
             raise ValueError("Select at least twelve source pixels per side")
         crop_box = padded_box(box, image.size, 0.08)
@@ -98,7 +124,7 @@ def review_image(store, filename, selection=None, *, proposed=False):
             "captured_utc": info["received"], "timestamp_basis": "received",
             "session": info["session"], "track": "manual-" + sha256(str(box).encode()).hexdigest()[:10],
             "frame_size": image.size, "box": box, "crop_box": crop_box, "context_box": surroundings,
-            "conditions": selection.get("conditions", []),
+            "conditions": selection.get("conditions", []), **provenance,
         }
         if proposed:
             meta.update(origin="instar-snapshot", proposal="visual inspection",
