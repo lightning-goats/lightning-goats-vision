@@ -3462,5 +3462,41 @@
     "result": "No replacements on reviewed scenes, 25/55 hits at both cutoffs. The broader cutoff added one unmatched box. On the motivating draft, a 0.928 prediction ended at the tile edge. A 0.397 alternative raised overlap from 0.392 to 0.899. Draft hits rose from one to two. 188 tests passed in both environments. Archive 9dcbea4d contains 70 named reviews and one Unknown after the latest edits.",
     "decision": "Keep the original operating threshold. Do not use one motivating draft as evidence of generalization.",
     "next": "Check more reviewed examples at interior tile boundaries. Collect independent validation and empty frames."
+  },
+  {
+    "id": "m1-collector-215559",
+    "title": "Could the existing OBS recorder start a bounded 61-minute series?",
+    "timestamp": "2026-12-15T21:56:01Z",
+    "revision": "8f9c828",
+    "status": "Failed before first sample, corrected in f3be1b8",
+    "recipe": "Run obs_experiment.py record --intervals 732 in a CPU and memory constrained transient user unit. Check the service exit status and file.",
+    "input": "Existing read-only OBS stream counters. No changes to scenes, sources or encoder.",
+    "result": "The unit exited with TypeError because Path.open did not accept opener. No recording was written. Switching to built-in open retained private exclusive file creation. The replacement unit began at 21:56:12 UTC. First recorded sample at 21:56:15 UTC.",
+    "decision": "Protect the recorder entry point with a temporary-file and disable test. Preserve the failure in run history.",
+    "next": "Check the replacement unit exit and recording continuity after the full observation period."
+  },
+  {
+    "id": "m1-import-cost-59e53a3",
+    "title": "How much host memory and CPU time does the automatic CUDA importer consume?",
+    "timestamp": "2026-12-15T21:58:53Z",
+    "revision": "59e53a3",
+    "status": "Measured importer service accounting",
+    "recipe": "Run python3 import_resources.py on the Dell. Match unique importer accounting timestamps within five seconds after completion to saved CUDA traces.",
+    "input": "20 importer accounting events from this boot. 19 unique matches from 18:41:28 to 21:53:25 UTC.",
+    "result": "Importer service memory peaks ranged from 590.832 to 619.430 MiB, median 595.699 MiB. CPU time ranged from 3.816 to 5.088 seconds, median 4.486 seconds. One accounting event excluded. AC connected, battery full.",
+    "decision": "Importer peak alone fits 3 GiB. Total vision RAM and incremental wall power remain unverified. The time join is approximate.",
+    "next": "Measure combined resource use during live private tracking and use matched wall measurements when available."
+  },
+  {
+    "id": "m1-observation-215614",
+    "title": "Can the operator see matched OBS windows while the observation is running?",
+    "timestamp": "2026-12-15T22:01:59Z",
+    "revision": "42fc146",
+    "status": "Running · first capture pair measured",
+    "recipe": "Use M1 longer observation procedure with 732 intervals. Private file obs-window-20261215T215614Z.jsonl, transient unit lightning-goats-budget-2156b.service. Check unit exit, sample count, final stream duration, paired results and worker completion separately.",
+    "input": "Unchanged OBS stream, 5 s samples, two disjoint 12-interval periods around each isolated observed worker start. Capture confirmed by timestamp.",
+    "result": "At 340 seconds, zero rendering or encoding errors in 10200 frames and zero network drops in 10201. First idle and capture windows each lasted 60.033 s with 0/1800 render, 0/1800 encode and 0/1801 network errors. CPU throttle counters rose in 11/12 idle and 10/12 capture intervals. Peak CPU 99 °C. Firefox verified stale display clearing. 194 tests passed in both project environments before the extra receipt test. Five focused report tests passed afterward.",
+    "decision": "Continue observing. Keep existing GPU pacing and public labels disabled. Scheduled work is intermittent. Other development tasks can affect host readings.",
+    "next": "Check the first CUDA pair and final worker outcome. Full observation expected around 22:57 UTC. Sustained tracking and busy feeding remain separate requirements."
   }
 ]

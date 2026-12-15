@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-15T21:55:38+00:00",
-  "summary": "188 tests passed · latest scheduled GPU import added two crops · zero OBS errors in the 62-second sample · public labels disabled",
+  "updated": "2026-12-15T22:02:13+00:00",
+  "summary": "Read-only OBS observation underway · first capture pair measured · GPU import memory peak 619 MiB across 19 matched jobs · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
-    "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
+    "M1 · First capture pair passed the OBS lag target. CPU throttle counters rose in 11/12 idle intervals and 10/12 capture intervals. Longer observation underway. Power and sustained tracking unverified.",
     "M2 · 19 scenes reviewed. CUDA matched 26/60, including 2/21 small goats and 7/17 overlapping goats. One legacy import matched 3/3. One scene lacks predictions. Empty-scene testing pending.",
     "M3 · Archive 9dcbea4d holds 70 named reviews and one Unknown. 69 usable named inputs. Two overlapping pairs await review.",
     "M4 · Simulated known-pair merges cleared. A second view flagged one suspected merged entry but missed another across three outputs. Recorded crossings and public use remain unverified.",
@@ -16,9 +16,9 @@
     "Measured · OBS 32.2.0 with NVIDIA NVENC H.264 at 1920 × 1080 and 30 fps.",
     "Measured · 340 s with one scheduled still. CPU 80–100 °C. Throttle counters rose in 48 of 68 intervals, including 41 of 55 before the capture service started.",
     "Measured · OBS process unchanged, 780 MiB resident. GPU memory 350 MiB, temperature 73–75 °C.",
-    "Measured · Normal broadcast with idle workers, one still capture and one GPU import each showed zero rendering lag, encoding lag and network drops over separate 60 s windows. Sustained operation remains unverified.",
+    "Measured · 19 CUDA importer jobs with matching accounting events. Service memory peaks 591–619 MiB. Median CPU time 4.486 s. Whole-system power and total incremental memory remain unknown.",
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Review two training drafts, including a likely tile-edge fragment, the possible omission behind the mesh and two overlapping pairs. Gather independent validation and empty scenes before off-air fitting."
+  "next": "Check matched GPU import results and the 61-minute recording after 22:57 UTC. Continue independent validation collection, review training drafts and resolve two ambiguous pairs."
 }
