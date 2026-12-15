@@ -102,3 +102,29 @@ class DetectorDatasetTest(TestCase):
         initial["samples"][0]["labels"].append([0,.5,.5,1,1])
         with self.assertRaisesRegex(ValueError, "Manifest changed"):
             list(examples(self.store, initial, "train"))
+
+    def test_training_check_ignores_reserved_bytes_and_counts_empty(self):
+        from detector_dataset import verify_training
+        a = self.review("train","red",[[0,0,600,1200],[5000,5000,10000,10000]])
+        b = self.review("train","yellow",[])
+        for split,color in (("validation","green"),("holdout","blue")):
+            self.review(split,color,[]).write_bytes(b"not for training")
+        data = export(self.store,self.days)
+        self.assertEqual(verify_training(self.store,data),
+                         dict(version=data["version"],frames=2,days=2,empty=1,targets=2,
+                              small=1,larger=1,jpeg_bytes=a.stat().st_size+b.stat().st_size))
+
+    def test_rehashed_manifest_cannot_invent_review_revision_or_duplicate(self):
+        from detector_dataset import verify_training
+        from recognition import digest
+        self.review("train","red",[])
+        data = export(self.store,self.days)
+        for field,value in [("revision",55),("day","2001-01-01"),("duplicate",True)]:
+            changed = json.loads(json.dumps(data))
+            if field == "duplicate":
+                changed["samples"] *= 2
+            else:
+                changed["samples"][0][field] = value
+            changed["version"] = digest({k:v for k,v in changed.items() if k not in ("version","unavailable")})
+            with self.assertRaises(ValueError):
+                verify_training(self.store,changed)

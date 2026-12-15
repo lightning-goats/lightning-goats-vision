@@ -85,15 +85,21 @@ def examples(store, manifest, split):
     """Revalidate each selected review before yielding JPEG bytes and normalized labels."""
     from PIL import Image
 
-    if split not in ("train", "validation") or manifest.get("kind") != "reviewed-goat-scenes":
+    if (split not in ("train", "validation") or manifest.get("kind") != "reviewed-goat-scenes" or
+            manifest.get("schema") != 1 or manifest.get("classes") != ["goat"]):
         raise ValueError("Expected a training or validation scene export")
     if digest({k:v for k,v in manifest.items() if k not in ("version","unavailable")}) != manifest["version"]:
         raise ValueError("Manifest changed")
     root = store.path.parent
+    seen = set()
+    zone = ZoneInfo(manifest["timezone"])
     for sample in manifest["samples"]:
         if sample["split"] != split:
             continue
         session = sample["session"]
+        if session in seen:
+            raise ValueError("Duplicate receipt")
+        seen.add(session)
         name = sample["receipt"]
         if not SNAPSHOT.fullmatch(name):
             raise ValueError("Invalid receipt name")
@@ -108,7 +114,10 @@ def examples(store, manifest, split):
             if not row or digest(json.loads(row[0])) != sample["review"]:
                 raise ValueError("Scene changed. Refresh the export")
             scene = json.loads(row[0])
-            if (scene["state"] not in ("complete", "empty") or scene["source"] != session or
+            if (scene["state"] != ("complete" if scene["targets"] else "empty") or
+                    scene["source"] != session or scene["revision"] != sample["revision"] or
+                    scene["kind"] != "operator scene review" or
+                    datetime.fromisoformat(scene["received"]).astimezone(zone).date().isoformat() != sample["day"] or
                     scene["frame_size"] != sample["size"] or labels(scene["targets"], sample["size"]) != sample["labels"]):
                 raise ValueError("Inconsistent scene")
         path = root / "recordings/instar" / name
@@ -126,6 +135,24 @@ def examples(store, manifest, split):
         yield raw, sample["labels"]
 
 
+def verify_training(store, manifest):
+    """Read training examples once, keeping no decoded images or identity labels."""
+    from PIL import Image
+    count = empty = small = total = size = 0
+    for raw, rows in examples(store, manifest, "train"):
+        with Image.open(BytesIO(raw), formats=["JPEG"]) as frame:
+            frame.load()
+            width, height = frame.size
+        count += 1
+        size += len(raw)
+        empty += int(not rows)
+        total += len(rows)
+        small += sum(100*round(w*width)*round(h*height) < width*height for _,x,y,w,h in rows)
+    days = {row["day"] for row in manifest["samples"] if row["split"] == "train"}
+    return dict(version=manifest["version"], frames=count, days=len(days), empty=empty,
+                targets=total, small=small, larger=total-small, jpeg_bytes=size)
+
+
 def export(store, days):
     target = store.path.parent / "detector-dataset.json"
     if shutil.disk_usage(target.parent).free < store.config.get("reserve_bytes", DEFAULT_RESERVE) + MAX_MANIFEST:
@@ -141,8 +168,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     parser.add_argument("--days", type=Path, default=ROOT / "local/recording-days.json")
+    parser.add_argument("--verify-train", action="store_true",
+                        help="Decode and check training images only, then count boxes by size")
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
-    data = export(Store(ROOT / config["database"], config), json.loads(args.days.read_text()))
-    print(json.dumps({"version": data["version"], "unavailable": data["unavailable"],
-                      **{s: sum(row["split"] == s for row in data["samples"]) for s in ("train","validation")}}))
+    store = Store(ROOT / config["database"], config)
+    data = export(store, json.loads(args.days.read_text()))
+    report = {"version": data["version"], "unavailable": data["unavailable"],
+              **{s: sum(row["split"] == s for row in data["samples"]) for s in ("train","validation")}}
+    if args.verify_train:
+        report["checked_training"] = verify_training(store, data)
+    print(json.dumps(report))
