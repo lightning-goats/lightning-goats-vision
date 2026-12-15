@@ -286,5 +286,29 @@
     "result": "All 43 tests passed in the detector environment. The clean standard-library run passed 28 and skipped 15 optional tests. The root page and changing five-track replay passed.",
     "decision": "Keep the basic dashboard independent of camera libraries. Use the pinned environment for the full test suite.",
     "next": "Verify the archived-image selection and comparison views on the development laptop."
+  },
+  {
+    "id": "m0-laptop-verified",
+    "title": "Development laptop review and comparison",
+    "timestamp": "2026-12-15T18:06:10Z",
+    "status": "confirmed on the laptop · synthetic",
+    "recipe": "Open /laptop and run the review check. Inspect both failure columns. Compare the synthetic export on the Dell.",
+    "revision": "80e4514 · browser and offline HTTP integration test",
+    "input": "Synthetic fixture with revision checks, two demo runs and six stored example tiles.",
+    "result": "Operator confirmed Passed, both runs and the Nova misclassification tile. The Dell retained two correction, undo and reapply sequences. Final revision 8 saved Nova. An isolated HTTP test passed without camera files.",
+    "decision": "Accept controlled reconnect and synthetic run comparison. Real unseen-day results and unexpected network loss still need testing.",
+    "next": "Confirm unexpected disconnect recovery and compare independent real evaluation sessions once available."
+  },
+  {
+    "id": "m1-pascal-centroid",
+    "title": "First CUDA driver inference on the Dell",
+    "timestamp": "2026-12-15T18:04:51Z",
+    "status": "driver passed · detector still pending",
+    "recipe": "Run pascal_probe.py on the pinned synthetic permissive classifier. Compare every score and decision to the CPU reference.",
+    "revision": "823344f · native driver probe",
+    "input": "Six nonempty synthetic holdout vectors, five classifier centroids. One GPU launch after thermal checks.",
+    "result": "GTX 1050 Ti Max-Q, compute capability 6.1, 74 °C before the test. All six classifications agreed. Maximum absolute error across 30 scores was 2.62e-8. Cold setup and forward pass 0.358 s.",
+    "decision": "Default detection to GPU. Require an explicit CPU request for offline comparisons. Detector execution and broadcast effects are separate tests.",
+    "next": "Check Pascal support in the candidate provider and measure actual detector placement, agreement and frame times with OBS closed."
   }
 ]

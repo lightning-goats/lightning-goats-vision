@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-15T17:59:43+00:00",
+  "updated": "2026-12-15T18:14:59+00:00",
   "summary": "Scheduled stills · five identities represented · public labels disabled",
   "roadmap": [
-    "M0 · Laptop LAN access confirmed. Saved edits survived Dell reconnect. All 43 tests passed with dependencies. A clean checkout passed 28 tests and skipped 15 optional tests. Laptop reconnect, conflict and comparison still need verification.",
-    "M1 · Channel 13 selected for JPEG capture. The timer delivered a 720p still. CPU reached 100 °C. Matched OBS Stats, RTSP profiles and safe operating rate remain unknown.",
-    "M2 · 11 operator-labelled crops across all five goats at the latest export. Draw additional targets in Camera stills. Earlier rear-animal misses and limited scene diversity still need work.",
-    "M3 · Latest export and backup agree on all 11 saved revisions. Repeated names on a frame are withheld. Both days are training only. Validation, holdout and recognition performance remain unavailable.",
+    "M0 · Operator confirmed the laptop check passed. Correction, conflict, undo, controlled reconnect and two synthetic runs verified. Dell exported revision 8. Unexpected laptop network loss still untested.",
+    "M1 · Channel 13 stills verified. GPU default selected. Native CUDA classifier test passed. Full detector timing waits for an idle Dell. Matched OBS Stats and RTSP profiles remain unverified.",
+    "M2 · 19 operator-labelled crops across all five goats at the latest export, including eight operator-drawn targets. Improve rear-animal detection and sample more varied encounters.",
+    "M3 · Both existing days are training only. Two weeks of future days assigned in advance to training, validation or holdout. No unseen-day results yet.",
     "M4 · Six synthetic scenarios ran. An injected confident error produced 600 ms of incorrect display. Real annotated clips remain pending.",
     "M5 · Watchdog cleared synthetic tags after service termination. One reviewed still passed placement checks at 1920 × 1080 and 512 × 288. Actual OBS geometry and motion timing remain untested.",
     "M6 · Dell-only stop persisted in isolated service restart tests. No active model. Thermal pressure and missing OBS counters block live trials. Public activation and live rollback remain unrun.",
@@ -16,7 +16,8 @@
     "Measured · 340 s with one scheduled still. CPU 80–100 °C. Throttle counters rose in 48 of 68 intervals, including 41 of 55 before the capture service started.",
     "Measured · OBS process unchanged, 780 MiB resident. GPU memory 350 MiB, temperature 73–75 °C.",
     "Unavailable · Matched rendering lag, encoding lag and network drops. The stream quality impact of capture is unknown.",
-    "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified."
+    "Measured offline · Full-view detection median 1.09 s/frame under a half-core CPU limit. The 200 ms live interval remains unverified.",
+    "Measured · All six synthetic classifier decisions matched on the GTX 1050 Ti. The full CUDA detector has no verified timing yet."
   ],
-  "next": "Collect new encounters on separate days. Reserve evaluation days and inspect difficult views. Automatic analysis waits for OBS to exit. Establish thermal headroom and matched OBS counters before live inference."
+  "next": "Verify the isolated CUDA stack and profile full detector inference outside OBS. Collect separate days and check matched OBS Stats and thermal stability before live inference."
 }
