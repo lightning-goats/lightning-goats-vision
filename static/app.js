@@ -524,6 +524,20 @@ function showSceneAudit(audit) {
     item.append(row.empty ? " · " + row.empty_detections + " boxes on " + row.empty + " empty scenes"
                           : " · no empty scenes tested");
     item.append(overlapSummary(row),trackerSummary(row));
+    if (row.views) {
+      const v = row.views;
+      const line = document.createElement("p");
+      line.textContent = "Five-view replay · " + v.frames + (v.frames===1 ? " usable scene · " : " usable scenes · ") + v.rejected + " rejected";
+      if (v.frames) line.textContent += " · full frame " + v.full_hits + "/" + v.targets +
+        " matches · with tiles " + v.tiled_hits + "/" + v.targets +
+        " · " + v.gained + " gained, " + v.lost + " lost · unmatched " +
+        v.full_unmatched + " → " + v.tiled_unmatched +
+        ". On tracker-eligible boxes, another view flagged " + v.warned_possible + " of " +
+        v.possible + " possible merges and " + (v.warned-v.warned_possible) +
+        " other boxes. Withholding flagged boxes would change eligible matches from " +
+        v.clear_hits + " to " + v.guarded_hits + ".";
+      item.append(line);
+    }
     if (pair) item.append(" · same scenes at " + pair.threshold.toFixed(2) +
       " had " + pair.hits + " matches and " + pair.unmatched + " unmatched boxes");
     if (Number.isInteger(pair?.clear_hits)) item.append(" · at most " + pair.clear_hits +

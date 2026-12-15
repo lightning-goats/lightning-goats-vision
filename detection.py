@@ -12,7 +12,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
-from regions import suppress
+from regions import suppress, views
 from gpu_trace import trace_summary
 from host_pressure import obs_running
 from vision_control import collection_allowed
@@ -49,23 +49,6 @@ def source_box(corners, padding, region):
             max(y1, round(y1 + (top_edge - top) * sy)),
             min(x2, round(x1 + (right_edge - left) * sx)),
             min(y2, round(y1 + (bottom_edge - top) * sy)))
-
-
-def views(width, height, *, tiled=False, tight=False):
-    """Always retain the full view. The optional central strip is a saved-image trial."""
-    regions = [(0, 0, width, height)]
-    if tight:
-        if tiled:
-            raise ValueError("Choose one tile layout")
-        side = min(height, max(1, round(width * .35)))
-        top = (height - side) // 2
-        for index in range(4):
-            x = round(index * (width - side) / 3)
-            regions.append((x, top, x + side, top + side))
-    elif tiled:
-        regions.extend((x, y, x + width - width // 3, y + height - height // 3)
-                       for x in (0, width // 3) for y in (0, height // 3))
-    return regions
 
 
 def create_session(weights, backend, profile_prefix=None):
@@ -152,14 +135,20 @@ class Detector:
                 self.workspace.cleanup()
         return prediction, padding
 
-    def detect(self, image, threshold=0.2, tiled=False, *, tight=False):
+    def detect(self, image, threshold=0.2, tiled=False, *, tight=False, view_log=None):
         regions = views(*image.size, tiled=tiled, tight=tight)
         proposals = []
         self.forward_ms = []
         for region in regions:
+            start = len(proposals)
             prediction, padding = self._forward(image, region)
             for corners, score in self.decode(prediction, threshold):
                 box = source_box(corners, padding, region)
                 if box[2] > box[0] and box[3] > box[1]:
                     proposals.append(Proposal(box, score))
+            if view_log is not None:
+                # Preserve full scores for stable replay of suppression and ties.
+                view_log.append(dict(region=region,truncated=len(proposals)-start>8,
+                                     predictions=[dict(box=p.box,score=p.score)
+                                                  for p in proposals[start:start+8]]))
         return suppress(proposals)

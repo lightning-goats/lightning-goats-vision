@@ -40,6 +40,7 @@ def process(store, path, detector, threshold):
         raise ValueError("Snapshot no longer matches its capture digest")
     received = datetime.strptime(stamp, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
     calendar = store.path.parent / "recording-days.json"
+    view_log = None
     if calendar.is_file():
         from reviewed_dataset import ensure_roles, freeze_receipt
         from zoneinfo import ZoneInfo
@@ -47,14 +48,17 @@ def process(store, path, detector, threshold):
         with store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             ensure_roles(db)
-            freeze_receipt(db, days, ZoneInfo("America/Denver"), checksum, received.isoformat())
+            zone = ZoneInfo("America/Denver")
+            freeze_receipt(db, days, zone, checksum, received.isoformat())
+            if days.get(received.astimezone(zone).date().isoformat()) == "train":
+                view_log = []
     with Image.open(BytesIO(raw), formats=["JPEG"]) as source:
         image = source.convert("RGB")
     before = time.monotonic()
     # Greedy suppression visits high scores first, so lower scores cannot
     # suppress a review proposal. Keep a bounded comparison without another pass.
     floor = min(.30, threshold)
-    candidates = detector.detect(image, threshold=floor, tiled=True)
+    candidates = detector.detect(image, threshold=floor, tiled=True, view_log=view_log)
     proposals = [p for p in candidates if p.score >= threshold]
     comparison = [p for p in candidates if p.score < threshold]
     elapsed = round((time.monotonic() - before) * 1000)
@@ -82,6 +86,8 @@ def process(store, path, detector, threshold):
               "forward_ms": detector.forward_ms,
               "detections": [{"box": p.box, "score": round(p.score, 5)} for p in proposals],
               "provider_trace": detector.trace}
+    if view_log is not None:
+        report["views"] = view_log
     if floor < threshold:
         report["comparison"] = {
             "threshold": floor, "truncated": len(comparison) > 8,
@@ -198,7 +204,7 @@ def main():
         if not collection_allowed() or (args.idle_only and obs_running()):
             raise Deferred("paused")
         report = process(store, path, detector, threshold=0.40)
-        print(json.dumps(report), flush=True)
+        print(json.dumps({k:v for k,v in report.items() if k!="views"}), flush=True)
         if automatic:
             status("processed", inference_ms=report["inference_ms"], inserted=report["inserted"],
                    proposals=report["proposals"], forward_ms=round(sum(report["forward_ms"])),

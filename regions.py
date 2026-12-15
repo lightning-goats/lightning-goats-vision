@@ -38,3 +38,20 @@ def padded_box(box, size, scale):
     left, top, right, bottom = box
     dx, dy = round((right - left) * scale), round((bottom - top) * scale)
     return (max(0, left - dx), max(0, top - dy), min(size[0], right + dx), min(size[1], bottom + dy))
+
+
+def views(width, height, *, tiled=False, tight=False):
+    """Always retain the full view. The optional central strip is a saved-image trial."""
+    regions = [(0, 0, width, height)]
+    if tight:
+        if tiled:
+            raise ValueError("Choose one tile layout")
+        side = min(height, max(1, round(width * .35)))
+        top = (height - side) // 2
+        for index in range(4):
+            x = round(index * (width - side) / 3)
+            regions.append((x, top, x + side, top + side))
+    elif tiled:
+        regions.extend((x, y, x + width - width // 3, y + height - height // 3)
+                       for x in (0, width // 3) for y in (0, height // 3))
+    return regions

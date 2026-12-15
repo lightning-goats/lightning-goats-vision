@@ -99,8 +99,11 @@ class IntakeTest(unittest.TestCase):
             path.write_bytes(raw)
             model = Mock(category="animal", checksum="test", backend="cuda", trace={"nodes": {}},
                          forward_ms=[123, 45, 45, 44, 46])
-            model.detect.return_value = [Proposal((15, 10, 145, 115), .86),
-                                         Proposal((180, 10, 290, 115), .31)]
+            def detect(image, *, view_log, **options):
+                if view_log is not None:
+                    view_log.extend([dict(region=[0,0,320,180],predictions=[],truncated=False)]*5)
+                return [Proposal((15, 10, 145, 115), .86),Proposal((180, 10, 290, 115), .31)]
+            model.detect.side_effect = detect
             self.assertEqual(pending(store, folder, 11), [])
             self.assertEqual(pending(store, folder, 13), [path])
             oldest.return_value = 2**40
@@ -112,6 +115,7 @@ class IntakeTest(unittest.TestCase):
             calendar = folder / "recording-days.json"
             calendar.write_text('{"2026-01-01":"train"}')
             saved = process(store, path, model, threshold=.4)
+            self.assertEqual(len(saved["views"]),5)
             with store.connect() as db:
                 self.assertEqual(db.execute("SELECT split FROM dataset_roles WHERE identifier=?",
                                             (sha256(raw).hexdigest(),)).fetchone()[0],"train")
@@ -134,7 +138,9 @@ class IntakeTest(unittest.TestCase):
             self.assertEqual(item["provenance"]["backend"], "cuda")
             self.assertIsNotNone(store.crops.image(item["id"], context=True))
             store.crops.edit(item["id"], "Unknown", 0, "2026-01-01T13:00:00Z")
-            self.assertEqual(process(store, path, model, threshold=.4)["inserted"], 0)
+            repeat = process(store, path, model, threshold=.4)
+            self.assertEqual(repeat["inserted"], 0)
+            self.assertNotIn("views",repeat)
             self.assertEqual(store.crops.review(item["id"])["label"], "Unknown")
             path.write_bytes(b"incorrect source")
             with self.assertRaisesRegex(ValueError, "digest"):

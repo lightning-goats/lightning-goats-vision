@@ -56,9 +56,56 @@ class SceneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(self.db, [marked, marked])
 
+    def test_absent_run_is_missing_not_a_detector_miss(self):
+        self.scene("a",[self.box],[])
+        self.scene("b",[self.box],[],"holdout")
+        self.db.execute("DELETE FROM snapshot_runs")
+        result = audit(self.db)
+        self.assertEqual((result["missing_boxes"],result["scored"]),(1,0))
+        self.db.execute("UPDATE dataset_roles SET split='validation' WHERE kind='day'")
+        self.assertEqual(audit(self.db)["missing_boxes"],0)
+
     def test_merge_cannot_credit_both_goats(self):
         row = scores([self.box, [30,10,50,30]], [{"box": [10,10,50,30]}])
         self.assertEqual((row["hits"], row["misses"], row["possible_merges"]), (1,1,1))
+
+    def test_replay_rejects_mismatches_and_never_pools_views(self):
+        from regions import views
+        from scene_audit import view_comparison
+        pair = [self.box,[30,10,50,30]]
+        record = dict(targets=pair,frame_size=[90,90])
+        group = dict(box=[10,10,50,30],score=.97)
+        rows = [dict(region=list(r),predictions=[],truncated=False) for r in views(90,90,tiled=True)]
+        rows[0]["predictions"] = [group]
+        rows[1]["predictions"] = [dict(box=b,score=.8) for b in pair]
+        report = dict(views=rows,threshold=.4,detections=[group])
+        row = view_comparison(record,report)
+        self.assertEqual((row["possible"],row["warned_possible"],row["warned"]),(1,1,1))
+        self.assertEqual((row["clear_hits"],row["guarded_hits"]),(1,0))
+        other = view_comparison(record | dict(targets=[group["box"]]),report)
+        self.assertEqual((other["warned_possible"],other["warned"]),(0,1))
+        rows[3]["predictions"] = [rows[1]["predictions"].pop()]
+        self.assertEqual(view_comparison(record,report)["warned"],0)
+        self.assertIsNone(view_comparison(record,report | dict(detections=[])))
+        rows[3]["truncated"] = True
+        self.assertIsNone(view_comparison(record,report))
+        rows[3]["truncated"] = False
+        rows[3]["predictions"][0]["box"] = self.box
+        self.assertIsNone(view_comparison(record,report))
+
+    def test_same_receipts_for_full_and_tiled_even_when_one_log_is_truncated(self):
+        from regions import views
+        for key in ("a","b"):
+            self.scene(key,[self.box],[self.box])
+            rows = [dict(region=list(r),predictions=[],truncated=False) for r in views(90,90,tiled=True)]
+            rows[1].update(predictions=[dict(box=self.box,score=.6)],truncated=key=="b")
+            self.db.execute("UPDATE scene_reviews SET record=json_set(record,'$.frame_size',json('[90,90]')) WHERE session=?",(key,))
+            self.db.execute("""UPDATE snapshot_runs SET report=json_set(report,'$.views',json(?),
+                '$.detections[0].score',0.6) WHERE checksum=?""",(json.dumps(rows),key))
+        baseline,lower = audit(self.db)["runs"]
+        self.assertNotIn("views",lower)
+        v = baseline["views"]
+        self.assertEqual((v["frames"],v["rejected"],v["full_hits"],v["tiled_hits"],v["gained"]),(1,1,0,1,1))
 
     def test_tracker_ceiling_matches_fresh_tracker_without_using_truth(self):
         from tracking import Tracker,Detection

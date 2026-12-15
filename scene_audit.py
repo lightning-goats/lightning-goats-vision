@@ -14,6 +14,7 @@ from recognition import NAMES, digest
 from crop_queue import review_groups
 from regions import iou
 from tracking import MAX_ANIMALS, overlapping
+from view_evidence import replay as replay_views
 
 ROOT = Path(__file__).resolve().parent
 
@@ -54,6 +55,24 @@ def scores(targets, detections):
             "unmatched": len(errors["unmatched"]),
             "empty_detections": len(detections) if not targets else 0,
             "possible_merges": len(errors["merges"])}
+
+
+def view_comparison(record, report):
+    result = replay_views(report,record["frame_size"])
+    if result is None:
+        return None
+    full,warnings = result
+    targets,base = record["targets"],report["detections"]
+    one,five = set(match(targets,full)),set(match(targets,base))
+    clear = clear_predictions(base)
+    eligible = [p for i,p in enumerate(base) if i in warnings and p in clear]
+    remaining = [p for p in clear if p not in eligible]
+    return dict(frames=1,targets=len(targets),full_hits=len(one),tiled_hits=len(five),
+                gained=len(five-one),lost=len(one-five),
+                full_unmatched=len(full)-len(one),tiled_unmatched=len(base)-len(five),
+                clear_hits=len(match(targets,clear)),guarded_hits=len(match(targets,remaining)),
+                possible=len(discrepancies(targets,clear)["merges"]),
+                warned=len(eligible),warned_possible=len(discrepancies(targets,eligible)["merges"]))
 
 
 def coverage(record, detections):
@@ -211,6 +230,7 @@ def audit(db, provisional=None):
         records = sorted(provisional, key=lambda x: x["source"])
     seen = set()
     groups = defaultdict(list)
+    comparisons = defaultdict(list)
     locations = defaultdict(list)
     linked = defaultdict(list)
     zone = ZoneInfo("America/Denver")
@@ -230,6 +250,11 @@ def audit(db, provisional=None):
             ON d.kind='session' AND d.identifier=checksum AND d.split='train' WHERE checksum=?""",
                          (session,)).fetchone()
         if not row:
+            if provisional is None and record.get("received"):
+                day = datetime.fromisoformat(record["received"]).astimezone(zone).date().isoformat()
+                if db.execute("SELECT 1 FROM dataset_roles WHERE kind='day' AND identifier=? AND split='train'",
+                              (day,)).fetchone():
+                    result["missing_boxes"] += 1
             continue
         report = json.loads(row[0])
         if "received" in record and report["received"] != record["received"]:
@@ -254,6 +279,9 @@ def audit(db, provisional=None):
         key = report["detector"], backend, report["channel"], report["threshold"]
         version = digest([record,base]) if recovered else digest(record)
         baseline = scores(targets, base)
+        if not recovered and "views" in report and record.get("frame_size"):
+            row = view_comparison(record,report)
+            comparisons[key].append((digest([record,report["views"]]),row))
         groups[key + (None,)].append((version, baseline, baseline))
         locations[key + (None,)].append(coverage(record, base))
         links = None
@@ -268,6 +296,13 @@ def audit(db, provisional=None):
             groups[key + (extra["threshold"],)].append((version, scores(targets, base+extra["extra"]), baseline))
     for (model, backend, channel, threshold, lower), frames in groups.items():
         totals = {k: sum(row[k] for _,row,_ in frames) for k in frames[0][1]}
+        evidence = comparisons.get((model,backend,channel,threshold))
+        if lower is None and evidence:
+            valid = [row for _,row in evidence if row is not None]
+            totals["views"] = dict(version=digest(sorted(v for v,_ in evidence)),
+                                   rejected=len(evidence)-len(valid),
+                                   **({k:sum(row[k] for row in valid) for k in valid[0]}
+                                      if valid else {"frames":0}))
         located = [v for v in locations[model, backend, channel, threshold, lower] if v]
         if located:
             totals["sized_frames"] = len(located)

@@ -225,10 +225,17 @@ def check(folder):
             if eligible() or any(store.crops.review(k)["revision"]!=1 for k in ids):
                 raise RuntimeError("Undo changed labels or retained a duplicate")
             print("One duplicate selected and then withdrawn. Both original reviews preserved.")
+            from regions import views
+            logs = [dict(region=r,truncated=False,predictions=[]) for r in views(1280,720,tiled=True)]
+            prediction = dict(box=[800,200,950,360],score=.7)
+            logs[3]["predictions"].append(prediction)
             with store.connect() as db:
                 db.execute("UPDATE snapshot_runs SET report=? WHERE checksum=?",(json.dumps(dict(
                     detector="fixture",channel=13,received=received,threshold=.4,proposals=1,
-                    detections=[dict(box=[800,200,950,360])])),key))
+                    views=logs,detections=[prediction])),key))
+            js("loadSummary()")
+            wait_for(lambda:js("return el('scene-results').textContent.includes('Five-view replay · 1 usable scene · 0 rejected') && el('scene-results').textContent.includes('unmatched 0 → 1')"),
+                     "Incorrect five-view comparison")
             before = export(store,days)
             js("location.hash='errors'")
             wait_for(lambda:js("return !el('error-guide').hidden && !el('still-refresh').disabled"),

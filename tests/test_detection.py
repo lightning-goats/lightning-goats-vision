@@ -7,6 +7,26 @@ available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onn
 
 @unittest.skipUnless(available, "Install detector.lock for offline detector tests")
 class DetectionTest(unittest.TestCase):
+    def test_bounded_tile_log_before_cross_view_suppression(self):
+        from unittest.mock import Mock
+        from detection import Detector, Proposal
+        from PIL import Image
+        detector = Detector.__new__(Detector)
+        detector._forward = Mock(return_value=(None,(0,0,300,300)))
+        detector.decode = Mock(side_effect=[
+            [((0,0,90,90),.7)], [((0,0,135,135),.8)], [], [], []])
+        log = []
+        result = detector.detect(Image.new("RGB",(300,300)),tiled=True,view_log=log)
+        self.assertEqual(result,[Proposal((0,0,90,90),.8)])
+        self.assertEqual([len(v["predictions"]) for v in log],[1,1,0,0,0])
+        self.assertEqual(log[0]["predictions"][0]["score"],.7)
+        self.assertEqual(detector._forward.call_count,5)
+        detector.decode.side_effect = [[((0,0,90,90),.5)]*9]
+        log = []
+        detector.detect(Image.new("RGB",(300,300)),view_log=log)
+        self.assertTrue(log[0]["truncated"])
+        self.assertEqual(len(log[0]["predictions"]),8)
+
     def test_single_view_preserves_original_coordinates_and_counts_outside_miss(self):
         from PIL import Image
         from unittest.mock import Mock
