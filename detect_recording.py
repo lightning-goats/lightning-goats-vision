@@ -69,12 +69,12 @@ class TrackSampler:
 
 
 def analyze(args, config, store):
-    detector = Detector(args.model)
+    detector = Detector(args.model, backend=args.backend)
     with args.recording.open("rb") as handle:
         session = file_digest(handle, "sha256").hexdigest()
     started = utc_now()
     sampler = TrackSampler()
-    series = sha256(json.dumps([detector.checksum, args.start, args.step, args.threshold,
+    series = sha256(json.dumps([detector.checksum, detector.backend, args.start, args.step, args.threshold,
                                 args.tiled]).encode()).hexdigest()
     frames = []
     for index in range(args.count):
@@ -100,7 +100,7 @@ def analyze(args, config, store):
                 "captured_utc": instant.isoformat(), "offset_s": offset,
                 "timestamp_basis": args.timestamp_basis,
                 "frame_size": frame.size, "box": proposal.box, "crop_box": crop_box,
-                "detector": detector.checksum, "category": detector.category,
+                "detector": detector.checksum, "backend": detector.backend, "category": detector.category,
                 "score": record["score"],
             }
             context = frame.crop(padded_box(proposal.box, frame.size, 0.7))
@@ -113,7 +113,7 @@ def analyze(args, config, store):
         frames.append({"offset_s": offset, "size": frame.size, "proposals": records,
                        "inference_ms": elapsed})
     return {"started": started, "ended": utc_now(), "session": session,
-            "detector": detector.checksum, "category": detector.category,
+            "detector": detector.checksum, "backend": detector.backend, "category": detector.category,
             "class_id": detector.class_id, "input_size": 640, "threshold": args.threshold,
             "tiled": args.tiled, "collected": args.collect,
             "code_sha256": sha256(Path(__file__).read_bytes() + (ROOT / "detection.py").read_bytes()).hexdigest(),
@@ -124,6 +124,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
     parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--backend", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument("--config", type=Path, default=ROOT / "config.example.json")
     parser.add_argument("--start", type=float, default=0.5)
     parser.add_argument("--count", type=int, default=3)

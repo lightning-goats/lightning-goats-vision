@@ -45,3 +45,15 @@ def defer_reason(max_wait=5):
                 return None
         previous = state
     return cause
+
+
+def obs_running():
+    for path in Path("/proc").glob("[0-9]*/comm"):
+        try:
+            if path.read_text(errors="replace").strip() == "obs":
+                return True
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        except PermissionError:
+            continue
+    return False

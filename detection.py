@@ -1,4 +1,4 @@
-"""CPU-only animal proposals from the two evaluated ONNX exports."""
+"""Pinned ONNX animal detectors. CUDA by default, CPU only on explicit request."""
 
 import ast
 from dataclasses import dataclass
@@ -10,6 +10,8 @@ import onnxruntime as ort
 from PIL import Image
 
 from regions import iou
+from host_pressure import obs_running
+from vision_control import collection_allowed
 
 
 OPEN_IMAGES = "049523517a23eece99f654cb4ccce8568df8881fdc16b7b457986733a60bedba"
@@ -53,16 +55,41 @@ def source_box(corners, padding, region):
             min(y2, round(y1 + (bottom_edge - top) * sy)))
 
 
+def create_session(weights, backend, profile_prefix=None):
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = options.inter_op_num_threads = 1
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    if profile_prefix is not None:
+        options.enable_profiling = True
+        options.profile_file_prefix = str(profile_prefix)
+    if backend == "cpu":
+        return ort.InferenceSession(weights, options, providers=["CPUExecutionProvider"])
+    if backend != "cuda":
+        raise ValueError("Unknown inference backend")
+    provider = "CUDAExecutionProvider"
+    if provider not in ort.get_available_providers():
+        raise RuntimeError("This ONNX Runtime has no CUDA provider")
+    if hasattr(ort, "preload_dlls"):
+        ort.preload_dlls(directory="")
+    settings = {"device_id": 0, "gpu_mem_limit": 1024**3,
+                "arena_extend_strategy": "kSameAsRequested",
+                "cudnn_conv_algo_search": "HEURISTIC", "cudnn_conv_use_max_workspace": "0"}
+    session = ort.InferenceSession(weights, options, providers=[(provider, settings), "CPUExecutionProvider"])
+    if session.get_providers()[:1] != [provider]:
+        raise RuntimeError("CUDA provider initialization failed. Refusing silent fallback")
+    session.disable_fallback()
+    return session
+
+
 class Detector:
-    def __init__(self, path):
+    def __init__(self, path, *, backend="cuda", profile_prefix=None):
         weights = Path(path).read_bytes()
         self.checksum = sha256(weights).hexdigest()
         if self.checksum not in (OPEN_IMAGES, MEGADETECTOR):
             raise ValueError("Expected a pinned model from the M2 guide")
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = options.inter_op_num_threads = 1
-        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        self.session = ort.InferenceSession(weights, options, providers=["CPUExecutionProvider"])
+        self.backend = backend
+        self.check_enabled()
+        self.session = create_session(weights, backend, profile_prefix)
         self.input_name = self.session.get_inputs()[0].name
         if self.checksum == OPEN_IMAGES:
             classes = ast.literal_eval(self.session.get_modelmeta().custom_metadata_map["names"])
@@ -71,6 +98,12 @@ class Detector:
         else:
             self.class_id = 0
             self.category = "animal"
+
+    def check_enabled(self):
+        if not collection_allowed():
+            raise RuntimeError("Vision disabled")
+        if self.backend == "cuda" and obs_running():
+            raise RuntimeError("CUDA detector deferred while OBS is running")
 
     def decode(self, prediction, threshold):
         if self.checksum == MEGADETECTOR:
@@ -93,6 +126,7 @@ class Detector:
                            for x in (0, width // 3) for y in (0, height // 3))
         proposals = []
         for region in regions:
+            self.check_enabled()
             tensor, padding = prepare(image.crop(region))
             prediction = self.session.run(None, {self.input_name: tensor})[0][0]
             for corners, score in self.decode(prediction, threshold):

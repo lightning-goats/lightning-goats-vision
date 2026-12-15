@@ -13,21 +13,9 @@ from PIL import Image
 from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
 from dashboard import ROOT, Store, utc_now
 from instar import FOLDER, SETTINGS, SNAPSHOT
-from host_pressure import defer_reason
+from host_pressure import defer_reason, obs_running
 from regions import padded_box, thumbnail
 from vision_control import collection_allowed
-
-
-def obs_running():
-    for path in Path("/proc").glob("[0-9]*/comm"):
-        try:
-            if path.read_text(errors="replace").strip() == "obs":
-                return True
-        except (FileNotFoundError, ProcessLookupError):
-            continue
-        except PermissionError:
-            continue
-    return False
 
 
 def process(store, path, detector, threshold):
@@ -54,7 +42,7 @@ def process(store, path, detector, threshold):
             "session": checksum, "track": str(index), "frame_size": image.size,
             "category": detector.category, "score": round(proposal.score, 5),
             "box": proposal.box, "crop_box": crop_box, "context_box": surroundings,
-            "detector": detector.checksum,
+            "detector": detector.checksum, "backend": detector.backend,
         }
         crop = thumbnail(image.crop(crop_box), 320, MAX_IMAGE)
         context = thumbnail(image.crop(surroundings), 448, MAX_CONTEXT)
@@ -64,7 +52,7 @@ def process(store, path, detector, threshold):
         inserted += int(added)
     report = {"channel": int(channel), "received": received.isoformat(), "processed": utc_now(),
               "proposals": len(proposals), "inserted": inserted, "detector": detector.checksum,
-              "threshold": threshold, "inference_ms": elapsed}
+              "threshold": threshold, "backend": detector.backend, "inference_ms": elapsed}
     with store.connect() as db:
         db.execute("INSERT OR IGNORE INTO snapshot_runs VALUES (?, ?)", (checksum, json.dumps(report)))
     return report
@@ -89,11 +77,14 @@ def main():
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     parser.add_argument("--model", type=Path, default=ROOT / "local/models/mdv6.onnx")
     parser.add_argument("--limit", type=int, default=1)
+    parser.add_argument("--backend", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument("--idle-only", action="store_true",
                         help="Defer unattended inference while OBS is running")
     args = parser.parse_args()
     if not 1 <= args.limit <= 12:
         parser.error("Process one to twelve images at a time")
+    if args.idle_only and args.backend != "cuda":
+        parser.error("Automatic import requires the GPU")
     if not collection_allowed():
         print("Vision disabled")
         return
@@ -117,7 +108,7 @@ def main():
             continue
         if detector is None:
             from detection import Detector
-            detector = Detector(args.model)
+            detector = Detector(args.model, backend=args.backend)
         if not collection_allowed() or (args.idle_only and obs_running()):
             print("Review import paused")
             break

@@ -1,0 +1,80 @@
+from importlib.util import find_spec
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+import gpu_benchmark as bench
+import pascal_probe
+from recognition import run
+from recognition_demo import fixture
+
+
+class ProbeTest(unittest.TestCase):
+    def test_reference_inference_and_disagreement(self):
+        manifest, embeddings, _ = fixture()
+        model = run(manifest, embeddings, {"minimum_similarity": .7, "margin": .12}, "demo")
+
+        def reference(values):
+            self.assertEqual(len(values), 66)
+            return [sum(values[i+k] * values[j+k] for k in range(6))
+                    for i in range(30, 66, 6) for j in range(0, 30, 6)]
+
+        result = pascal_probe.probe(model, forward=reference)
+        self.assertEqual(result["scores"], 30)
+        self.assertEqual(result["decisions"], 6)
+        for bad in ([], [0.] * 30, [float("nan")] * 30):
+            with self.assertRaises(ValueError):
+                pascal_probe.probe(model, forward=lambda values: bad)
+
+    def test_guard_and_profiling(self):
+        with patch.object(bench, "obs_running", return_value=True), \
+                patch.object(bench, "collection_allowed", return_value=True), \
+                patch.object(bench, "telemetry") as query:
+            with self.assertRaisesRegex(RuntimeError, "OBS"):
+                bench.run(None, 1, {}, None)
+            query.assert_not_called()
+        node = lambda provider, op: {"cat": "Node", "args": {"provider": provider, "op_name": op}}
+        cpu = node("CPUExecutionProvider", "Conv")
+        copy = node("CUDAExecutionProvider", "MemcpyFromHost")
+        with self.assertRaisesRegex(RuntimeError, "no CUDA convolution"):
+            bench.trace_summary([cpu, copy])
+        trace = bench.trace_summary([copy, node("CUDAExecutionProvider", "FusedConv"), cpu])
+        self.assertEqual(trace["convolutions"]["CUDAExecutionProvider"], 1)
+        self.assertEqual(trace["nodes"]["CUDAExecutionProvider"], 2)
+
+    def test_interval_requires_thermal_headroom(self):
+        initial = {"cpu_c": 80, "critical_c": 100, "throttle_total": 50}
+        gpu = {"gpu_c": 75, "free_mib": 3400}
+        with patch.object(bench, "idle"), patch.object(bench, "cpu_state", return_value=initial) as state:
+            self.assertEqual(bench.check_interval(initial, gpu), initial)
+            with self.assertRaises(RuntimeError):
+                bench.check_interval(initial, gpu | {"gpu_c": 80})
+            state.return_value = initial | {"throttle_total": 51}
+            with self.assertRaises(RuntimeError):
+                bench.check_interval(initial, gpu)
+
+    def test_empty_and_duplicate_box_outputs_cannot_pass(self):
+        a = SimpleNamespace(box=(10, 10, 110, 110), score=.8)
+        b = SimpleNamespace(box=(500, 10, 600, 110), score=.75)
+        self.assertEqual(bench.compare_boxes([a,b], [b,a])["matched"], 2)
+        for ref, result in (([], []), ([a], []), ([a,b], [a,a]), ([a], [SimpleNamespace(box=a.box, score=.5)])):
+            with self.assertRaises(ValueError):
+                bench.compare_boxes(ref, result)
+
+    @unittest.skipUnless(all(find_spec(n) for n in ("PIL", "onnxruntime", "numpy")), "Optional ONNX environment")
+    def test_refuse_cpu_fallback(self):
+        import detection
+        ort = Mock()
+        with patch.object(detection, "ort", ort):
+            ort.get_available_providers.return_value = ["CPUExecutionProvider"]
+            with self.assertRaisesRegex(RuntimeError, "no CUDA"):
+                detection.create_session(b"test", "cuda")
+            ort.InferenceSession.assert_not_called()
+            ort.get_available_providers.return_value = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            session = ort.InferenceSession.return_value
+            session.get_providers.return_value = ["CPUExecutionProvider"]
+            with self.assertRaisesRegex(RuntimeError, "silent fallback"):
+                detection.create_session(b"test", "cuda")
+            session.get_providers.return_value = ort.get_available_providers.return_value
+            self.assertEqual(detection.create_session(b"test", "cuda"), session)
+            session.disable_fallback.assert_called_once()
