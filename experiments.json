@@ -1323,5 +1323,17 @@
     "result": "The new rule excluded two duplicate views and retained the two manual examples. Both pairs and their revisions remain stored. The backed-up export contains 38 named crops and one Unknown. No independent evaluation sessions. 110 tests passed in each configured environment.",
     "decision": "Keep contradictory or ambiguous submissions withheld. Keep the manual example when the two matching reviews meet the overlap criteria.",
     "next": "Check future crowded scenes for mistaken pairing and accumulate independent validation days."
+  },
+  {
+    "id": "m4-weak-continuation",
+    "title": "Lower-confidence boxes on the platform recording",
+    "timestamp": "2026-12-15T19:52:40Z",
+    "status": "private replay · one provisional target",
+    "recipe": "Repeat recording_probe.py at 5 Hz and compare observed with weak_continuation in motion_audit.py. Use the same training anchors.",
+    "revision": "51672be",
+    "input": "18 frames, one marked animal. Same GPU pass for both score bands.",
+    "result": "All strong detections reproduced. Extra boxes at 0.30 and 2.90 s matched the reference at IoU 0.937 and 0.935. Only the second could extend a track. Overlap ID changes fell from one to zero. Motion and appearance already had zero. All methods retained 15 strong hits.",
+    "decision": "Keep weak continuation offline. It gave no improvement over motion here. Never start tracks or supply identity evidence from these boxes.",
+    "next": "Compare matched and unmatched weak proposals on crowded training scenes."
   }
 ]

@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-15T19:50:12+00:00",
+  "updated": "2026-12-15T19:53:23+00:00",
   "summary": "110 tests passed · 38 named training crops · motion retained one recorded track through a miss · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 21 fresh GPU passes in 30 seconds with thermal pacing. 0/900 OBS frame errors. Power and sustained operation remain open.",
     "M2 · Two paired views excluded without changing labels. Five editable scene drafts. Complete operator scenes and empty examples are still pending.",
     "M3 · Backup verified for 5d50ed2c with 38 named crops and one Unknown, all training only. Independent evaluation remains open.",
-    "M4 · Platform recording matched 15/18. Motion retained the ID after a miss. Live at 1 Hz produced just one detection at 0.40. Real crossings and repeated live tracks remain unverified.",
+    "M4 · 15/18 strong platform hits. Two weaker boxes aligned but motion already kept the ID. Live at 1 Hz produced just one strong detection. Real crossings and repeated live tracks remain unverified.",
     "M5 · Surveyed OBS transform fills 1920 × 1080. A private composite and watchdog tests passed. Dynamic reserved regions and camera-to-program timing remain unverified.",
     "M6 · Staged pressure controls and reader recovery tested in isolation. Live pacing reduced sampling. Multi-day and sustained sessions, recognition, approval and release rollback remain pending.",
     "M7 · Optional integration deferred until the overlay is stable."
