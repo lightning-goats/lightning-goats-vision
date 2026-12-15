@@ -226,7 +226,7 @@ def detector_errors(db, item, record):
     cutoff = report.get("threshold")
     if (report.get("received")!=item["received"] or report.get("channel")!=item["channel"]
             or type(cutoff) not in (float,int) or not 0 <= cutoff <= 1
-            or not isinstance(boxes,list) or len(boxes)!=report.get("proposals") or len(boxes)>8):
+            or not isinstance(boxes,list) or len(boxes)!=report.get("proposals")):
         return None
     width,height = record["frame_size"]
     for prediction in boxes:

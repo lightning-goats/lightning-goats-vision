@@ -242,6 +242,11 @@ class StillArchiveTest(TestCase):
             self.assertNotIn("errors",json.loads(db.execute("SELECT record FROM scene_reviews").fetchone()[0]))
         self.assertEqual(self.post(dict(state="empty",boxes=[],revision=1))[1]["errors"]["unmatched"],
                          [merged,extra])
+        many = report | dict(proposals=9,detections=[dict(box=[20*i,10,20*i+16,30]) for i in range(9)])
+        with self.store.connect() as db:
+            db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(many),))
+        self.assertEqual(len(read()["errors"]["unmatched"]),9)
+        self.assertEqual(len(listed()),1)
         self.assertNotIn("errors",self.post(dict(state="unreviewed",boxes=[],revision=2))[1])
         self.assertFalse(listed())
 
