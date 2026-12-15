@@ -1419,5 +1419,17 @@
     "result": "53 of 861 pairs shared at least one indexed byte. One same-track pair differed by six bits and 14.33 RGB levels on average. Visual inspection confirmed a repeated pose one second apart. Both reviews remain saved. 40 named training vectors and one Unknown remain.",
     "decision": "Skip later close matches on the same named training track. Stop before fitting on potential split overlap. No accuracy claim. No real model training performed.",
     "next": "Measure false alerts and missed repeats across more recording days. Keep final evaluation separate."
+  },
+  {
+    "id": "m3-omit-validation",
+    "title": "Does an unfamiliar goat receive a familiar name?",
+    "timestamp": "2026-12-15T20:13:02Z",
+    "status": "synthetic validation · Firefox verified on Dell",
+    "recipe": "Generate recognition_demo.py --challenge and run recognition.py --validation-only with both presets as documented in M3.md. Open the two validation runs under Compare recognition runs.",
+    "revision": "48157cb",
+    "input": "Injected vectors with one training and one validation example per goat. One usable ambiguous vector and one missing negative. No holdout data.",
+    "result": "At 0.60 similarity and 0.08 margin, the ordinary model named all five correctly. Omitting Nova caused a false Cosmo label. At 0.98 and 0.12 all five omissions were rejected but the ordinary model also withheld Nova. Firefox showed all ten trials and decoded the linked source tile.",
+    "decision": "Keep synthetic and field evidence separate. Compare unfamiliar rejection with coverage on known goats. Missing features never count as successful crop rejections.",
+    "next": "Repeat with independently reviewed validation days and additional ambiguous examples. Do not select a live model from this fixture."
   }
 ]
