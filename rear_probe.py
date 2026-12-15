@@ -75,7 +75,12 @@ def summarize(frames):
     return result
 
 
-def run(db, prefixes):
+def lift_shadows(image):
+    """Fixed square-root curve on each RGB channel. No geometry changes."""
+    return image.point([round(255*(i/255)**.5) for i in range(256)]*3)
+
+
+def run(db, prefixes, *, shadows=False):
     from detection import Detector, MEGADETECTOR
     from profile_trial import available
     from raw_proposals import verify
@@ -111,14 +116,16 @@ def run(db, prefixes):
             detector = Detector(ROOT/"local/models/mdv6.onnx",snapshot_guard=check)
             if detector.checksum != MEGADETECTOR:
                 raise ValueError("Unexpected model")
-        output = detector.detect(pack(image),threshold=.20)
-        predictions = [dict(box=box,score=p.score) for p in output if (box:=restore(p.box))]
+        output = detector.detect(lift_shadows(image) if shadows else pack(image),threshold=.20)
+        predictions = [dict(box=box,score=p.score) for p in output
+                       if (box:=(p.box if shadows else restore(p.box)))]
         comparisons = {str(t):compare(record["targets"],saved["detections"],predictions,t)
                        for t in (.40,.20)}
         frames.append(dict(source=record["source"],annotation=digest(record),forward_ms=detector.forward_ms,
                            boundary_rejects=len(output)-len(predictions), predictions=predictions,
                            comparisons=comparisons))
-    return dict(timestamp=datetime.now(UTC).isoformat(),annotations=digest(selected),panels=PANELS,
+    return dict(timestamp=datetime.now(UTC).isoformat(),annotations=digest(selected),
+                view="full-rgb-sqrt" if shadows else "rear-panels", panels=[] if shadows else PANELS,
                 backend=detector.backend,detector=detector.checksum,trace=detector.trace,frames=frames,
                 summary=summarize(frames))
 
@@ -126,8 +133,9 @@ def run(db, prefixes):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix",nargs="+")
+    parser.add_argument("--shadows", action="store_true", help="Test a full frame with lifted shadows")
     parser.add_argument("--config",type=Path,default=ROOT/"config.json")
     args = parser.parse_args()
     path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
-        print(json.dumps(run(db,args.prefix)))
+        print(json.dumps(run(db,args.prefix,shadows=args.shadows)))

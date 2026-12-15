@@ -5,6 +5,17 @@ from rear_probe import compare, pack, restore
 
 
 class RearProbeTest(unittest.TestCase):
+    @unittest.skipUnless(find_spec("PIL"),"Pillow required")
+    def test_shadow_curve_preserves_geometry_and_original(self):
+        from PIL import Image
+        from rear_probe import lift_shadows
+        image = Image.new("RGB",(120,80))
+        image.putpixel((60,35),(0,64,255))
+        lifted = lift_shadows(image)
+        self.assertEqual(lifted.size,image.size)
+        self.assertEqual(lifted.getpixel((60,35)),(0,128,255))
+        self.assertEqual(image.getpixel((60,35)),(0,64,255))
+
     def test_coordinates_and_seam(self):
         self.assertEqual(restore([1,1,319,159]),[385,157,703,315])
         self.assertEqual(restore([1,161,319,319]),[577,157,895,315])

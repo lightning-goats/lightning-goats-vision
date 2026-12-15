@@ -144,6 +144,10 @@ class SceneTests(unittest.TestCase):
         self.assertEqual(sum(v["hits"] for v in goats.values()),1)
         self.assertEqual(sum(v["targets"] for v in goats.values()),2)
         self.assertEqual(goats["Cosmo"]["missed"],["second"])
+        self.assertEqual(sum(g["eligible"] for g in goats.values()),2)
+        self.assertEqual(base["linked"]["joint_max"],1)
+        self.assertEqual(base["linked"]["minimum_extra"],1)
+        self.assertEqual(lower["linked"]["minimum_extra"],0)
         self.assertEqual(lower["linked"]["goats"]["Cosmo"]["hits"],1)
         self.assertNotIn("linked",audit(self.db,[record])["runs"][0])
         self.db.execute("UPDATE crops SET label='Nova',revision=2 WHERE id='second'")
@@ -155,6 +159,24 @@ class SceneTests(unittest.TestCase):
                        dict(captured_utc="2026-12-16T03:00:01+00:00"),dict(frame_size=[200,100])]:
             self.db.execute("UPDATE crops SET provenance=? WHERE id='second'",(json.dumps(other|change),))
             self.assertEqual(audit(self.db)["runs"][0]["linked"]["goats"]["Cosmo"]["targets"],0)
+
+    def test_per_name_floor_and_optimistic_size_recovery(self):
+        from scene_audit import linked_summary
+        targets = [[0,0,12,12],[40,40,60,60]]
+        links = {0:("Nova","a",1),1:("Cosmo","b",1)}
+        record = dict(targets=targets,frame_size=[200,200])
+        frames = [(str(i),links,record,[{"box":targets[0]}] +
+                   ([{"box":targets[1]}] if i<5 else [])) for i in range(10)]
+        result = linked_summary(frames)
+        self.assertEqual(result["joint_max"],15)
+        self.assertEqual(result["required"],14)
+        self.assertEqual(result["minimum_extra"],2)
+        self.assertEqual(result["after_small"],2)
+        self.assertEqual(result["after_larger"],0)
+        self.assertEqual(result["goats"]["Newton"]["required"],0)
+        missing = linked_summary([("x",links,record,[])])
+        self.assertEqual(missing["goats"]["Nova"]["small_misses"],1)
+        self.assertEqual(missing["goats"]["Cosmo"]["larger_misses"],1)
 
     def test_no_assignment_in_crowded_overlap_or_ambiguous_crop(self):
         from scene_audit import reviewed_links

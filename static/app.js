@@ -469,9 +469,24 @@ function showSceneAudit(audit) {
       note.textContent = "Training observations only. Detected animals are more likely to have reviewed crops. " +
         "The counts measure detections in this subset. Recognition remains untested. Up to five missed crops per goat are available below.";
       details.append(summary,note);
+      const bound = row.linked;
+      if (linked && Number.isInteger(bound.minimum_extra)) {
+        const limit = document.createElement("p");
+        limit.textContent = "With perfect names and no tracking, at most " + bound.joint_max +
+          "/" + linked + " linked observations could use a distinct detection. " +
+          "Reaching 70% for each goat represented here needs " + bound.required +
+          " matches and at least " + bound.minimum_extra + " additional detections. " +
+          "Keeping current matches, recovering every small miss would leave " + bound.after_small +
+          " more matches needed. Recovering only larger misses would leave " + bound.after_larger + ".";
+        details.append(limit);
+      }
       for (const [name,c] of animals) {
         const line = document.createElement("div");
         line.textContent = name + (c.targets ? " · " + c.hits + "/" + c.targets + " matched " : " · no linked reviews");
+        if (c.targets && Number.isInteger(c.required)) {
+          line.append(" · need " + c.required + " for 70% · missed " + c.small_misses +
+            " small and " + c.larger_misses + " larger ");
+        }
         c.missed.forEach((id,index) => {
           const button = document.createElement("button");
           button.textContent = "Inspect miss " + (index+1);

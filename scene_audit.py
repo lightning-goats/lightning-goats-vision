@@ -95,17 +95,42 @@ def reviewed_links(db, record, channel):
 
 
 def linked_summary(entries):
-    totals = {name:dict(hits=0,targets=0,missed=[]) for name in NAMES}
+    """Bound snapshot-only coverage. Never count a shared detection twice."""
+    totals = {name:dict(hits=0,targets=0,missed=[],eligible=0,small_misses=0,
+                        larger_misses=0) for name in NAMES}
     keys = []
-    for version,links,matched in entries:
-        keys.append([version,sorted(links.items())])
+    joint = 0
+    for version,links,record,boxes in entries:
+        targets = record["targets"]
+        matched = match(targets,boxes)
+        keys.append([version,sorted(links.items()),boxes])
+        joint += len(match([targets[i] for i in links],boxes))
+        width,height = record["frame_size"]
         for index,(name,crop,_) in links.items():
-            totals[name]["targets"] += 1
+            item = totals[name]
+            item["targets"] += 1
+            item["eligible"] += any(iou(targets[index],p["box"]) >= .50 for p in boxes)
             if index in matched:
-                totals[name]["hits"] += 1
-            elif len(totals[name]["missed"]) < 5:
-                totals[name]["missed"].append(crop)
-    return dict(version=digest(keys), goats=totals)
+                item["hits"] += 1
+            else:
+                x,y,r,b = targets[index]
+                small = 100*(r-x)*(b-y) < width*height
+                item["small_misses" if small else "larger_misses"] += 1
+                if len(item["missed"]) < 5:
+                    item["missed"].append(crop)
+    for item in totals.values():
+        required = (7*item["targets"]+9)//10
+        item["required"] = required
+        item["shortfall"] = max(0,required-item["hits"])
+    required = sum(c["required"] for c in totals.values())
+    # Both constraints are necessary. Individual eligibility ignores collisions,
+    # while the pooled maximum can put surplus hits on the wrong animals.
+    minimum = max(required-joint, sum(max(0,c["required"]-c["eligible"]) for c in totals.values()))
+    return dict(version=digest(keys), goats=totals, joint_max=joint, required=required,
+                minimum_extra=minimum,
+                fixed_extra=sum(c["shortfall"] for c in totals.values()),
+                after_small=sum(max(0,c["shortfall"]-c["small_misses"]) for c in totals.values()),
+                after_larger=sum(max(0,c["shortfall"]-c["larger_misses"]) for c in totals.values()))
 
 
 def recover_boxes(db,record,report):
@@ -207,11 +232,11 @@ def audit(db, provisional=None):
         links = None
         if provisional is None and "crops" in tables and record.get("kind") == "operator scene review":
             links = reviewed_links(db,record,report["channel"])
-            linked[key + (None,)].append((version,links,match(targets,base)))
+            linked[key + (None,)].append((version,links,record,base))
         extra = report.get("comparison")
         if not recovered and extra and not extra["truncated"]:
             if links is not None:
-                linked[key + (extra["threshold"],)].append((version,links,match(targets,base+extra["extra"])))
+                linked[key + (extra["threshold"],)].append((version,links,record,base+extra["extra"]))
             locations[key + (extra["threshold"],)].append(coverage(record, base+extra["extra"]))
             groups[key + (extra["threshold"],)].append((version, scores(targets, base+extra["extra"]), baseline))
     for (model, backend, channel, threshold, lower), frames in groups.items():
