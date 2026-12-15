@@ -1,7 +1,9 @@
-# Lightning Goats Vision · Master goal v1.0
+# Lightning Goats Vision · Master goal v1.1
 
 **Mission for the Dell coding agent**  
 Build, test and operate a local service that places a stable, readable name above each confidently identified goat in the Lightning Goats livestream. A viewer should be able to follow Cosmo, Nova, Newton, Rowan and Dexter around the pen. When evidence is weak, leave the goat unnamed. Protect the broadcast above all else.
+
+**Operator workflow** — Host the dashboard on the Dell. Make it usable from the development laptop in a standard browser for labeling goats and comparing training results. This is a core deliverable starting in M0, independent of optional HOME integration.
 
 **First action** — Read this goal, inspect the checkout and host without changing the stream, then build a runnable local dashboard and replay demonstration with synthetic tracks. Establish a measured OBS-only baseline before adding live inference. Continue through the milestones below, recording evidence as you go. A plan alone does not complete a milestone.
 
@@ -35,9 +37,9 @@ Use the simplest stack that passes the tests. Verify runtime support for the act
 
 ### M0 · Make progress visible
 
-Create a README with one-command local startup, an example configuration, ignore rules, dependency lock, tests and a loopback-only dashboard. Provide a deterministic replay with synthetic tracks for all five names, crossings, missing data and a disconnected renderer. Label simulation prominently and keep it isolated from live output.
+Create a README with one-command local startup, an example configuration, ignore rules, dependency lock, tests and a Dell-hosted dashboard with private access from the development laptop as described in section 4. Provide a deterministic replay with synthetic tracks for all five names, crossings, missing data and a disconnected renderer. Label simulation prominently and keep it isolated from live output.
 
-**Exit** — A fresh checkout can run tests and display a moving preview without a camera, GPU, OBS or credentials. The dashboard shows the current milestone, next experiment and which results are still unknown.
+**Exit** — A fresh checkout can run tests and display a moving preview without a camera, GPU, OBS or credentials. The dashboard shows the current milestone, next experiment and which results are still unknown. Demonstrate a remote review with a synthetic crop and sample experiment from the development laptop. Track an unavailable second device as pending verification.
 
 ### M1 · Establish the broadcast budget
 
@@ -59,7 +61,7 @@ Build an operator review queue with crop, optional context, timestamp, track his
 - Prioritize novel, uncertain and conflicting cases while sampling confident predictions for audit. Deduplicate near-identical frames. If using high-resolution snapshots, verify time and spatial correspondence before attaching a label.
 - Record provenance, label revisions and dataset versions. Keep model suggestions distinct from verified labels. Bound storage by bytes and age, reserve disk space for OBS, and stop collection before exhausting it. Preserve reviewed data and flag retention decisions to the operator.
 
-**Exit** — Review a complete sample from capture through correction and dataset export. Demonstrate duplicate suppression, disk limits and recoverable labels. Show verified counts and remaining gaps for every goat.
+**Exit** — From the development laptop, review a sample, correct its identity, undo and reapply the correction, then verify that the Dell exports the intended label in the next dataset version. Demonstrate duplicate suppression, disk limits and recoverable labels. Show verified counts and remaining gaps for every goat.
 
 ### M3 · Identify individuals and test generalization
 
@@ -67,7 +69,7 @@ Split by recording session and day before extracting training and test examples.
 
 Train reproducibly. Log dataset manifest, code revision, model checksum, random seed, configuration, runtime, metrics and comparison to the current best model. Evaluate per-goat confusion, precision, coverage, detection recall and abstention. Check for shortcuts such as background, camera location or time of day. Inspect the worst mistakes. Allow a reviewed training job to be queued, paused or cancelled. Promote models explicitly and keep the previous working version.
 
-**Exit** — Provide a reproducible comparison on unseen sessions, including failures and support counts for each goat. Only identities that pass the release criteria may appear in a public candidate.
+**Exit** — Open two runs side by side on the development laptop and inspect a misclassification with its source crop. Provide a reproducible comparison on unseen sessions, including failures and support counts for each goat. Only identities that pass the release criteria may appear in a public candidate.
 
 ### M4 · Keep names attached to the right animals
 
@@ -101,9 +103,27 @@ Provide an operator runbook covering installation, private preview, adding a sep
 
 After the overlay is stable, offer opt-in MQTT publication for openHAB. Document a versioned topic and payload contract for availability, last seen, confident presence, observation time and feeder-zone visits. Use expiry and distinguish unknown or offline from confirmed absence. Publish no images by default. Test broker outage and recovery without affecting the overlay. Treat zone visits as observations only. They cannot establish feed consumption or authorize a feeding. Keep this extension outside the core release decision.
 
-## 4. Local dashboard as the project record
+## 4. Dell-hosted dashboard and remote review
 
 Serve a canonical operator page on an available loopback port and document the URL. Use local assets, persistent state, UTC timestamps with local display and stable links to runs. The page must work with the camera offline. Refresh from actual service state, test results and recorded experiments. Distinguish measured, estimated, simulated, stale and unavailable values.
+
+### Access from the development laptop
+
+Use an SSH local port forward over an existing authorized network route as the default. The dashboard stays bound to Dell loopback. Give the operator a single command or launcher and a bookmarkable URL. For example, with dashboard port 8790 on the Dell and an existing SSH alias named `dell`, run this on the development laptop.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8791:127.0.0.1:8790 dell
+```
+
+Open `http://127.0.0.1:8791/` on that laptop. Substitute verified available ports and the configured SSH destination in the private handoff. Document how to start, stop and reconnect, resolve port conflicts and verify access. If SSH or routing is unavailable, report the missing prerequisite and continue local work. Do not expose a public endpoint or change firewall, router or SSH settings as a workaround.
+
+- Keep the review UI, images, reports, API and live updates on the same browser origin using relative links. Verify WebSocket or event-stream updates through the tunnel. Do not require a checkout, mounted filesystem, camera credentials or training runtime on the laptop.
+- Separate the review service from the OBS overlay and administrative controls. Permit annotation edits and read-only experiment inspection through the review service. Keep model promotion, deployment, training controls and broadcast changes on the Dell. Enforce this separation server-side.
+- The Dell owns the dataset and run history. Acknowledge a saved label only after durable storage. Show pending, saved, failed and conflicting edits. Use revision checks to avoid overwriting another review. After a disconnect, mark data stale, refresh authoritative state and resume the queue without silently dropping or duplicating edits.
+- Show the crop and optional context with keyboard labeling for all five goats, Unknown, Not a goat and defer. Support filtering by identity, uncertainty and review status. Show progress and corrections. For each run, include learning curves where available, per-goat support, precision, coverage, confusion matrix, failure examples and comparison with the active model. Flag different evaluation sets.
+- Serve bounded thumbnails and load full context on demand. Test remote browsing during shadow operation. Closing the browser or tunnel must leave inference, OBS, training jobs and saved work intact.
+
+### Project record
 
 | View | Questions it must answer |
 | --- | --- |
@@ -130,6 +150,7 @@ These are engineering targets to validate on the Dell. Report deviations explici
 | Rendering | Start at 5 inference updates/s and 30 fps animation. Measure median and p95 frame age and tag displacement. Clear disconnected or stale tags within one second. No overlap with reserved regions. |
 | Broadcast | No vision-caused interruption, encoder overload, sustained thermal throttling or visible degradation. Initially allow at most 0.1 percentage point increase in each of rendering and encoding lag over matched baseline. Report raw counts and durations. |
 | Resource budget | Aim for ≤2 GiB incremental VRAM, ≤3 GiB incremental RAM and ≤20 W average incremental laptop power. Measure matched wall power when possible. GPU telemetry alone cannot establish total consumption. |
+| Remote review | Verify on the development laptop that a saved correction survives reconnect, conflicting edits are flagged, two runs and their images load, and results remain available with the camera offline. Confirm the OBS layer remains independent. Record evidence and the access instructions. |
 | Resilience | Demonstrate camera loss, decoder failure, GPU unavailability, full collection quota, service restart, malformed events and manual disable. Output must clear safely and original streaming must continue. |
 
 ## 6. Handoff and completion
@@ -138,4 +159,4 @@ Maintain small, reviewable commits. Provide a clean setup guide, architecture an
 
 At the end of each work session, update the dashboard with completed changes, test evidence, unresolved risks and the next executable step. On resumption, read the goal, inspect the working tree and latest run, then continue from the earliest unmet dependency. Do not repeat successful work without a reason.
 
-**Core completion** requires verified recognition for all five goats, a tested transparent overlay, demonstrated broadcast stability, working operator controls, reproducible setup and rollback, and a documented live verification. Report partial readiness honestly if any goat lacks evidence or public activation is pending. Keep optional analytics separate from that verdict.
+**Core completion** requires remote labeling and training review verified on the development laptop, verified recognition for all five goats, a tested transparent overlay, demonstrated broadcast stability, working operator controls, reproducible setup and rollback, and a documented live verification. Report partial readiness honestly if any goat lacks evidence or public activation is pending. Keep optional analytics separate from that verdict.
