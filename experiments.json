@@ -1455,5 +1455,29 @@
     "result": "Firefox showed the right-side crop first, excluded the validation example and fit a 500 px viewport. Scheduled detections matched 5/6 marked goats in the two receipts. A missed rear animal was queued without a name. The refreshed backup has 49 named reviews and one Unknown. Only 1/46 camera views is centered on the right.",
     "decision": "Offer the ranking as a review option. Retain regular pending review for other sources. Do not infer names from position.",
     "next": "Measure whether future reviewed crops broaden coverage. Continue gathering other recording days and confirmed empty scenes."
+  },
+  {
+    "id": "m5-moving-exclusions",
+    "title": "Moving exclusions during a synthetic crossing",
+    "timestamp": "2026-12-15T20:25:27Z",
+    "status": "private Firefox trial · mobile displacement open",
+    "recipe": "Run browser_zones.py with Firefox and geckodriver under a capped user scope. Test moving and fixed regions, delayed and malformed updates, release and expiry.",
+    "revision": "cc0467f",
+    "input": "Two synthetic tracks on 15 frames per canvas. No camera connection or OBS changes.",
+    "result": "First 1080p attempt left tags visible on 8/15 frames. Limiting smoothing alone did not help. Allowing lateral clearance increased this to 10/15, with 10/30 tags and p95 pointer distance 18 px. Mobile showed 29/30 on 15/15 with p95 distance 60.22 px. Zero reserved-pixel violations on both.",
+    "decision": "Keep private. Mobile displacement and full-size suppression remain concerns. These artificial regions cannot verify actual program overlays.",
+    "next": "Check whether mobile placement can reduce displacement while retaining clear, unambiguous pointers."
+  },
+  {
+    "id": "m5-expiry-timer",
+    "title": "Overlay clearing after private server termination",
+    "timestamp": "2026-12-15T20:25:30Z",
+    "status": "Firefox rerun passed · OBS timing unverified",
+    "recipe": "Run browser_zones.py. Stop only the child demo servers. Measure first marker-only draw inside Firefox and check canvas alpha below it.",
+    "revision": "cc0467f",
+    "input": "Three initial and three repeat instrumented terminations on isolated loopback pages. 650 ms synthetic expiry.",
+    "result": "External polling first observed a blank canvas after 1034 ms, missing the 1 s target. Added a separate expiry timer. Instrumented draws cleared after 569, 434, 564 ms, then 647, 570, 584 ms on rerun. Demo root stayed transparent.",
+    "decision": "Keep timer plus frame deadlines. Browser draw time excludes presentation latency and the original polling result included remote control overhead.",
+    "next": "Verify the watchdog in an isolated OBS browser preview before considering activation."
   }
 ]
