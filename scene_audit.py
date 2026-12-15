@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from detector_audit import match
 from recognition import digest
+from regions import iou
 
 ROOT = Path(__file__).resolve().parent
 
@@ -43,12 +44,19 @@ def coverage(record, detections):
     matched = match(targets, detections)
     result = {key: {"targets": 0, "hits": 0, "frames": 0}
               for key in ("left", "middle", "right", "upper", "lower", "small", "larger")}
+    for key in ("small", "larger"):
+        result[key].update(disjoint=0, marginal=0, partial=0, near=0, competing=0)
     for index, (x, y, r, b) in enumerate(targets):
         if r > width or b > height:
             raise ValueError("Target outside scene")
         third = ("left", "middle", "right")[3*(x+r)//(2*width)]
         vertical = "upper" if 3*(y+b) < 2*height else "lower"
         scale = "small" if 100*(r-x)*(b-y) < width*height else "larger"
+        if index not in matched:
+            overlap = max((iou(targets[index], p["box"]) for p in detections), default=0)
+            reason = ("disjoint" if overlap == 0 else "marginal" if overlap < .1 else
+                      "partial" if overlap < .3 else "near" if overlap < .5 else "competing")
+            result[scale][reason] += 1
         for key in (third, vertical, scale):
             group = result[key]
             group["targets"] += 1

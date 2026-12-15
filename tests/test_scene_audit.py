@@ -95,8 +95,9 @@ class SceneTests(unittest.TestCase):
         c = base["coverage"]
         self.assertEqual(c["left"]["hits"]+c["middle"]["hits"],1)
         self.assertEqual(c["upper"],dict(hits=1,targets=2,frames=1))
-        self.assertEqual(c["small"],dict(hits=0,targets=1,frames=1))
-        self.assertEqual(c["right"],c["small"])
+        self.assertEqual(c["small"]["disjoint"],1)
+        self.assertEqual(c["larger"]["competing"],1)
+        self.assertEqual(c["right"],dict(hits=0,targets=1,frames=1))
         self.assertEqual(lower["coverage"]["larger"]["targets"],2)
         self.assertNotIn("coverage",audit(self.db)["runs"][0])
         records[0]["frame_size"]=[75,100]
@@ -117,3 +118,11 @@ class SceneTests(unittest.TestCase):
         self.db.execute("UPDATE snapshot_runs SET report=json_remove(report,'$.detections')")
         report = audit(self.db)
         self.assertEqual((report["missing_boxes"], report["scored"], report["runs"]), (1,0,[]))
+
+    def test_diagnostic_overlap_does_not_reclassify_misses(self):
+        from scene_audit import coverage
+        record = dict(targets=[[0,0,100,100]],frame_size=[100,100])
+        for width,group in [(1,"marginal"),(10,"partial"),(30,"near"),(50,"hits")]:
+            counts = coverage(record,[dict(box=[0,0,width,100])])["larger"]
+            self.assertEqual(counts[group],1)
+            self.assertEqual(counts["hits"],int(width==50))

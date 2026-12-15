@@ -464,6 +464,9 @@ function showSceneAudit(audit) {
         const line = document.createElement("div");
         line.textContent = label + (c.targets ? " · " + c.hits + "/" + c.targets +
           " matched in " + c.frames + " scenes" : " · no marked goats");
+        if (c.disjoint !== undefined && c.targets > c.hits)
+          line.append(" · " + c.disjoint + " misses without any overlap · " +
+            c.near + " at 30% to under 50% IoU · " + c.competing + " competing for a matched box");
         details.append(line);
       }
       item.append(details);
