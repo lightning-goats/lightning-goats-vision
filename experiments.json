@@ -1407,5 +1407,17 @@
     "result": "42 training crops including one Unknown. Cosmo 5, Nova 9, Newton 14, Rowan 6, Dexter 7. No validation or final evaluation examples. SQLite integrity, image checksums, revisions and labels matched the export.",
     "decision": "No identity release or accuracy estimate. Only Newton has examples on two days.",
     "next": "Continue collecting verified examples on separate days and preserve scheduled evaluation splits."
+  },
+  {
+    "id": "m3-similarity-01",
+    "title": "Repeated views in the reviewed training export",
+    "timestamp": "2026-12-15T20:10:05Z",
+    "status": "training data audit · split guard tested on fixtures",
+    "recipe": "Run reviewed_dataset.py with the local configuration, frozen day calendar, --extract and --backup. Compare similarity.json and the non-null feature counts. Run test_crop_similarity.py.",
+    "revision": "006e6db",
+    "input": "42 training observations in df8116fa. No validation or final evaluation examples. Provisional thresholds chosen after inspecting this training batch.",
+    "result": "53 of 861 pairs shared at least one indexed byte. One same-track pair differed by six bits and 14.33 RGB levels on average. Visual inspection confirmed a repeated pose one second apart. Both reviews remain saved. 40 named training vectors and one Unknown remain.",
+    "decision": "Skip later close matches on the same named training track. Stop before fitting on potential split overlap. No accuracy claim. No real model training performed.",
+    "next": "Measure false alerts and missed repeats across more recording days. Keep final evaluation separate."
   }
 ]
