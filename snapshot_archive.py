@@ -9,7 +9,8 @@ from threading import Lock
 import time
 
 from crop_queue import DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_CONTEXT, MAX_IMAGE
-from regions import padded_box, thumbnail
+from regions import iou, padded_box, thumbnail
+from recognition import NAMES
 
 MAX_JPEG = 8 * 1024**2
 MAX_PREVIEW = 512 * 1024
@@ -176,10 +177,42 @@ def drafts(db, root, items, targets=None):
     return result
 
 
+def outside_targets(db, scene):
+    """Return crop references for separately named animals with no box intersection."""
+    if scene.get("kind") != "operator scene review" or scene.get("state") not in ("complete","empty"):
+        return []
+    rows = db.execute("""SELECT id,label,provenance FROM crops WHERE
+        json_extract(provenance,'$.source')='approved-recording' AND
+        json_extract(provenance,'$.session')=? ORDER BY id""",(scene["source"],))
+    results = []
+    for key,label,raw in rows:
+        if label not in NAMES:
+            continue
+        meta = json.loads(raw)
+        if (meta.get("origin") in ("instar-manual","instar-snapshot")
+                and meta.get("captured_utc")==scene["received"]
+                and meta.get("frame_size")==scene["frame_size"] and meta.get("box")
+                and not any(iou(meta["box"],t)>0 for t in scene["targets"])):
+            results.append(dict(id=key,box=meta["box"]))
+    return results
+
+
+def omission_guides(db, item, record):
+    from zoneinfo import ZoneInfo
+    if (record.get("received") != item["received"] or record.get("source") != item["session"]
+            or not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone()):
+        return []
+    day = datetime.fromisoformat(item["received"]).astimezone(ZoneInfo("America/Denver")).date().isoformat()
+    if not all(db.execute("SELECT 1 FROM dataset_roles WHERE kind=? AND identifier=? AND split='train'",
+                          pair).fetchone() for pair in (("day",day),("session",item["session"]))):
+        return []
+    return outside_targets(db,record)[:8]
+
+
 def review_listing(store, offset, mode="all"):
     from zoneinfo import ZoneInfo
 
-    if mode not in ("all","misses","drafts"):
+    if mode not in ("all","misses","drafts","omissions"):
         raise ValueError("Invalid still filter")
     with store.connect() as db:
         db.execute("BEGIN")
@@ -213,7 +246,12 @@ def review_listing(store, offset, mode="all"):
             return not reviewed or not db.execute(
                 "SELECT 1 FROM scene_reviews WHERE session=? LIMIT 1", (item["session"],)).fetchone()
 
-        include = {"all": None, "misses": needs_check, "drafts": needs_review}[mode]
+        def has_omission(item):
+            row = reviewed and db.execute("SELECT record FROM scene_reviews WHERE session=? "
+                                         "ORDER BY revision DESC LIMIT 1",(item["session"],)).fetchone()
+            return row and omission_guides(db,item,json.loads(row[0]))
+
+        include = {"all": None, "misses": needs_check, "drafts": needs_review, "omissions":has_omission}[mode]
         page = listing(store.path.parent, offset, include)
         page["mode"] = mode
         available = drafts(db, store.path.parent, page["items"], targets)
@@ -229,7 +267,6 @@ def scene(store, filename, edit=None):
     """Save complete visible extents separately from identity crops and detector suggestions."""
     import shutil
     from PIL import Image
-    from regions import iou
 
     if not SNAPSHOT.fullmatch(filename):
         raise FileNotFoundError
@@ -257,6 +294,9 @@ def scene(store, filename, edit=None):
         if not row and size == (1280,720):
             draft = drafts(db, root, [info]).get(info["session"])
         if edit is None:
+            guides = omission_guides(db,info,current)
+            if guides:
+                return 200, current | {"guides":guides}
             return 200, current | ({"draft": draft} if draft else {})
         assisted = edit.get("assisted", False) if isinstance(edit, dict) else False
         if type(assisted) is not bool:
@@ -287,4 +327,5 @@ def scene(store, filename, edit=None):
                   "kind": "operator scene review", "updated": datetime.now(UTC).isoformat()}
         db.execute("INSERT INTO scene_reviews VALUES (?,?,?)",
                    (info["session"], record["revision"], json.dumps(record)))
-        return 200, record
+        guides = omission_guides(db,info,record)
+        return 200, record | ({"guides":guides} if guides else {})

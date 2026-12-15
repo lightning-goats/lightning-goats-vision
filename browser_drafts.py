@@ -143,6 +143,31 @@ def check(folder):
                 wait_for(lambda:js(f"return el('queue-item').length===1 && el('crop-time').textContent.includes('{title} · Denver day')"),
                          "Wrong split in crop review")
             print("Separate training and holdout choices matched the recording-day totals.")
+            from snapshot_archive import review_image
+            crop = review_image(store,first[0],{"box":[1000,1000,5000,5000]})["id"]
+            store.crops.edit(crop,"Nova",0,datetime.now(UTC).isoformat())
+            js("location.hash='omissions'")
+            wait_for(lambda:js("return !el('scene-guides').hidden && !el('guide-links').firstChild.disabled"),
+                     "Missing outline for named crop in empty scene")
+            saved = export(store,days)
+            js("el('guide-links').firstChild.click()")
+            wait_for(lambda:js(f"return el('queue-item').value==='{crop}' && el('review-status').textContent.includes('Nova')"),
+                     "Wrong guide crop")
+            if export(store,days)!=saved:
+                raise RuntimeError("Opening crop changed the scene")
+            js("""
+              const c=el('still-canvas'),r=c.getBoundingClientRect();
+              c.setPointerCapture=()=>{};
+              for(const [type,d] of [['pointerdown',.1],['pointerup',.5]])
+                c.dispatchEvent(new PointerEvent(type,{pointerId:2,clientX:r.x+d*r.width,clientY:r.y+d*r.height}));
+              el('scene-add').click();
+              el('scene-save').click();
+            """)
+            wait_for(lambda:js("return el('scene-guides').hidden && el('scene-state').textContent.includes('complete · revision 4')"),
+                     "Guide did not clear after correction")
+            if request(app+"/api/stills?mode=omissions")["items"] or store.crops.review(crop)["revision"]!=1:
+                raise RuntimeError("Scene correction changed crop or left a stale omission")
+            print("Omission inspection preserved the scene. Corrected scene left the queue without changing the crop.")
         finally:
             request(base,"DELETE")
 

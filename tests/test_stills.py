@@ -159,6 +159,44 @@ class StillArchiveTest(TestCase):
         self.path.unlink()
         self.assertEqual(self.post(selection)[0],404)
 
+    def test_omission_guides_follow_latest_scene_crop_and_roles(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        key = self.post(self.selection)[1]["id"]
+        stamp = self.now.isoformat()
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        session = sha256(self.data).hexdigest()
+        self.route += "/scene"
+        self.assertEqual(self.post(dict(state="empty",revision=0,boxes=[]))[0],200)
+        self.store.crops.edit(key,"Nova",0,stamp)
+        def items():
+            return json.loads(dispatch(self.store,"GET","/api/stills?mode=omissions")[2])["items"]
+        def read():
+            return json.loads(dispatch(self.store,"GET",self.route)[2])
+        self.assertFalse(items())
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"train"},zone,session,stamp)
+        self.assertEqual(len(items()),1)
+        self.assertEqual(read()["guides"],[dict(id=key,box=[40,45,440,270])])
+        self.assertEqual(read()["revision"],1)
+        for kind in ("session","day"):
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind=?",(kind,))
+            self.assertFalse(items())
+            self.assertNotIn("guides",read())
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='train'")
+        self.store.crops.edit(key,"Defer",1,stamp)
+        self.assertFalse(items())
+        self.store.crops.edit(key,"Nova",2,stamp)
+        self.assertEqual(len(items()),1)
+        self.assertEqual(self.post(dict(state="complete",revision=1,boxes=[self.selection["box"]]))[0],200)
+        self.assertFalse(items())
+        self.assertNotIn("guides",read())
+        self.assertEqual(self.store.crops.review(key)["revision"],3)
+
     def test_misses_only_include_matching_unreviewed_training_receipts(self):
         from zoneinfo import ZoneInfo
         from reviewed_dataset import ensure_roles, freeze_receipt

@@ -12,10 +12,9 @@ from zoneinfo import ZoneInfo
 
 from crop_queue import DEFAULT_RESERVE
 from dashboard import ROOT, Store
-from recognition import digest, SPLITS, NAMES
-from regions import iou
+from recognition import digest, SPLITS
 from reviewed_dataset import freeze_scene_roles, save
-from snapshot_archive import cutoff, describe, MAX_JPEG, SNAPSHOT
+from snapshot_archive import cutoff, describe, MAX_JPEG, SNAPSHOT, outside_targets
 from scene_retention import enabled, inventory, REVIEW_DAYS
 
 MAX_SCENES = 2048
@@ -63,19 +62,8 @@ def check_annotations(store, manifest):
         for session,raw,_ in latest(db):
             if session not in selected:
                 continue
-            scene = json.loads(raw)
-            rows = db.execute("""SELECT label,provenance FROM crops WHERE
-                json_extract(provenance,'$.source')='approved-recording' AND
-                json_extract(provenance,'$.session')=?""",(session,))
-            for label,meta in rows:
-                if label not in NAMES:
-                    continue
-                meta = json.loads(meta)
-                if (meta.get("origin") in ("instar-manual","instar-snapshot")
-                        and meta.get("captured_utc")==scene["received"]
-                        and meta.get("frame_size")==scene["frame_size"] and meta.get("box")
-                        and not any(iou(meta["box"],t)>0 for t in scene["targets"])):
-                    raise ValueError("Named crop outside reviewed boxes. Check scene "+session[:8])
+            if outside_targets(db,json.loads(raw)):
+                raise ValueError("Named crop outside reviewed boxes. Check scene "+session[:8])
 
 
 def snapshot(store, days, timezone="America/Denver"):

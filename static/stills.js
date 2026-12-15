@@ -34,6 +34,16 @@
   function buttons() {
     const locked = busy || !scene || !source || !!drag;
     const batch = filter.value === "drafts";
+    const links = byId("guide-links");
+    links.replaceChildren();
+    byId("scene-guides").hidden = !scene?.guides?.length;
+    for (const [i,guide] of (scene?.guides || []).entries()) {
+      const inspect = document.createElement("button");
+      inspect.textContent = "Inspect crop " + (i+1);
+      inspect.disabled = locked || dirty || !!box || saving || loadingQueue;
+      inspect.onclick = () => openForReview(guide.id);
+      links.append(inspect);
+    }
     byId("draft-tools").hidden = !batch;
     byId("scene-suggestion").hidden = batch || !scene?.draft || dirty;
     byId("scene-draft").disabled = locked || dirty || !!box || !scene?.draft;
@@ -97,6 +107,18 @@
   function draw() {
     if (!source) return;
     ctx.drawImage(source, 0, 0);
+    if (scene?.guides) {
+      const [w,h] = scene.frame_size;
+      ctx.save();
+      ctx.strokeStyle = "#ff77c7";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7,4]);
+      for (const {box:[x,y,r,b]} of scene.guides) {
+        ctx.strokeRect(x*canvas.width/w, y*canvas.height/h,
+          (r-x)*canvas.width/w, (b-y)*canvas.height/h);
+      }
+      ctx.restore();
+    }
     if (scene && editor.open) {
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#28f5d1";
@@ -153,6 +175,10 @@
         next = page + data.items.length;
       }
       if (!select.length) {
+        if (filter.value === "omissions") {
+          message.textContent = "No named crops outside saved training boxes on this page.";
+          return;
+        }
         message.textContent = filter.value === "drafts" ? "No more drafts on this page. Refresh to revisit skipped scenes." : filter.value === "misses" ? "No unreviewed training stills with zero detections on this page." : "No saved stills on this page.";
         return;
       }
@@ -169,7 +195,9 @@
       canvas.height = image.naturalHeight;
       canvas.hidden = false;
       draw();
-      message.textContent = filter.value === "drafts" ?
+      message.textContent = filter.value === "omissions" ?
+        (scene?.guides ? "Check the outlined area before editing." : "Refresh to check the latest review.") :
+        filter.value === "drafts" ?
         (scene?.draft ? "Load the draft to inspect its boxes." : "Draft unavailable. Skip or refresh the list.") :
         filter.value === "misses" ?
         "No detections. Check behind mesh and along both edges before confirming an empty scene." :
@@ -308,6 +336,7 @@
         return;
       }
       if (filter.value === "drafts" && scene.revision === 0) next--;
+      if (filter.value === "omissions") next += Number(!!data.guides) - Number(!!scene.guides);
       // The misses query counts only unreviewed receipts. A save removes one
       // from the current page and withdrawing that review restores it.
       if (filter.value === "misses") {
@@ -349,7 +378,7 @@
   browser.addEventListener("toggle", () => { if (browser.open && !source) load(0); });
   function openLink() {
     if (location.hash === "#stills") browser.open = true;
-    if (!["#misses","#drafts"].includes(location.hash)) return;
+    if (!["#misses","#drafts","#omissions"].includes(location.hash)) return;
     browser.open = true;
     browser.scrollIntoView();
     if (filter.disabled || busy || dirty || drag || box) return;
