@@ -9,6 +9,7 @@ import time
 STATUS = Path(__file__).resolve().parent / "local/shadow-status.json"
 MODES = ("sampling", "reduced rate", "capture paused", "suspended")
 REASONS = ("GPU heat", "GPU memory", "GPU load", "encoder load", "CPU heat", "stable", "recovering")
+PHASES = ("baseline", "model load", "warmup", "decoder only", "recovery", "reconnect wait")
 RECOVERY = 20.
 
 
@@ -55,9 +56,9 @@ class Governor:
         return self.policy
 
 
-def publish(policy=None, consumer=None, path=None):
+def publish(policy=None, consumer=None, path=None, *, phase="idle"):
     from instar import save
-    data = {"updated": time.time(), "mode": "idle"}
+    data = {"updated": time.time(), "mode": phase}
     if policy is not None:
         data.update(mode=MODES[policy.stage], reason=policy.reason,
                     target_hz=consumer.hz, samples=len(consumer.records))
@@ -79,6 +80,8 @@ def read(path=None, now=None):
         age = (time.time() if now is None else now)-data["updated"]
         if not 0 <= age <= 5:
             return {"mode": "stale"}
+        if data["mode"] in PHASES:
+            return {"mode": data["mode"]}
         if data["mode"] not in MODES or data["reason"] not in REASONS:
             raise ValueError
         if not all(type(data[k]) is int and 0 <= data[k] <= 1000000 for k in ("samples","target_hz")):

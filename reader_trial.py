@@ -16,8 +16,13 @@ from pascal_probe import telemetry, check_headroom
 from profile_trial import StopTrial, available, check, profile_url
 from vision_control import collection_allowed
 from shadow_runtime import Governor, MODES, publish
+from reader_recovery import attempts
 
 LOCAL = Path(__file__).resolve().parent / "local"
+
+
+class CameraLoss(StopTrial):
+    """Only reader failures may be considered for a new measurement window."""
 
 
 class Feed:
@@ -119,18 +124,24 @@ def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
         available()
         row = sample(ws)
         row.update(phase=phase_name, cpu=cpu_state(), gpu=telemetry())
+        try:
+            guard(rows, row)
+        except Exception:
+            rows.append(row)
+            raise
+        if not governor:
+            publish(phase="decoder only" if phase_name == "reader" else phase_name)
         if feed:
             if feed.error:
-                raise StopTrial(feed.error)
+                raise CameraLoss(feed.error)
             if feed.latest:
                 stamp, count, _ = feed.latest[0]
                 row.update(decoded=count, age_ms=round((time.monotonic()-stamp)*1000, 1))
                 if row["age_ms"] > 500:
-                    raise StopTrial("No fresh frame")
+                    raise CameraLoss("No fresh frame")
             elif phase_name != "warmup" or i >= 3:
-                raise StopTrial("No video after startup")
+                raise CameraLoss("No video after startup")
         try:
-            guard(rows, row)
             if consumer:
                 if consumer.error:
                     raise StopTrial(consumer.error)
@@ -181,14 +192,17 @@ def trial(seconds, report, hz=None, track=False):
             phase(ws, rows, "warmup", 8, feed, consumer)
             after = phase(ws, rows, "reader", seconds, feed, consumer)
             if feed.error or not feed.hardware:
-                raise StopTrial(feed.error or "Hardware decode unavailable")
+                raise CameraLoss(feed.error or "Hardware decode unavailable")
+        except CameraLoss as error:
+            report["camera_failure"] = str(error)
+            raise
         finally:
             feed.stop.set()
             if consumer:
                 detector_thread.join(timeout=5)
                 report.update(detector=consumer.summary(), detections=consumer.records)
-                publish()
             worker.join(timeout=6)
+            report["reader_stopped"] = not worker.is_alive() and not (consumer and detector_thread.is_alive())
             report.update(decoded=feed.count, hardware=feed.hardware, unstamped=feed.unstamped,
                           max_extra_delay_ms=round(feed.max_drift*1000, 1))
             feed.latest.clear()
@@ -205,26 +219,42 @@ def trial(seconds, report, hz=None, track=False):
 
 
 def main():
-    from instar import save
+    import fcntl
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=(30, 60, 120), default=30)
     parser.add_argument("--detect-hz", type=int, choices=(1, 2, 5), help="Private CUDA inference trial")
     parser.add_argument("--track", action="store_true", help="Measure anonymous motion associations")
+    parser.add_argument("--retries", type=int, choices=(0,1,2), default=0,
+                        help="New paired trials after a transient camera loss")
     args = parser.parse_args()
     if args.track and not args.detect_hz:
         parser.error("--track requires --detect-hz")
+    group = datetime.now(UTC).isoformat()
+    with (LOCAL / "reader.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("Reader already active") from None
+        try:
+            report = attempts(lambda index: measure(args, group, index), args.retries,
+                              heartbeat=lambda: publish(phase="reconnect wait"))
+        except StopTrial as reason:
+            raise SystemExit(str(reason)) from None
+        finally:
+            publish()
+    if report["status"] != "measured":
+        raise SystemExit(1)
+
+
+def measure(args, group, index):
+    from instar import save
     stamp = datetime.now(UTC)
     path = LOCAL / stamp.strftime("reader-%Y%m%dT%H%M%S%fZ.json")
-    report = {"started": stamp.isoformat(), "seconds": args.seconds, "samples": [], "status": "interrupted"}
+    report = {"started": stamp.isoformat(), "seconds": args.seconds, "samples": [], "status": "interrupted",
+              "group": group, "attempt": index, "epoch": stamp.isoformat()}
     print(path, flush=True)
     try:
-        import fcntl
-        with (LOCAL / "reader.lock").open("a") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise StopTrial("Reader already active") from None
-            trial(args.seconds, report, args.detect_hz, args.track)
+        trial(args.seconds, report, args.detect_hz, args.track)
         report["status"] = "measured"
     except StopTrial as reason:
         report["status"] = str(reason)
@@ -234,8 +264,7 @@ def main():
         report["finished"] = datetime.now(UTC).isoformat()
         save(path, json.dumps(report).encode())
         print({k: v for k,v in report.items() if k not in ("samples", "detections")})
-    if report["status"] != "measured":
-        raise SystemExit(1)
+    return report
 
 
 if __name__ == "__main__":

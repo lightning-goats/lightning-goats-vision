@@ -97,5 +97,8 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual(json.loads(dispatch(store,"GET","/api/shadow")[2]), {"mode":"disabled"})
             runtime.publish()
             self.assertFalse(runtime.pause_optional())
+        for phase in runtime.PHASES:
+            runtime.publish(phase=phase)
+            self.assertEqual(runtime.read(), {"mode":phase})
         self.status.write_text('{"mode":"invalid"}')
         self.assertTrue(runtime.pause_optional())
