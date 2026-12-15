@@ -109,7 +109,7 @@ def guard(rows, reading):
         raise StopTrial("GPU memory budget exceeded")
 
 
-def phase(ws, rows, phase_name, seconds, feed=None):
+def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
     start = time.monotonic()
     initial = len(rows)
     for i in range(seconds//2 + 1):
@@ -129,12 +129,20 @@ def phase(ws, rows, phase_name, seconds, feed=None):
                 raise StopTrial("No video after startup")
         try:
             guard(rows, row)
+            if consumer:
+                if consumer.error:
+                    raise StopTrial(consumer.error)
+                consumer.checked = time.monotonic()
+                if phase_name == "reader" and i == 0:
+                    consumer.enabled.set()
+                if phase_name == "reader" and i == seconds//2:
+                    consumer.enabled.clear()
         finally:
             rows.append(row)
     return window(rows[initial:])
 
 
-def trial(seconds, report):
+def trial(seconds, report, hz=None):
     available()
     if defer_reason(max_wait=30, quiet_seconds=3, margin=2):
         raise StopTrial("Thermal deferral")
@@ -143,23 +151,44 @@ def trial(seconds, report):
     with connection() as ws:
         before = phase(ws, rows, "baseline", seconds)
         available()
+        consumer = None
+        if hz:
+            from shadow_detection import Consumer
+            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz)
+            consumer.checked = time.monotonic()
+            detector_thread = threading.Thread(target=consumer.run, daemon=True)
+            detector_thread.start()
+            try:
+                phase(ws, rows, "model load", 20, consumer=consumer)
+                if not consumer.ready.is_set():
+                    raise StopTrial("Model warmup timeout")
+            except BaseException:
+                feed.stop.set()
+                detector_thread.join(timeout=5)
+                report["detector"] = consumer.summary()
+                raise
         worker = threading.Thread(target=feed.run, daemon=True)
         worker.start()
         try:
-            phase(ws, rows, "warmup", 8, feed)
-            after = phase(ws, rows, "reader", seconds, feed)
+            phase(ws, rows, "warmup", 8, feed, consumer)
+            after = phase(ws, rows, "reader", seconds, feed, consumer)
             if feed.error or not feed.hardware:
                 raise StopTrial(feed.error or "Hardware decode unavailable")
         finally:
             feed.stop.set()
+            if consumer:
+                detector_thread.join(timeout=5)
+                report.update(detector=consumer.summary(), detections=consumer.records)
             worker.join(timeout=6)
             report.update(decoded=feed.count, hardware=feed.hardware, unstamped=feed.unstamped,
                           max_extra_delay_ms=round(feed.max_drift*1000, 1))
             feed.latest.clear()
-        if worker.is_alive():
+        if worker.is_alive() or (consumer and detector_thread.is_alive()):
             raise StopTrial("Reader shutdown timeout")
         phase(ws, rows, "recovery", 6)
         report["comparison"] = compare(before, after)
+        if consumer and (consumer.error or not consumer.records or not consumer.trace):
+            raise StopTrial(consumer.error or "No verified inference")
         measured = [r for r in rows if r["phase"] == "reader"]
         report["reader_fps"] = round((measured[-1]["decoded"]-measured[0]["decoded"])/after["duration_s"], 2)
         if report["reader_fps"] < 29:
@@ -170,13 +199,14 @@ def main():
     from instar import save
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=(30, 60, 120), default=30)
+    parser.add_argument("--detect-hz", type=int, choices=(1, 2, 5), help="Private CUDA inference trial")
     args = parser.parse_args()
     stamp = datetime.now(UTC)
     path = LOCAL / stamp.strftime("reader-%Y%m%dT%H%M%SZ.json")
     report = {"started": stamp.isoformat(), "seconds": args.seconds, "samples": [], "status": "interrupted"}
     print(path, flush=True)
     try:
-        trial(args.seconds, report)
+        trial(args.seconds, report, args.detect_hz)
         report["status"] = "measured"
     except StopTrial as reason:
         report["status"] = str(reason)
@@ -185,7 +215,7 @@ def main():
     finally:
         report["finished"] = datetime.now(UTC).isoformat()
         save(path, json.dumps(report).encode())
-        print({k: v for k,v in report.items() if k != "samples"})
+        print({k: v for k,v in report.items() if k not in ("samples", "detections")})
     if report["status"] != "measured":
         raise SystemExit(1)
 
