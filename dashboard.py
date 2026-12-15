@@ -14,7 +14,7 @@ from threading import Thread
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from crop_queue import CropQueue, MAX_IMAGE
+from crop_queue import CropQueue, DEFAULT_QUOTA, DEFAULT_RESERVE, MAX_IMAGE
 from identity import IdentityGate, Observation
 
 ROOT = Path(__file__).resolve().parent
@@ -72,8 +72,9 @@ def replay(tick):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, config=None):
         self.path = Path(path)
+        self.config = config or {}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.executescript("""
@@ -175,18 +176,25 @@ class Store:
 def dispatch(store, method, target, body=b"", tick=0):
     url = urlsplit(target)
     path = url.path
+    if method == "GET" and path == "/api/dataset":
+        return json_response(200, store.crops.summary(
+            NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),
+            store.config.get("reserve_bytes", DEFAULT_RESERVE)))
     if method == "GET" and path == "/api/crops":
         query = parse_qs(url.query)
         try:
             return json_response(200, store.crops.page(
-                query.get("status", [None])[0], int(query.get("offset", ["0"])[0])))
+                query.get("status", [None])[0], int(query.get("offset", ["0"])[0]),
+                query.get("identity", [None])[0], query.get("source", [None])[0],
+                query.get("score", [None])[0]))
         except ValueError:
             return json_response(400, {"error": "Invalid queue filter"})
     if path.startswith("/api/crops/"):
         crop_id = path.removeprefix("/api/crops/")
         if method == "GET":
-            if crop_id.endswith("/image"):
-                image = store.crops.image(crop_id.removesuffix("/image"))
+            if crop_id.endswith(("/image", "/context")):
+                crop_id, kind = crop_id.rsplit("/", 1)
+                image = store.crops.image(crop_id, context=kind == "context")
                 if image is not None:
                     return 200, "image/png", image
             else:
@@ -244,7 +252,7 @@ def main():
     parser.add_argument("--import-recognition", type=Path)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
-    store = Store(ROOT / config["database"])
+    store = Store(ROOT / config["database"], config)
     if args.export_fixture:
         print(json.dumps(store.export_fixture(), indent=2))
         return
@@ -254,8 +262,8 @@ def main():
             with image.open("rb") as file:
                 data = file.read(MAX_IMAGE + 1)
             crop_id, inserted = store.crops.add(data, json.loads(metadata.read_text()),
-                                               config.get("crop_quota_bytes", 256 * 1024**2),
-                                               config.get("reserve_bytes", 10 * 1024**3))
+                                               config.get("crop_quota_bytes", DEFAULT_QUOTA),
+                                               config.get("reserve_bytes", DEFAULT_RESERVE))
         except (OSError, ValueError, TypeError, AttributeError) as exc:
             parser.error(str(exc))
         print(json.dumps({"id": crop_id, "inserted": inserted}))

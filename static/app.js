@@ -64,9 +64,9 @@ async function poll() {
     const {data} = await get("/api/preview", {signal: AbortSignal.timeout(700)});
     currentTracks = data.tracks;
     lastFrame = performance.now();
-    const withheld = currentTracks.filter((track) => !track.name).length;
+    const reasons = [...new Set(currentTracks.map((track) => track.reason).filter(Boolean))];
     byId("preview-status").textContent = data.status === "replay"
-      ? `Replay frame ${data.tick} · ${withheld} names withheld`
+      ? `Replay frame ${data.tick} · ${reasons.join(", ") || "all five visible"}`
       : `Simulated ${data.status} · preview cleared`;
   } catch {
     lastFrame = 0;
@@ -74,111 +74,241 @@ async function poll() {
   setTimeout(poll, 200);
 }
 
-function describeReview(prefix = "Saved state") {
+const filters = ["queue-source", "queue-filter", "queue-identity", "queue-score"];
+const queue = byId("queue-item");
+let loadingQueue = false;
+let reviewRequest = 0;
+let hasNextPage = false;
+let imageReady = false;
+
+function controls() {
+  const busy = saving || loadingQueue;
+  const canEdit = !busy && review && imageReady;
+  for (const id of filters) byId(id).disabled = busy;
+  queue.disabled = busy || !queue.length;
+  byId("queue-next").disabled = busy || !hasNextPage;
+  byId("queue-prev").disabled = busy || !queueOffset;
+  byId("skip").disabled = busy || (queue.length < 2 && !hasNextPage);
+  byId("undo").disabled = !canEdit || !review.revision;
+  for (const button of byId("labels").children) button.disabled = !canEdit;
+}
+
+function describeReview(prefix) {
   const timestamp = review.updated ? " · " + new Date(review.updated).toLocaleString() : "";
   byId("review-status").textContent =
     `${prefix} · ${review.label ?? "Unreviewed"} · revision ${review.revision}${timestamp}`;
+  const meta = review.provenance;
+  byId("history").hidden = !review.history?.length;
+  byId("revisions").replaceChildren();
+  for (const edit of review.history ?? []) {
+    append("revisions", "li", `${edit.label ?? "Unreviewed"} · ${new Date(edit.updated).toLocaleString()}`);
+  }
+  byId("context").hidden = !review.has_context;
+  if (meta) {
+    byId("crop-source").textContent = (meta.source === "synthetic" ? "Synthetic" : "Recording") +
+      " · Track " + meta.track;
+    const details = [new Date(meta.captured_utc).toLocaleString()];
+    if (meta.timestamp_basis === "estimated") details.push("Time estimated");
+    if (Number.isFinite(meta.score)) details.push(`${meta.category} score ${meta.score.toFixed(2)}`);
+    byId("crop-time").textContent = details.join(" · ");
+  }
 }
 
-async function refreshReview(prefix) {
+async function refreshReview(prefix = "Saved state") {
+  const request = ++reviewRequest;
   const path = reviewPath();
   try {
-    const {data} = await get(path, {signal: AbortSignal.timeout(2500)});
-    if (path !== reviewPath()) return;
+    const {data} = await get(path, {signal: AbortSignal.timeout(3000)});
+    if (request !== reviewRequest) return;
     review = data;
     describeReview(prefix);
   } catch {
-    if (path !== reviewPath()) return;
+    if (request !== reviewRequest) return;
     review = undefined;
-    byId("review-status").textContent = "Stale · saved label could not be loaded";
+    byId("review-status").textContent = "Stale · reconnect to check the saved label";
+    byId("retry-review").hidden = false;
+  } finally {
+    controls();
+  }
+}
+
+function selectCrop() {
+  selectedCrop = queue.value;
+  reviewRequest++;
+  review = undefined;
+  imageReady = false;
+  const image = byId("review-image");
+  image.hidden = true;
+  byId("crop").hidden = true;
+  byId("history").hidden = true;
+  byId("context").hidden = true;
+  byId("context").open = false;
+  byId("context-image").removeAttribute("src");
+  byId("retry-review").hidden = true;
+  byId("crop-time").textContent = "";
+  byId("crop-source").textContent = "";
+  byId("review-status").textContent = "";
+  byId("image-state").hidden = false;
+  controls();
+  if (!queue.length) {
+    byId("image-state").textContent = "No crops match these filters";
+    return;
+  }
+  byId("review-status").textContent = "Loading saved state…";
+  byId("image-state").textContent = "Loading crop…";
+  if (selectedCrop) {
+    const expected = selectedCrop;
+    const next = new Image();
+    next.src = reviewPath() + "/image";
+    next.decode().then(() => {
+      if (selectedCrop !== expected) return;
+      image.src = next.src;
+      image.hidden = false;
+      imageReady = true;
+      byId("image-state").hidden = true;
+      controls();
+    }).catch(() => {
+      if (selectedCrop !== expected) return;
+      byId("image-state").textContent = "Image unavailable";
+      byId("retry-review").hidden = false;
+    });
+  } else {
+    imageReady = true;
+    byId("crop-source").textContent = "Synthetic replay fixture · Track 1";
+    byId("crop").hidden = false;
+    byId("image-state").hidden = true;
+  }
+  refreshReview();
+}
+
+function optionTitle(item) {
+  const meta = item.provenance;
+  const source = meta.source === "synthetic" ? "Synthetic" : "Recording";
+  const time = new Date(meta.captured_utc).toLocaleTimeString();
+  return `${source} · ${time} · Track ${meta.track} · ${item.label ?? "Unreviewed"}`;
+}
+
+function queryForPage(offset) {
+  const query = new URLSearchParams({offset});
+  for (const id of filters) {
+    const value = byId(id).value;
+    if (value) query.set(id === "queue-filter" ? "status" : id.slice(6), value);
+  }
+  return "/api/crops?" + query;
+}
+
+async function loadQueue(offset = 0, preserve = false) {
+  if (saving) return;
+  loadingQueue = true;
+  controls();
+  const request = ++queueRequest;
+  try {
+    const {data} = await get(queryForPage(offset), {signal: AbortSignal.timeout(3500)});
+    if (request !== queueRequest) return;
+    queueOffset = offset;
+    hasNextPage = data.length === 50;
+    const options = data.map((item) => new Option(optionTitle(item), item.id));
+    if (!offset && filters.every((id) => !byId(id).value)) {
+      options.push(new Option("Synthetic replay fixture", ""));
+    }
+    queue.replaceChildren(...options);
+    if (preserve && options.some((option) => option.value === selectedCrop)) queue.value = selectedCrop;
+    byId("queue-status").textContent = data.length
+      ? `Crops ${offset + 1}–${offset + data.length}`
+      : "No imported crops on this page";
+    selectCrop();
+  } catch {
+    if (request !== queueRequest) return;
+    review = undefined;
+    byId("queue-status").textContent = "Crop queue unavailable · stale";
+    byId("retry-review").hidden = false;
+  } finally {
+    if (request === queueRequest) loadingQueue = false;
+    controls();
   }
 }
 
 async function save(label, action = "label") {
-  if (!review || saving) return;
+  if (!review || !imageReady || saving || loadingQueue) return;
   saving = true;
-  byId("queue-item").disabled = true;
+  controls();
   byId("review-status").textContent = action === "undo" ? "Undoing last edit…" : `Saving ${label}…`;
   try {
     const result = await get(reviewPath(), {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
+      method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({action, label, revision: review.revision}),
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(3000),
     });
-    review = result.data;
-    describeReview(result.conflict ? "Conflict · latest saved revision" : "Saved");
+    if (selectedCrop) queue.selectedOptions[0].textContent = optionTitle(result.data);
+    await refreshReview(result.conflict ? "Conflict · latest saved revision" : "Saved");
+    loadSummary();
   } catch {
-    await refreshReview("Save could not be confirmed · current saved state");
+    await refreshReview("Save unconfirmed · check the current label before retrying");
   } finally {
     saving = false;
-    byId("queue-item").disabled = false;
-    loadQueue();
+    controls();
   }
 }
 
-async function loadQueue() {
-  const request = ++queueRequest;
+async function loadSummary() {
   try {
-    const query = new URLSearchParams({offset: queueOffset});
-    if (byId("queue-filter").value) query.set("status", byId("queue-filter").value);
-    const {data} = await get("/api/crops?" + query);
-    if (request !== queueRequest) return;
-    const options = [new Option("Synthetic replay fixture", "")];
-    if (selectedCrop && !data.some((crop) => crop.id === selectedCrop)) {
-      options.push(new Option("Current crop (outside filter)", selectedCrop));
+    const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
+    byId("dataset-status").textContent = `${data.pending} pending of ${data.recorded} recorded crops · ${data.synthetic} synthetic crops excluded`;
+    byId("progress").replaceChildren();
+    for (const [name, counts] of Object.entries(data.goats)) {
+      const item = append("progress", "div", "");
+      const title = document.createElement("strong");
+      title.textContent = name;
+      const meter = document.createElement("progress");
+      meter.max = data.initial_target;
+      meter.value = counts.verified;
+      meter.setAttribute("aria-label", name + " verified examples");
+      const info = document.createElement("small");
+      info.textContent = counts.verified + " / " + data.initial_target + " · " + counts.days + " days";
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Coverage gaps";
+      details.append(summary, counts.missing_conditions.join(", ") || "All conditions tagged");
+      item.append(title, meter, info, details);
     }
-    for (const crop of data) {
-      const name = crop.provenance.source + " · " + crop.provenance.track + " · "
-        + (crop.label ?? "Unreviewed");
-      options.push(new Option(name, crop.id));
-    }
-    byId("queue-item").replaceChildren(...options);
-    byId("queue-item").value = selectedCrop;
-    byId("queue-prev").disabled = queueOffset === 0;
-    byId("queue-next").disabled = data.length < 50;
-    byId("queue-status").textContent = data.length
-      ? `Crops ${queueOffset + 1}–${queueOffset + data.length}`
-      : "No imported crops on this page";
+    const mib = (value) => (value / 2**20).toFixed(1);
+    const gib = (value) => (value / 2**30).toFixed(1);
+    byId("storage").textContent = `Images use ${mib(data.used_bytes)} / ${mib(data.quota_bytes)} MiB · ${gib(data.free_bytes)} GiB free · ${gib(data.reserve_bytes)} GiB reserved`;
   } catch {
-    if (request === queueRequest) byId("queue-status").textContent = "Crop queue unavailable";
+    byId("dataset-status").textContent = "Stale · dataset counts unavailable";
   }
 }
 
-function turnQueue(offset) {
-  queueOffset = Math.max(0, offset);
-  loadQueue();
-}
-
-byId("queue-filter").addEventListener("change", () => turnQueue(0));
-byId("queue-prev").addEventListener("click", () => turnQueue(queueOffset - 50));
-byId("queue-next").addEventListener("click", () => turnQueue(queueOffset + 50));
-byId("queue-item").addEventListener("change", () => {
-  selectedCrop = byId("queue-item").value;
-  review = undefined;
-  byId("review-status").textContent = "Loading saved label…";
-  const image = byId("review-image");
-  image.hidden = !selectedCrop;
-  byId("crop").hidden = Boolean(selectedCrop);
-  if (selectedCrop) image.src = reviewPath() + "/image";
-  else image.removeAttribute("src");
-  byId("crop-source").textContent = selectedCrop
-    ? byId("queue-item").selectedOptions[0].textContent : "Synthetic fixture · track 1 · replay frame 0";
-  refreshReview();
+for (const id of filters) byId(id).addEventListener("change", () => loadQueue());
+byId("queue-prev").addEventListener("click", () => loadQueue(Math.max(0, queueOffset - 50)));
+byId("queue-next").addEventListener("click", () => loadQueue(queueOffset + 50));
+queue.addEventListener("change", selectCrop);
+byId("context").addEventListener("toggle", () => {
+  if (byId("context").open && review?.has_context) byId("context-image").src = reviewPath() + "/context";
 });
-
+byId("skip").addEventListener("click", () => {
+  if (hasNextPage && queue.selectedIndex === queue.length - 1) return loadQueue(queueOffset + 50);
+  queue.selectedIndex = (queue.selectedIndex + 1) % queue.length;
+  selectCrop();
+});
 labels.forEach((label, index) => {
+  byId("queue-identity").add(new Option(label, label));
   const button = document.createElement("button");
   button.textContent = `${index + 1} · ${label}`;
   button.addEventListener("click", () => save(label));
   byId("labels").append(button);
 });
-byId("undo").addEventListener("click", () => { if (review?.revision) save(null, "undo"); });
+byId("undo").addEventListener("click", () => save(null, "undo"));
+byId("retry-review").addEventListener("click", () => loadQueue(queueOffset, true));
 document.addEventListener("keydown", (event) => {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.target.matches("select,input,textarea")) return;
+  const pane = byId("review").getBoundingClientRect();
+  if (pane.bottom < 0 || pane.top > window.innerHeight) return;
   const label = labels[Number(event.key) - 1];
-  if (label && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) save(label);
+  if (label) save(label);
+  if (event.key === "ArrowRight") byId("skip").click();
 });
-window.addEventListener("online", () => { if (!saving) refreshReview(); });
+window.addEventListener("online", () => { if (!saving) loadQueue(queueOffset, true); });
 
 function append(id, tag, value) {
   const element = document.createElement(tag);
@@ -280,7 +410,7 @@ async function showExperiment() {
 
 window.addEventListener("hashchange", showExperiment);
 loadProject().catch(() => { byId("summary").textContent = "Project record unavailable"; });
-refreshReview();
+loadSummary();
 loadQueue();
 poll();
 render();

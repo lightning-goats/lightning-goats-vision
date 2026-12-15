@@ -9,20 +9,45 @@
 </head>
 <body>
 <main>
-<header><span class="badge">SIMULATION</span><h1>Lightning Goats Vision</h1><p id="summary"></p></header>
-<section><h2>Replay preview</h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>
-<section><h2>Dataset review</h2>
-<label for="queue-filter">Review status</label>
-<select id="queue-filter"><option value="">All</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option></select>
-<label for="queue-item">Crop</label><select id="queue-item"><option value="">Synthetic replay fixture</option></select>
-<button id="queue-prev" type="button" disabled>Previous</button><button id="queue-next" type="button" disabled>Next</button>
-<p id="queue-status" role="status"></p><p id="crop-source">Synthetic fixture · track 1 · replay frame 0</p>
+<header><h1>Lightning Goats Vision</h1><p id="summary"></p>
+<nav aria-label="Dashboard"><a href="#review">Review</a><a href="#dataset">Dataset</a>
+<a href="#replay">Replay</a><a href="#experiments-view">Experiments</a>
+<a href="#operations">Roadmap</a><a href="#broadcast">Broadcast health</a></nav></header>
+<section id="review"><h2>Dataset review</h2>
+<div class="filters">
+<label>Source<select id="queue-source"><option value="">All sources</option>
+<option value="approved-recording">Recordings</option><option value="synthetic">Synthetic</option></select></label>
+<label>Review status<select id="queue-filter"><option value="">All</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option></select></label>
+<label>Saved identity<select id="queue-identity"><option value="">Any</option></select></label>
+<label>Detector score<select id="queue-score"><option value="">Any</option><option value="low">Below 0.5</option>
+<option value="high">0.5 and above</option><option value="missing">Unavailable</option></select></label>
+</div>
+<div class="queue-bar">
+<select id="queue-item" aria-label="Crop"></select>
+<button id="queue-prev" type="button" disabled>Previous page</button><button id="queue-next" type="button" disabled>Next page</button>
+</div>
+<p id="queue-status" role="status"></p>
+<div class="workspace">
+<div class="subject">
 <img id="review-image" alt="Goat review crop" hidden>
-<canvas id="crop" width="200" height="120" aria-label="Synthetic goat crop"></canvas>
-<div id="labels"></div><button id="undo">Undo last edit</button><p id="review-status" role="status">Loading saved label…</p></section>
-<section><h2>Roadmap and operations</h2><ul id="roadmap"></ul><p id="next"></p></section>
-<section><h2>Broadcast health</h2><ul id="health"></ul></section>
-<section><h2>Experiments</h2><ul id="experiments"></ul><article id="experiment"></article>
+<canvas id="crop" width="200" height="120" aria-label="Synthetic goat crop" hidden></canvas>
+<p id="image-state">Loading crop…</p>
+</div>
+<div><strong id="crop-source"></strong><p id="crop-time"></p>
+<div id="labels"></div>
+<div class="actions"><button id="undo" disabled>Undo last edit</button><button id="skip" disabled>Skip</button></div>
+<p id="review-status" role="status">Loading saved label…</p>
+<button id="retry-review" hidden>Reload saved state</button>
+<details id="history" hidden><summary>Label history</summary><ol id="revisions"></ol></details>
+</div></div>
+<details id="context" hidden><summary>View surrounding frame</summary><img id="context-image" alt="Surrounding view at the same capture time"></details>
+</section>
+<section id="dataset"><h2>Verified examples</h2>
+<p id="dataset-status" role="status"></p><div id="progress"></div><p id="storage"></p></section>
+<section id="replay"><h2>Replay preview <span class="badge">SIMULATION</span></h2><canvas id="preview" width="960" height="400" aria-label="Simulated goat tracks"></canvas><p id="preview-status" role="status"></p></section>
+<section id="operations"><h2>Roadmap and operations</h2><ul id="roadmap"></ul><p id="next"></p></section>
+<section id="broadcast"><h2>Broadcast health</h2><ul id="health"></ul></section>
+<section id="experiments-view"><h2>Experiments</h2><ul id="experiments"></ul><article id="experiment"></article>
 <div id="comparison" hidden>
 <h3>Compare recognition runs</h3>
 <label for="run-left">First run</label><select id="run-left"></select>
