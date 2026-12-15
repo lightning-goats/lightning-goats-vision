@@ -53,7 +53,7 @@ class Consumer:
             self.previous_stamp = None
             self.last_result = None
             if self.tracker:
-                self.tracker.tracks.clear()
+                self.tracker.reset()
         if policy.suspended:
             self.suspended_ticks += 1
             return
@@ -121,7 +121,7 @@ class Consumer:
         finally:
             self.last_result = None
             if self.tracker:
-                self.tracker.tracks.clear()
+                self.tracker.reset()
 
     def summary(self):
         ages = sorted(r["age_ms"] for r in self.records)

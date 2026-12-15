@@ -85,10 +85,33 @@ def cost(track, observation, tick, method, obscured):
     return value
 
 
+def area(box):
+    a,b,c,d = box
+    return (c-a)*(d-b)
+
+
+def spans_pair(box, previous):
+    """One detection covers most of two distinct boxes seen together."""
+    inside = []
+    a,b,c,d = box
+    for other in previous:
+        x,y,r,s = other
+        overlap = max(0,min(c,r)-max(a,x))*max(0,min(d,s)-max(b,y))
+        if overlap >= .60*area(other):
+            if any(iou(other, neighbor) < .50 for neighbor in inside):
+                return True
+            inside.append(other)
+    return False
+
+
 class Tracker:
-    def __init__(self, method="motion"):
+    def __init__(self, method="motion", *, guard_merges=True):
         if method not in ("overlap", "motion", "appearance"):
             raise ValueError("Unknown tracker")
+        self.guard_merges = guard_merges
+        self.previous_boxes = ()
+        self.merges = []
+        self.last_boxes_tick = None
         self.method = method
         self.tracks = {}
         self.next_id = 1
@@ -100,28 +123,69 @@ class Tracker:
         self.next_id += 1
         return track
 
+    def reset(self):
+        self.tracks.clear()
+        self.previous_boxes = ()
+        self.merges = []
+        self.last_boxes_tick = None
+
+    def merged(self, tick, observations, blocked):
+        boxes = [item.box for item in observations]
+        if not self.guard_merges or not boxes:
+            return [False]*len(boxes)
+        if self.last_boxes_tick is None or tick-self.last_boxes_tick > 3:
+            self.previous_boxes = ()
+            self.merges = []
+        flags = []
+        retained = []
+        previous = [(old,floor,stamp) for old,floor,stamp in self.merges
+                    if tick-stamp <= 3 and not spans_pair(old,boxes)]
+        for index, box in enumerate(boxes):
+            # Keep the original size floor through long merges. A moving composite
+            # must not become a new clean track when the old tracks expire.
+            minimum = next((floor for old,floor,_ in previous
+                            if iou(box,old) >= .50 and area(box) >= floor), None)
+            # Two overlapping but still separate detections already trigger the
+            # ordinary obstruction rule. Never latch both sides of a crossing.
+            if minimum is None and not blocked[index] and spans_pair(box,self.previous_boxes):
+                minimum = .75*area(box)
+            flags.append(minimum is not None)
+            if minimum is not None:
+                retained.append((box,minimum,tick))
+        # A brief missing detection can coincide with unrelated visible animals.
+        retained.extend(entry for entry in previous
+                        if not any(iou(entry[0],box) >= .50 for box in boxes))
+        self.previous_boxes = boxes
+        self.last_boxes_tick = tick
+        self.merges = retained[:MAX_ANIMALS]
+        return flags
+
     def step(self, epoch, tick, observations):
         if self.epoch != epoch or self.tick is None or tick != self.tick + 1:
-            self.tracks.clear()
+            self.reset()
         self.epoch, self.tick = epoch, tick
         if len(observations) > MAX_ANIMALS:
-            self.tracks.clear()
+            self.reset()
             return [Match(self.allocate(), True) for _ in observations]
         for item in observations:
             a,b,c,d = item.box
             if (not all(isfinite(n) for n in item.box) or a >= c or b >= d
                     or any(not 0 <= n <= 1 for n in item.appearance)):
-                self.tracks.clear()
+                self.reset()
                 raise ValueError("Invalid detection")
         active = {key: track for key,track in self.tracks.items() if tick-track.tick <= 3}
         ids = list(active)
         blocked = [any(i != j and iou(item.box, other.box) >= .10
                        for j,other in enumerate(observations))
                    for i,item in enumerate(observations)]
-        costs = [[cost(active[key], item, tick, self.method, blocked[i]) for key in ids]
+        merged = self.merged(tick, observations, blocked)
+        costs = [[1. if merged[i] else cost(active[key], item, tick, self.method, blocked[i]) for key in ids]
                  for i,item in enumerate(observations)]
         matches = []
         for index, column in enumerate(assignment(costs)):
+            if merged[index]:
+                matches.append(Match(self.allocate(), True))
+                continue
             item = observations[index]
             track_id = ids[column] if column is not None else self.allocate()
             old = active.get(track_id)

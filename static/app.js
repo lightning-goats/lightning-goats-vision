@@ -764,6 +764,44 @@ function showMotionCases(cases) {
   renderCase();
 }
 
+function showMergeCases(cases) {
+  append("experiment", "h4", "One box around two goats · synthetic replay");
+  const select = append("experiment", "select", "");
+  select.setAttribute("aria-label", "Merged detection scenario");
+  for (const scenario of cases) select.add(new Option(scenario.title));
+  const panel = append("experiment", "div", "");
+  panel.setAttribute("aria-live", "polite");
+  function render() {
+    const scenario = cases[select.selectedIndex];
+    const note = document.createElement("p");
+    note.textContent = "Unsafe naming on merged boxes fell from " + scenario.before +
+      " ms to " + scenario.after + " ms. Correct names on separate animals changed from " +
+      scenario.oldCorrect + " to " + scenario.correct + " of " + scenario.total + ".";
+    if (scenario.before === scenario.after)
+      note.textContent = "Unsafe naming on merged boxes stayed at " + scenario.after +
+        " ms. Both versions correctly named " + scenario.correct + " of " + scenario.total +
+        " separate observations.";
+    const table = document.createElement("table");
+    table.className = "motion-table";
+    const header = table.insertRow();
+    for (const title of ["Time", "Expected", "Original", "Guarded", "Blocked"]) {
+      const cell = document.createElement("th");
+      cell.textContent = title;
+      header.append(cell);
+    }
+    for (const [ms,truth,old,label,blocked] of scenario.rows) {
+      const row = table.insertRow();
+      if (!truth && label) row.className = "missing";
+      for (const value of [(ms / 1000).toFixed(1)+" s",truth ?? "Merged",old ?? "Hidden",
+                           label ?? "Hidden",blocked ? "Yes" : "No"])
+        row.insertCell().textContent = value;
+    }
+    panel.replaceChildren(note,table);
+  }
+  select.onchange = render;
+  render();
+}
+
 async function showExperiment() {
   byId("experiment").replaceChildren();
   if (!location.hash.startsWith("#run=")) return;
@@ -776,6 +814,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.merge_cases?.length) showMergeCases(run.merge_cases);
     if (run.motion_cases?.length) showMotionCases(run.motion_cases);
     byId("experiment").scrollIntoView({block:"start"});
   } catch {

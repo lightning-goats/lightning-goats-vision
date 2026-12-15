@@ -52,3 +52,33 @@ class TrackingTest(unittest.TestCase):
                 self.assertEqual(record["wrong_ms"], 0)
                 self.assertGreater(record["unnamed_ms"], 0)
                 self.assertLess(record["unnamed_ms"], record["visible"] * 200)
+
+    def test_single_box_merge_never_refreshes_clean_motion_or_identity(self):
+        from merge_replay import replay
+        for method in ("overlap","motion","appearance"):
+            for case in ("unequal","balanced","drift","arrival","interruption"):
+                trial = replay(case,True,method)
+                self.assertGreater(trial["merged_frames"],0)
+                self.assertEqual(trial["unsafe_ms"],0)
+                self.assertEqual(trial["wrong_clean_ms"],0)
+                self.assertEqual(trial["recovery_ms"],400)
+                self.assertTrue(all(blocked for _,name,_,blocked,_ in trial["timeline"] if not name))
+        self.assertEqual(replay("unequal",False)["unsafe_ms"],1200)
+        self.assertEqual(replay("starts-merged",True)["unsafe_ms"],1600)
+        for case in ("departure","single-growth"):
+            self.assertEqual(replay(case,True), replay(case,False))
+
+    def test_merged_boxes_do_not_displace_clean_tracks_and_reset_on_cut(self):
+        pair = [Detection((0,0,80,90)),Detection((90,0,130,75))]
+        group = [Detection((0,0,130,90))]
+        for epoch,tick in [("new",2),("one",4)]:
+            tracker = Tracker()
+            tracker.step("one",0,pair)
+            old = dict(tracker.tracks)
+            merged, = tracker.step("one",1,group)
+            self.assertTrue(merged.obstructed)
+            self.assertNotIn(merged.track,tracker.tracks)
+            self.assertEqual(tracker.tracks,old)
+            fresh, = tracker.step(epoch,tick,group)
+            self.assertFalse(fresh.obstructed)
+            self.assertFalse(tracker.merges)
