@@ -1,0 +1,72 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from dashboard import Store
+from recognition import run
+from recognition_demo import png
+from reviewed_dataset import extract, snapshot
+
+
+class ReviewedDatasetTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.store = Store(Path(directory.name) / "dashboard.sqlite3")
+        self.days = {"2025-03-04": "train", "2025-03-05": "validation", "2025-03-06": "holdout"}
+        self.timezone = "America/Denver"
+
+    def add(self, day, track, label, source="approved-recording"):
+        stamp = f"2025-03-{day:02d}T18:00:00+00:00"
+        meta = {"session": str(day), "track": str(track), "source": source, "captured_utc": stamp}
+        crop_id, _ = self.store.crops.add(png((day, track, 75)), meta, 100000, 0)
+        self.store.crops.edit(crop_id, label, 0, stamp)
+        return crop_id
+
+    def test_versioned_membership_across_edits_and_restart(self):
+        self.add(1, 1, "Cosmo", source="synthetic")
+        self.add(4, 1, "Defer")
+        crop = self.add(4, 2, "Nova")
+        manifest = snapshot(self.store, self.days, self.timezone)
+        self.assertEqual(len(manifest["samples"]), 1)
+        self.assertEqual(manifest["samples"][0]["id"], crop)
+        self.assertEqual(manifest, snapshot(self.store, self.days, self.timezone))
+        self.store.crops.edit(crop, "Newton", 1, "2026-01-01T12:34:56Z")
+        self.store = Store(self.store.path)
+        corrected = snapshot(self.store, self.days, self.timezone)
+        self.assertNotEqual(manifest["dataset_version"], corrected["dataset_version"])
+        self.assertEqual(corrected["samples"][0]["revision"], 2)
+        with self.assertRaisesRegex(ValueError, "must remain in train"):
+            snapshot(self.store, {"2025-03-04": "holdout"}, self.timezone)
+
+    def test_validation_does_not_read_reserved_pixels(self):
+        for day in (4, 5):
+            self.add(day, 1, "Cosmo")
+            self.add(day, 2, "Nova")
+        reserved = self.add(6, 1, "Cosmo")
+        manifest = snapshot(self.store, self.days, self.timezone)
+        with patch("reviewed_dataset.features", side_effect=lambda data: [len(data), 1]):
+            with patch.object(self.store.crops, "image", wraps=self.store.crops.image) as reader:
+                inputs = extract(self.store, manifest)
+                self.assertNotIn(reserved, inputs)
+                self.assertEqual(reader.call_count, 4)
+            final_inputs = extract(self.store, manifest, final=True)
+        settings = {"minimum_similarity": 0.9, "margin": 0.1}
+        result = run(manifest, inputs, settings, "test")
+        self.assertNotIn("holdout", result)
+        self.assertIsNone(result["validation"]["per_goat"]["Cosmo"]["detection_recall"])
+        report = self.store.experiments(self.store.import_recognition(result))
+        self.assertEqual(report["recognition"]["split"], "validation")
+        with self.assertRaisesRegex(ValueError, "evaluation partitions"):
+            run(manifest, final_inputs, settings, "test")
+        final = run(manifest, final_inputs, settings, "test", final=True)
+        self.assertEqual(final["holdout"]["per_goat"]["Cosmo"]["support"], 1)
+
+    def test_unknown_recording_day_rejected_before_split_assignment(self):
+        self.add(4, 1, "Newton")
+        self.add(7, 1, "Cosmo")
+        with self.assertRaisesRegex(ValueError, "Assign recording day"):
+            snapshot(self.store, self.days, self.timezone)
+        manifest = snapshot(self.store, {"2025-03-04": "holdout", "2025-03-07": "train"}, self.timezone)
+        self.assertEqual(len(manifest["samples"]), 2)

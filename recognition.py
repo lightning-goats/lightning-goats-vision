@@ -20,7 +20,7 @@ def digest(value):
     return sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def validate(manifest, embeddings):
+def split_membership(manifest):
     if manifest.get("schema") != 1 or not manifest.get("embedding_revision"):
         raise ValueError("Expected manifest schema 1 and an embedding_revision")
     if type(manifest.get("synthetic")) is not bool:
@@ -28,7 +28,6 @@ def validate(manifest, embeddings):
     seen = {}
     sample_ids = set()
     partitions = {name: [] for name in SPLITS}
-    dimension = None
     for row in manifest["samples"]:
         split = row["split"]
         if split not in partitions or row["label"] not in NAMES + UNKNOWN:
@@ -45,19 +44,33 @@ def validate(manifest, embeddings):
                 raise ValueError(f"Missing {key}")
             if seen.setdefault((key, value), split) != split:
                 raise ValueError(f"{key} crosses split boundaries")
-        vector = embeddings[sample_id]
-        if vector is not None:
-            if not isinstance(vector, list) or not vector or any(
-                type(value) not in (float, int) or not math.isfinite(value) for value in vector
-            ):
-                raise ValueError("Invalid embedding")
-            dimension = dimension if dimension is not None else len(vector)
-            if len(vector) != dimension:
-                raise ValueError("Embedding dimensions differ")
-            vector = normalize(vector)
-        partitions[split].append((row, vector))
-    if set(embeddings) != sample_ids or any(not partition for partition in partitions.values()):
-        raise ValueError("Embeddings and manifest must match, with all three partitions populated")
+        partitions[split].append(row)
+    return partitions
+
+
+def validate(manifest, embeddings, *, final=True):
+    members = split_membership(manifest)
+    partitions = {}
+    dimension = None
+    for split in SPLITS if final else ("train", "validation"):
+        if not members[split]:
+            raise ValueError(f"Missing {split} samples")
+        partitions[split] = []
+        for row in members[split]:
+            vector = embeddings[row["id"]]
+            if vector is not None:
+                if not isinstance(vector, list) or not vector or any(
+                    type(value) not in (float, int) or not math.isfinite(value) for value in vector
+                ):
+                    raise ValueError("Invalid embedding")
+                dimension = dimension if dimension is not None else len(vector)
+                if len(vector) != dimension:
+                    raise ValueError("Embedding dimensions differ")
+                vector = normalize(vector)
+            partitions[split].append((row, vector))
+    expected_ids = {row["id"] for split in partitions for row in members[split]}
+    if set(embeddings) != expected_ids:
+        raise ValueError("Embeddings do not match evaluation partitions")
     return partitions
 
 
@@ -122,33 +135,46 @@ def evaluate(rows, model, config):
             "unknown_support": unknown}
 
 
-def run(manifest, embeddings, config, revision):
+def run(manifest, embeddings, config, revision, *, final=None):
     started = time.monotonic()
+    if final is None:
+        final = manifest["synthetic"]
     required = {"minimum_similarity", "margin"}
     if set(config) != required or any(type(value) not in (float, int) or not 0 <= value <= 1
                                       for value in config.values()):
         raise ValueError("Specify minimum_similarity and margin in [0, 1]")
-    partitions = validate(manifest, embeddings)
+    partitions = validate(manifest, embeddings, final=final)
     model = train(partitions["train"])
     if len(model) < 2:
         raise ValueError("Train at least two identities for the baseline")
     artifact = {"algorithm": "cosine-centroid-v1", "centroids": model, "config": config,
                 "embedding_revision": manifest["embedding_revision"]}
     validation = evaluate(partitions["validation"], model, config)
-    holdout = evaluate(partitions["holdout"], model, config)
     result = {"schema": 1, "synthetic": manifest["synthetic"], "revision": revision,
               "timestamp": datetime.now(UTC).isoformat(), "seed": None,
               "dataset_manifest": digest(manifest), "embedding_input": digest(embeddings),
-              "holdout_set": digest(sorted((row["id"], row["label"]) for row, _ in partitions["holdout"])),
+              "validation_set": digest(sorted((row["id"], row["label"]) for row, _ in partitions["validation"])),
               "partition_counts": {key: len(rows) for key, rows in partitions.items()},
               "artifact": artifact, "model_sha256": digest(artifact),
               "elapsed_seconds": round(time.monotonic() - started, 6),
-              "validation": validation, "holdout": holdout}
+              "validation": validation}
+    if final:
+        result["holdout_set"] = digest(sorted((row["id"], row["label"]) for row, _ in partitions["holdout"]))
+        result["holdout"] = evaluate(partitions["holdout"], model, config)
+    if manifest.get("input_kind") == "reviewed-crops":
+        # Crops have already been selected by a detector. Misses need separate frame annotations.
+        for split in ("validation", "holdout"):
+            if split in result:
+                for metrics in result[split]["per_goat"].values():
+                    metrics["detection_recall"] = None
+        result["dataset_version"] = manifest["dataset_version"]
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--final", action="store_true", default=None,
+                        help="Evaluate a frozen configuration on the reserved holdout")
     for name in ("manifest", "embeddings", "configuration"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
@@ -158,7 +184,7 @@ def main():
     try:
         inputs = [json.loads(path.read_text()) for path in
                   (args.manifest, args.embeddings, args.configuration)]
-        print(json.dumps(run(*inputs, revision), indent=2, allow_nan=False))
+        print(json.dumps(run(*inputs, revision, final=args.final), indent=2, allow_nan=False))
     except (ValueError, TypeError, KeyError, OverflowError, OSError) as exc:
         parser.error(str(exc))
 

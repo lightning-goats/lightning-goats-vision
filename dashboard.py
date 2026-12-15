@@ -144,19 +144,21 @@ class Store:
         return manifest | {"dataset_version": digest}
 
     def import_recognition(self, run):
-        evaluation = run["holdout"]
+        split = "holdout" if "holdout" in run else "validation"
+        evaluation = run[split]
+        evaluation_set = run[split + "_set"]
         model = run["model_sha256"]
         report_id = "recognition-" + sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:20]
         report = {
-            "id": report_id, "title": f"Centroid baseline · {model[:10]}",
+            "id": report_id, "title": f"Centroid baseline · {split} · {model[:10]}",
             "status": "synthetic measurement" if run["synthetic"] else "offline measurement",
             "timestamp": run["timestamp"], "recipe": "python3 recognition.py MANIFEST EMBEDDINGS CONFIG",
             "revision": run["revision"],
-            "input": f"Manifest {run['dataset_manifest'][:12]} · holdout {run['holdout_set'][:12]}",
-            "result": f"{evaluation['failure_count']} held-out errors or abstentions on named goats and false names on unknowns",
+            "input": f"Manifest {run['dataset_manifest'][:12]} · {split} {evaluation_set[:12]}",
+            "result": f"{evaluation['failure_count']} errors or abstentions on named goats and false names on unknowns",
             "decision": "Stored for review. Model promotion is a separate operation.",
             "next": "Compare held-out support, coverage and precision, then inspect individual failures.",
-            "recognition": {**evaluation, "holdout_set": run["holdout_set"],
+            "recognition": {**evaluation, "split": split, "evaluation_set": evaluation_set,
                             "synthetic": run["synthetic"], "model_sha256": model},
         }
         with self.connect() as db:

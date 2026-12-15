@@ -347,9 +347,12 @@ async function loadProject() {
 
 function showComparison(runs) {
   const selected = ["run-left", "run-right"].map((id) => runs.find((run) => run.id === byId(id).value));
-  const [left, right] = selected;
-  byId("comparison-state").textContent = left.recognition.holdout_set === right.recognition.holdout_set
-    ? "Same held-out crop IDs and annotations" : "Different holdout sets · compare with caution";
+  const [left, right] = selected.map((run) => run.recognition);
+  const same = (left.split ?? "holdout") === (right.split ?? "holdout") &&
+    left.synthetic === right.synthetic &&
+    (left.evaluation_set ?? left.holdout_set) === (right.evaluation_set ?? right.holdout_set);
+  byId("comparison-state").textContent = same
+    ? "Same evaluation crop IDs and annotations" : "Different evaluation sets · compare with caution";
   const percent = (value) => value === null ? "Unavailable" : (value * 100).toFixed(1) + "%";
   const grid = byId("run-grid");
   grid.replaceChildren();
