@@ -3270,5 +3270,29 @@
     "result": "All 14 reviewed images protected, 1,539,581 bytes, zero overflow. No files expired during the manual pass. First scheduled expiry January 14, 2027. Dataset 7b9ecd06 still yielded 49 boxes. 167 tests passed in both environments including simulated expiry, withdrawal and capacity pressure.",
     "decision": "Keep one copy. Prioritize newer reviewed originals when the extended budget fills. Leave the browser and scheduled importer at seven days. Keep labels after expiry.",
     "next": "Watch the dashboard for overflow or expiry within 48 hours. Recheck after new recording days."
+  },
+  {
+    "id": "m3-review-splits-41d253cb",
+    "title": "Separate recording-day roles during crop review",
+    "timestamp": "2026-12-15T21:21:52Z",
+    "revision": "a56eef6",
+    "status": "isolated Firefox and LAN API passed",
+    "recipe": "Run browser_drafts.py, refresh reviewed_dataset.py with --extract --backup, run shortcut_audit.py, compare /api/dataset with the resulting manifest.",
+    "input": "Synthetic training and holdout receipts in disposable Firefox. Live review archive 41d253cb.",
+    "result": "Firefox rendered distinct filter results and matching split totals. The live dashboard and export agreed on 62 named training reviews and one Unknown. Feature extraction retained 61 named inputs. No validation, holdout or unresolved assignments. All 169 tests passed in both environments.",
+    "decision": "Use Denver days consistently for the queue and export. Keep priority restricted to confirmed training assignments. Current reviews cannot establish independent recognition quality.",
+    "next": "Repeat with independent recordings when the first validation day arrives."
+  },
+  {
+    "id": "m2-review-29b212bd",
+    "title": "Detector coverage after two more reviewed group scenes",
+    "timestamp": "2026-12-15T21:21:53Z",
+    "revision": "a56eef6",
+    "status": "training scenes only",
+    "recipe": "Run detector_dataset.py --verify-train and scene_audit.audit on operator scenes. Inspect new drafts separately.",
+    "input": "Manifest 29b212bd, 16 scenes, 56 visible animals, one recording day. No confirmed empty frames.",
+    "result": "CUDA matched 25/53 at 0.40, including 2/17 small animals. One unmatched detection and one possible merge. Separate legacy import matched 3/3. The next CUDA import had no detections despite visible goats. Two new provisional drafts queued separately.",
+    "decision": "Do not count the new zero-detection frame as an empty negative. Keep the current detector private.",
+    "next": "Review the rear group and shadowed animals, then reassess small-target coverage on additional days."
   }
 ]
