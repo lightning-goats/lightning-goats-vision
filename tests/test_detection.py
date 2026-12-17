@@ -7,6 +7,21 @@ available = all(importlib.util.find_spec(name) for name in ("numpy", "PIL", "onn
 
 @unittest.skipUnless(available, "Install detector.lock for offline detector tests")
 class DetectionTest(unittest.TestCase):
+    def test_wide_pen_restores_source_pixels_and_counts_edges(self):
+        from PIL import Image
+        from unittest.mock import Mock
+        from proposal_probe import animal_frame, Proposal, run
+        from regions import WIDE_PEN
+        detector = Mock(forward_ms=[100])
+        detector.detect.return_value = [Proposal((1060,600,1152,720),.9)]
+        result = animal_frame(detector,Image.new("RGB",(1280,720)),
+                              [[1092,600,1184,720],[1200,100,1280,180]],WIDE_PEN)
+        self.assertEqual(detector.detect.call_args.args[0].size,(1152,720))
+        self.assertEqual(result["predictions"][0]["box"],(1092,600,1184,720))
+        self.assertEqual((result["contained"],result["strong"]["misses"]),(1,1))
+        with self.assertRaisesRegex(ValueError,"one pen region"):
+            run(None,[],pen=True,wide_pen=True)
+
     def test_bounded_tile_log_before_cross_view_suppression(self):
         from unittest.mock import Mock
         from detection import Detector, Proposal

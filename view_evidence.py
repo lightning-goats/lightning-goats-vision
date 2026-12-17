@@ -12,8 +12,8 @@ class Candidate(NamedTuple):
     origin: int
 
 
-def replay(report, size):
-    """Return full-view predictions and indices of warned final boxes, or reject incomplete logs."""
+def verified_views(report, size):
+    """Recover ordered candidates only when global suppression reproduces the saved result."""
     saved = report.get("views")
     if not isinstance(saved,list) or len(saved)!=5 or report.get("threshold")!=.40:
         return None
@@ -39,10 +39,21 @@ def replay(report, size):
                 items.append(Candidate(tuple(box),score,index))
         by_view.append(items)
     final = suppress([p for group in by_view for p in group])
-    def export(items):
-        return [dict(box=list(p.box),score=round(p.score,5)) for p in items]
     if export(final)!=report.get("detections"):
         return None
+    return by_view,final
+
+
+def export(items):
+    return [dict(box=list(p.box),score=round(p.score,5)) for p in items]
+
+
+def replay(report, size):
+    """Return full-view predictions and indices of warned final boxes, or reject incomplete logs."""
+    result = verified_views(report,size)
+    if result is None:
+        return None
+    by_view,final = result
     # Suppress within each independent view before looking for distinct animals.
     separate = [suppress(group) for group in by_view]
     warnings = {i for i,p in enumerate(final)
@@ -51,16 +62,10 @@ def replay(report, size):
     return export(separate[0]),warnings
 
 
-def inventory(db):
-    """Compare counts and pass timings without reading images or ground truth."""
-    from collections import Counter
-    from math import ceil, isfinite
-    from statistics import median
+def training_reports(db):
     import json
-    from recognition import digest
     from snapshot_archive import training_scene
 
-    groups = {}
     for key,raw in db.execute("""SELECT checksum,report FROM snapshot_runs
             JOIN dataset_roles ON kind='session' AND identifier=checksum AND split='train'
             ORDER BY checksum"""):
@@ -72,6 +77,18 @@ def inventory(db):
             continue
         if report.get("channel")!=13 or report.get("backend")!="cuda":
             continue
+        yield key,report
+
+
+def inventory(db):
+    """Compare counts and pass timings without reading images or ground truth."""
+    from collections import Counter
+    from math import ceil, isfinite
+    from statistics import median
+    from recognition import digest
+
+    groups = {}
+    for key,report in training_reports(db):
         stats,versions,times = groups.setdefault(report["detector"],(Counter(),[],[]))
         versions.append(digest([key,report]))
         result = replay(report,(1280,720))

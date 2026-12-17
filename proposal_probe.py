@@ -18,6 +18,7 @@ from PIL import Image
 from detection import Detector, MEGADETECTOR, OPEN_IMAGES, Proposal, suppress, source_box
 from detector_sweep import LOCAL, ROOT, check_sample
 from scene_audit import scores
+from regions import PEN, WIDE_PEN
 from snapshot_archive import MAX_JPEG, cutoff, describe
 from snapshot_review import SnapshotGuard
 
@@ -81,9 +82,6 @@ def score_bands(targets, proposals):
             "unmatched_weak": len(unused)-duplicates}
 
 
-PEN = (128, 0, 896, 720)
-
-
 def animal_frame(detector, image, targets, region):
     """Score in original coordinates including all goats outside the selected view."""
     x,y,r,b = region
@@ -98,9 +96,11 @@ def animal_frame(detector, image, targets, region):
             "forward_ms":detector.forward_ms, **score_bands(targets, predictions)}
 
 
-def run(db, records, *, bands=False, pen=False):
+def run(db, records, *, bands=False, pen=False, wide_pen=False):
     from profile_trial import available
-    bands = bands or pen
+    if pen and wide_pen:
+        raise ValueError("Choose one pen region")
+    bands = bands or pen or wide_pen
     guard = SnapshotGuard()
     def check():
         available()
@@ -137,7 +137,7 @@ def run(db, records, *, bands=False, pen=False):
                 if bands and detector.checksum != MEGADETECTOR:
                     raise ValueError("Expected the pinned MegaDetector model")
             if bands:
-                region = PEN if pen else (0,0,*image.size)
+                region = WIDE_PEN if wide_pen else PEN if pen else (0,0,*image.size)
                 frames.append({"source":session, **animal_frame(detector, image.convert("RGB"),
                                                                 record["targets"], region)})
                 continue
@@ -154,8 +154,11 @@ if __name__ == "__main__":
     parser.add_argument("annotations", type=Path)
     parser.add_argument("--config", type=Path, default=ROOT / "config.json")
     parser.add_argument("--bands", action="store_true", help="Compare full-view MegaDetector 0.20 and 0.40")
-    parser.add_argument("--pen", action="store_true", help="Run paired thresholds on a fixed enlarged pen view")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--pen", action="store_true", help="Run paired thresholds on a fixed enlarged pen view")
+    group.add_argument("--wide-pen", action="store_true", help="Use the wider training-derived pen view")
     args = parser.parse_args()
     db_path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(db_path.as_uri()+"?mode=ro", uri=True)) as db:
-        print(json.dumps(run(db, json.loads(args.annotations.read_text()), bands=args.bands, pen=args.pen)))
+        print(json.dumps(run(db, json.loads(args.annotations.read_text()), bands=args.bands,
+                             pen=args.pen, wide_pen=args.wide_pen)))

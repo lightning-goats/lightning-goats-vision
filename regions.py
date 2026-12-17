@@ -2,6 +2,10 @@
 
 from io import BytesIO
 
+# Offline channel 13 experiments only. Coordinates are in source pixels.
+PEN = (128, 0, 896, 720)
+WIDE_PEN = (32, 0, 1184, 720)
+
 
 def suppress(proposals, threshold=0.45):
     """Greedy suppression shared by the detector and anonymous replay."""
