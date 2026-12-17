@@ -6050,5 +6050,53 @@
     "result": "Zero rendering misses, encoding skips or network drops across 62,400 frames. All seven comparisons within lag limits. CPU peaked at 100 °C. Throttle counters rose in 343/416 intervals. Largest sampled GPU memory decrease 228 MiB. 213 tests passed in each project environment. Firefox checked historical counts and recovery.",
     "decision": "Partial intermittent observation only. Public output remains disabled. Snapshot and import timers stopped for the night and still enabled for next user session.",
     "next": "After restart verify dashboard, camera, timers, OBS and CUDA. Check the first five-view log. Record a fresh uninterrupted observation when the stream is stable."
+  },
+  {
+    "id": "m1-restart-1217",
+    "title": "December 17 restart and fresh OBS observation",
+    "timestamp": "2026-12-17T19:42:09Z",
+    "revision": "7ea18b3",
+    "status": "Running · intermittent capture and CUDA jobs",
+    "recipe": "Check user services and timers, dashboard broadcast and camera endpoints. Use the M1.md transient OBS observation with 732 five-second intervals. Verify the unit and recording at the end.",
+    "input": "New Dell boot. Stable OBS counters at 30 fps. Independent channel 13 snapshots, 1280 × 720.",
+    "result": "Dashboard, snapshot timer, GPU importer timer and OBS counter service resumed. Recent import completed with 230 CUDA convolutions. First 105 seconds showed zero lag or drops in 3150 frames. CPU throttle counters rose in 17/21 intervals.",
+    "decision": "Keep public output disabled. Measure scheduled work separately from sustained tracking.",
+    "next": "Verify the complete series after 20:43 UTC. Stop comparisons on any settings or process change."
+  },
+  {
+    "id": "m2-validation-queue",
+    "title": "Independent whole-scene validation review",
+    "timestamp": "2026-12-17T19:44:23Z",
+    "revision": "432c922",
+    "status": "LAN list verified and isolated Firefox export passed",
+    "recipe": "Run the still archive tests and browser_drafts.py in the project environment. Compare every validation queue entry to both frozen roles. Inspect only metadata on the live system.",
+    "input": "26 unreviewed validation scenes across two pages. Five training drafts. Synthetic training, validation and holdout fixtures for saved review checks.",
+    "result": "All 26 scenes had validation day and session roles. No drafts were offered. The separate training queue contained five drafts. All 11 still tests passed. Firefox exported a synthetic empty validation review and removed it from the list.",
+    "decision": "Use complete scene annotations independent of detection count. Keep identity reviews separate. Real validation labels remain pending.",
+    "next": "Use the validation queue on the laptop. Leave uncertain scenes pending."
+  },
+  {
+    "id": "m2-view-inventory-567ae9bf",
+    "title": "What do four extra GPU passes buy?",
+    "timestamp": "2026-12-17T19:45:26Z",
+    "revision": "d052f1f",
+    "status": "Measured on training logs · accuracy pending",
+    "recipe": "Run python3 -S view_evidence.py. Check the separate provisional report using scene_audit.py --provisional local/provisional-scenes-14.json.",
+    "input": "Channel 13, CUDA, model c00ad2ae, training log digest 567ae9bf. 43 verified replays. One five-box draft 8b58df5e.",
+    "result": "36 full-frame proposals versus 67 with tiles. Blank scenes fell from 18 to 9. Four extra passes took 479.89 ms median and 622.16 ms p95. The draft matched 3/5 versus 5/5 plus one unmatched box. Only two hits remained eligible for identity checks. The single alternate-view warning was already blocked.",
+    "decision": "Keep tiles for intermittent review. The extra calls alone exceed 200 ms at the median. Proposal volume cannot establish accuracy.",
+    "next": "Measure matched gains and losses when operator reviews are available. Compare less costly layouts offline."
+  },
+  {
+    "id": "m1-reboot-first-cuda",
+    "title": "First confirmed import comparison after resuming",
+    "timestamp": "2026-12-17T19:46:34Z",
+    "revision": "d052f1f",
+    "status": "One matched pair · observation continuing",
+    "recipe": "Use the December 17 observation endpoint with budget_report.evidence. Inspect the first confirmed review-import pair and compare the two non-overlapping windows.",
+    "input": "60.034 s idle followed by a separate 60.034 s import window. Scheduled CUDA detection traced 230 GPU convolutions.",
+    "result": "Each window had 0/1800 rendering misses, 0/1800 encoding skips and 0/1801 network drops. Throttle counters rose in 10/12 intervals on both sides. Sampled free GPU memory fell by up to 228 MiB. The validation list grew to 27 despite zero proposals on the latest receipt. Both environments passed 215 tests.",
+    "decision": "Keep the bounded schedule. The thermal counters and one intermittent job cannot establish sustained operation.",
+    "next": "Check the completed observation and compare all confirmed pairs."
   }
 ]
