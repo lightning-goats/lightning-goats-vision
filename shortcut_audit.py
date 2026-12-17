@@ -13,10 +13,47 @@ from zoneinfo import ZoneInfo
 
 from dashboard import ROOT, Store
 from crop_queue import training_reviews
-from recognition import NAMES, digest, split_membership
-from reviewed_dataset import save
+from recognition import NAMES, digest, normalize, split_membership
+from reviewed_dataset import FEATURE_VERSION, features, save
 
 LIMIT = 256
+
+
+def appearance_pairs(rows):
+    """Compare the frozen grid with mean crop color and position on identical pairs."""
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["camera"],row["session"]].append(row)
+    fields = ("grid","color","center")
+    bands = ("near","apart","different_days")
+    votes = {band:defaultdict(list) for band in bands}
+    for anchor in rows:
+        for (camera,key),peers in groups.items():
+            if camera!=anchor["camera"] or key==anchor["session"] or len(peers)<2:
+                continue
+            same = [p for p in peers if p["label"]==anchor["label"]]
+            if len(same)!=1 or len({p["label"] for p in peers})!=len(peers):
+                continue
+            target, = same
+            if any(p["stamp"]!=target["stamp"] for p in peers):
+                raise ValueError("Inconsistent peer receipt")
+            if anchor["day"]!=target["day"]:
+                band = "different_days"
+            else:
+                band = "near" if abs(anchor["stamp"]-target["stamp"])<3600 else "apart"
+            results = {}
+            for field in fields:
+                positive = dist(anchor[field],target[field])
+                negatives = [dist(anchor[field],p[field]) for p in peers if p is not target]
+                results[field] = mean(1 if positive<d else .5 if positive==d else 0 for d in negatives)
+            votes[band][anchor["label"]].append(results)
+
+    def summarize(items):
+        return dict(comparisons=len(items),**{
+            field:round(mean(r[field] for r in items),4) if items else None for field in fields})
+    return {band:dict(overall=summarize([v for values in group.values() for v in values]),
+                      per_goat={name:summarize(group[name]) for name in NAMES})
+            for band,group in votes.items()}
 
 
 def surroundings(raw, meta):
@@ -78,6 +115,7 @@ def measure(rows):
 def audit(store, manifest, similarity):
     version = digest({k:v for k,v in manifest.items() if k != "dataset_version"})
     if (version != manifest["dataset_version"] or manifest["synthetic"]
+            or manifest["embedding_revision"]!=FEATURE_VERSION
             or similarity["dataset_version"] != version or similarity["final"]):
         raise ValueError("Expected the matching reviewed export and non-final similarity report")
     train = split_membership(manifest)["train"]
@@ -94,7 +132,7 @@ def audit(store, manifest, similarity):
         for sample in sorted(samples,key=lambda s:(s["captured_utc"],s["id"]),reverse=True):
             if len(observations) >= LIMIT:
                 break
-            for field in ("id","session","day"):
+            for field in ("id","session","day","related_group"):
                 if not db.execute("""SELECT 1 FROM dataset_roles
                     WHERE kind=? AND identifier=? AND split='train'""",(field,sample[field])).fetchone():
                     raise ValueError("Unverified training split")
@@ -115,13 +153,21 @@ def audit(store, manifest, similarity):
             center = ((x+r)/(2*w),(y+b)/(2*h))
             context = db.execute("SELECT image FROM crop_context WHERE crop_id=?",(sample["id"],)).fetchone()
             raw = context[0] if context else None
+            crop = db.execute("SELECT image FROM crops WHERE id=?",(sample["id"],)).fetchone()[0]
+            if sha256(crop).hexdigest()!=sample["id"]:
+                raise ValueError("Training crop changed")
+            vector,_ = features(crop)
+            # The descriptor interleaves each RGB value with its complement.
+            color = [mean(vector[i::6]) for i in (0,2,4)]
             receipts.append((sample["id"],digest(meta),sha256(raw).hexdigest() if raw else None))
             observations.append(dict(label=sample["label"], day=sample["day"], hour=stamp.hour,
                 camera=(meta["channel"],w,h),session=sample["session"],center=center,
+                stamp=stamp.timestamp(),grid=normalize(vector),color=color,
                 third=("left","middle","right")[int(3*center[0])],surroundings=surroundings(raw,meta)))
     return {"dataset_version":version, "generated":datetime.now(UTC).isoformat(), "training_reviews":expected,
             "latest_review":max((s["reviewed_utc"] for s in train),default=None), "input_digest":digest(receipts), "timezone":manifest["timezone"],
-            "eligible_named":len(samples),"limit":LIMIT, **measure(observations)}
+            "eligible_named":len(samples),"limit":LIMIT,"appearance":appearance_pairs(observations),
+            **measure(observations)}
 
 
 if __name__ == "__main__":

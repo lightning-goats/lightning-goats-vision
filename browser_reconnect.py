@@ -116,6 +116,21 @@ def check(folder):
                 if not js("return !el('budget-pairs').children.length && !el('budget-host').textContent"):
                     raise RuntimeError("Stale budget readings remained after interruption")
                 print("Historical service comparison cleared on interruption.")
+                js("""
+                  const trial = {comparisons:3,scores:[2/3,.5,0]};
+                  const empty = {comparisons:0,scores:[null,null,null]};
+                  showCoverage({rows:[],samples:4,sessions:2,days:1,version:"fixture",appearance:[
+                    {band:"apart",overall:trial,animals:[{name:"Nova",...trial},{name:"Rowan",...empty}]},
+                    {band:"different_days",overall:empty,animals:[]}]});
+                """)
+                if not js("""return !el('appearance-audit').hidden &&
+                    ['66.7%','0.0%','Untested','Different days · No eligible comparisons'].every(
+                      s=>el('appearance-results').textContent.includes(s))"""):
+                    raise RuntimeError("Incorrect appearance comparison")
+                js("showCoverage({rows:[],newer_reviews:true,appearance:[{}]})")
+                if not js("return el('appearance-audit').hidden && !el('appearance-results').children.length"):
+                    raise RuntimeError("Stale appearance counts remained visible")
+                print("Appearance comparison distinguished zero from missing and cleared on edit.")
                 from identity_replay import comparison
                 js("showIdentityCases("+json.dumps(comparison())+")")
                 summary = js("""

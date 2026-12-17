@@ -123,6 +123,11 @@
 <table class="motion-table"><thead><tr><th>Goat</th><th>Left</th><th>Middle</th><th>Right</th><th>Hours seen</th></tr></thead>
 <tbody id="coverage-rows"></tbody></table>
 <p>Each column covers a third of the camera frame, based on the center of the box. Look for examples in the highlighted gaps. Hours use the Denver clock.</p>
+<details id="appearance-audit" hidden>
+<summary>How well does appearance distinguish goats in training images?</summary>
+<p>Each percentage measures how often the same goat on another still was closer than a different goat on that still. Ties count half. Comparisons reuse photos and do not measure recognition accuracy.</p>
+<div id="appearance-results"></div>
+</details>
 </div>
 <h3>Detector checks on training scenes</h3>
 <a href="#validation">Review validation scenes</a> · <a href="#drafts">Review training drafts</a> · <a href="#misses">Check training stills with no detections</a> · <a href="#omissions">Inspect possible missing goats</a> · <a href="#errors">Inspect detector errors</a>

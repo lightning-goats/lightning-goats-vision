@@ -615,6 +615,9 @@ function showSceneAudit(audit) {
 function showCoverage(report) {
   byId("coverage-map").hidden = !report;
   byId("coverage-rows").replaceChildren();
+  const results = byId("appearance-results");
+  results.replaceChildren();
+  byId("appearance-audit").hidden = !report?.appearance?.length || report.newer_reviews;
   if (!report) return;
   byId("coverage-note").textContent = "Training export " + report.version + " · " +
     report.samples + " named camera crops · " + report.sessions + " receipts · days " + report.days +
@@ -631,6 +634,38 @@ function showCoverage(report) {
       if (!count) cell.className = "missing";
     }
     row.insertCell().textContent = entry.hours.map(h => String(h).padStart(2,"0")).join(", ") || "None";
+  }
+  if (report.newer_reviews) return;
+  const titles = {near:"Same day, under one hour",apart:"Same day, at least one hour",different_days:"Different days"};
+  for (const group of report.appearance || []) {
+    const heading = document.createElement("h4");
+    heading.textContent = titles[group.band];
+    results.append(heading);
+    if (!group.overall.comparisons) {
+      heading.append(" · No eligible comparisons");
+      continue;
+    }
+    const table = document.createElement("table");
+    table.className = "motion-table";
+    const header = table.createTHead().insertRow();
+    for (const label of ["Goat","Comparisons","8 × 8 RGB","Mean color","Position"]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const entry of [group.overall,...group.animals]) {
+      const row = body.insertRow();
+      const name = document.createElement("th");
+      name.scope = "row";
+      name.textContent = entry.name || "All";
+      row.append(name);
+      row.insertCell().textContent = entry.comparisons;
+      for (const value of entry.scores)
+        row.insertCell().textContent = value === null ? "Untested" : (100*value).toFixed(1)+"%";
+    }
+    results.append(table);
   }
 }
 

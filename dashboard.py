@@ -61,9 +61,26 @@ def shortcut_summary(store):
             db.execute("BEGIN")
             current = training_reviews(db,NAMES,report.get("timezone","America/Denver"))
             newer = current is None or current != report.get("training_reviews")
+        def comparison(row):
+            n = row["comparisons"]
+            if type(n) is not int or not 0<=n<=256*255:
+                raise ValueError("Invalid comparison count")
+            scores = [row[k] for k in ("grid","color","center")]
+            if any((type(s) not in (int,float) or not 0<=s<=1) if n else s is not None for s in scores):
+                raise ValueError("Invalid similarity fraction")
+            return dict(comparisons=n,scores=scores)
+        appearance = []
+        if "appearance" in report:
+            for band in ("near","apart","different_days"):
+                entry = report["appearance"][band]
+                total = comparison(entry["overall"])
+                animals = [dict(name=name,**comparison(entry["per_goat"][name])) for name in NAMES]
+                if total["comparisons"]!=sum(a["comparisons"] for a in animals):
+                    raise ValueError("Inconsistent support")
+                appearance.append(dict(band=band,overall=total,animals=animals))
         return {"version":report["dataset_version"][:8], "samples":count(report["samples"]),
                 "days":count(report["days"]),"sessions":count(report["sessions"]),
-                "newer_reviews":bool(newer),"rows":rows}
+                "newer_reviews":bool(newer),"rows":rows,"appearance":appearance}
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, sqlite3.Error):
         return None
 
