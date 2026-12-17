@@ -109,6 +109,8 @@ function controls() {
   queue.disabled = busy || !queue.length;
   byId("queue-next").disabled = busy || !hasNextPage;
   byId("queue-prev").disabled = busy || !queueOffset;
+  byId("priority-refresh").hidden = byId("queue-filter").value !== "priority";
+  byId("priority-refresh").disabled = busy;
   byId("skip").disabled = busy || (queue.length < 2 && !hasNextPage);
   byId("undo").disabled = !canEdit || !review.revision;
   for (const button of byId("labels").children) button.disabled = !canEdit;
@@ -238,7 +240,7 @@ function optionTitle(item) {
   const time = new Date(meta.captured_utc).toLocaleString();
   if (item.priority) {
     const p = item.priority;
-    return `${p.third} · ${p.receipts} reviewed receipts · ${time} · ${item.label ?? "Unreviewed"}`;
+    return `${p.day} · ${p.day_receipts} stills reviewed that day · ${p.third} · ${time} · ${item.label ?? "Unreviewed"}`;
   }
   if (meta.origin?.startsWith("instar-")) return `INSTAR · ${time} · Crop ${meta.track} · ${item.label ?? "Unreviewed"}`;
   return `${source} · ${time} · Track ${meta.track} · ${item.label ?? "Unreviewed"}`;
@@ -277,7 +279,7 @@ async function loadQueue(offset = 0, preserve = false) {
       ? `Crops ${offset + 1}–${offset + data.length}`
       : "No imported crops on this page";
     if (byId("queue-filter").value === "priority") {
-      byId("queue-status").textContent += " · Training stills only. Fewer reviewed receipts in this third of the frame and Denver hour rank first. Use appearance to identify goats.";
+      byId("queue-status").textContent += " · Training stills only. Less-reviewed Denver days come first, with a mix of positions and hours. Use appearance to identify goats. Refresh priorities after edits.";
     }
     if (byId("queue-split").value === "holdout") {
       byId("queue-status").textContent += " · Final holdout. Label independently. Keep these images out of model selection.";
@@ -950,6 +952,20 @@ byId("camera-still").addEventListener("toggle", () => {
 });
 
 for (const id of filters) byId(id).addEventListener("change", () => loadQueue());
+function priorityQueue() {
+  if (saving || loadingQueue) return;
+  for (const id of filters) byId(id).value = "";
+  byId("queue-split").value = "train";
+  byId("queue-filter").value = "priority";
+  loadQueue();
+}
+byId("priority-refresh").onclick = () => loadQueue();
+byId("priority").onclick = () => {
+  if (location.hash === "#priority") priorityQueue();
+};
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#priority") priorityQueue();
+});
 byId("queue-prev").addEventListener("click", () => loadQueue(Math.max(0, queueOffset - 50)));
 byId("queue-next").addEventListener("click", () => loadQueue(queueOffset + 50));
 queue.addEventListener("change", selectCrop);
@@ -1170,6 +1186,7 @@ setInterval(() => {
     loadCamera();
   }
 }, 60000);
-loadQueue();
+if (location.hash === "#priority") priorityQueue();
+else loadQueue();
 streamPreview();
 render();

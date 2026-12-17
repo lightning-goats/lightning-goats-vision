@@ -69,6 +69,31 @@ class PriorityTest(TestCase):
         pages = self.store.crops.page("priority") + self.store.crops.page("priority",offset=50)
         self.assertEqual([item["id"] for item in pages],keys[::-1])
 
+    def test_underrepresented_denver_days_and_mixed_positions_before_repeats(self):
+        with self.store.connect() as db:
+            db.execute("INSERT INTO dataset_roles VALUES ('day','2026-12-17','train')")
+        self.add("old",10,label="Nova")
+        self.add("old",50,label="Unknown")
+        earlier = self.add("earlier",205,score=.1)
+        stamp = "2026-12-18T00:00:00Z"
+        left = self.add("left",10,stamp=stamp,score=.9)
+        right = self.add("right",220,stamp=stamp,score=.2)
+        second = self.add("right",120,stamp=stamp,score=.8)
+        middle = self.add("middle",140,stamp=stamp,score=.4)
+        more = self.add("more",200,stamp=stamp,score=.3)
+        rows = self.store.crops.page("priority")
+        self.assertEqual([r["id"] for r in rows],[right,middle,left,more,earlier,second])
+        self.assertEqual(rows[0]["priority"]["day"],"2026-12-17")
+        self.assertEqual([r["priority"]["day_receipts"] for r in rows],[0,0,0,0,1,0])
+        self.store.crops.edit(left,"Nova",0,stamp)
+        self.assertEqual(self.store.crops.page("priority",score="low")[0]["id"],earlier)
+
+    def test_hour_rotation_within_one_region(self):
+        a = self.add("a",20,score=.2)
+        b = self.add("b",20,score=.3)
+        c = self.add("c",20,score=.9,stamp="2026-12-16T02:00:00Z")
+        self.assertEqual([r["id"] for r in self.store.crops.page("priority")],[a,c,b])
+
     def test_role_filters_and_counts_use_export_calendar(self):
         # Midnight UTC splits these timestamps. Both are on the same Denver day.
         one = self.add("a",10,stamp="2026-12-15T23:30:00Z",label="Nova")

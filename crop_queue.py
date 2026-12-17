@@ -302,13 +302,13 @@ class CropQueue:
         return crop_id, True
 
     def priority_page(self, db, filters, values, offset):
-        """Order pending training views by distinct reviewed receipts in each region and hour."""
+        """Balance training receipts across recording days, positions and hours."""
         db.execute("BEGIN")
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone():
             return []
         roles = assignments(db)
         zone = ZoneInfo("America/Denver")
-        views, hours = defaultdict(set), defaultdict(set)
+        days, views, hours = defaultdict(set), defaultdict(set), defaultdict(set)
         pending = []
         rows = db.execute("""
             SELECT id, provenance, label, revision, updated, (""" + " AND ".join(filters) + """) AS eligible
@@ -330,28 +330,45 @@ class CropQueue:
                 continue
             third = ("left","middle","right")[(3*(box[0]+box[2]))//(2*frame[0])]
             camera = (meta.get("channel"),*frame)
+            day = (camera,stamp.date().isoformat())
             region = (camera,third)
             hour = (camera,stamp.hour)
             if item["label"] not in (None,"Defer"):
+                days[day].add(meta["session"])
                 views[region].add(meta["session"])
                 hours[hour].add(meta["session"])
             elif item.pop("eligible"):
-                pending.append((item,region,hour))
+                pending.append((item,day,region,hour))
         def rank(entry):
-            item,region,hour = entry
-            return (item["label"] is not None,len(views[region]),len(hours[hour]),
+            item,day,region,hour = entry
+            return (item["label"] is not None,len(days[day]),len(views[region]),len(hours[hour]),
                     item["provenance"].get("score") or 0,item["provenance"]["captured_utc"],item["id"])
-        # Round-robin receipts so one crowded image cannot fill the first page.
-        seen = defaultdict(int)
-        ordered = []
-        for item,region,hour in sorted(pending,key=rank):
-            item["priority"] = {"third":region[1],"receipts":len(views[region]),
+        # Take one fresh crop per receipt before repeats, then handle deferrals.
+        repeats = defaultdict(int)
+        ranked = []
+        for entry in sorted(pending,key=rank):
+            item,day,region,hour = entry
+            deferred = item["label"] is not None
+            receipt = deferred,item["provenance"]["session"]
+            ranked.append(((deferred,repeats[receipt],len(days[day])),entry))
+            repeats[receipt] += 1
+        # Within each tier rotate hours inside thirds, thirds inside days,
+        # then days with equal support. Stable sorts preserve earlier ties.
+        for depth in (3,2,1):
+            seen = defaultdict(int)
+            def round_number(pair):
+                tier,entry = pair
+                bucket = tier,entry[1:depth+1]
+                seen[bucket] += 1
+                return tier,seen[bucket]
+            ranked.sort(key=round_number)
+        page = []
+        for _,(item,day,region,hour) in ranked[offset:offset+50]:
+            item["priority"] = {"day":day[1],"day_receipts":len(days[day]),
+                                "third":region[1],"receipts":len(views[region]),
                                 "hour":hour[1],"hour_receipts":len(hours[hour])}
-            key = (item["label"] is not None,item["provenance"]["session"])
-            ordered.append(((key[0],seen[key]),item))
-            seen[key] += 1
-        ordered.sort(key=lambda pair:pair[0])
-        return [item for _,item in ordered[offset:offset+50]]
+            page.append(item)
+        return page
 
     def page(self, status=None, offset=0, identity=None, source=None, score=None, split=None):
         predicates = {None: "1", "priority": "label IS NULL OR label = 'Defer'", "pending": "label IS NULL OR label = 'Defer'",

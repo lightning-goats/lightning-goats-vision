@@ -269,6 +269,18 @@ def check(folder):
             wait_for(lambda:js("return el('still-message').textContent.includes('No unreviewed validation')"),
                      "Saved validation scene remained in queue")
             print("Validation review exported separately and left the queue.")
+            pending = review_image(store,last,{"box":[2000,1000,5800,7800]})["id"]
+            request(base+"/url","POST",{"url":app+"/#priority"})
+            wait_for(lambda:js(f"""return el('queue-filter').value==='priority' &&
+                el('queue-split').value==='train' && el('queue-item').value==='{pending}' &&
+                el('queue-item').textContent.includes('stills reviewed that day') &&
+                !el('priority-refresh').disabled && !el('priority-refresh').hidden"""),
+                "Training priority link did not open the expected crop")
+            store.crops.edit(pending,"Unknown",0,datetime.now(UTC).isoformat())
+            js("el('priority-refresh').click()")
+            wait_for(lambda:js("return !el('priority-refresh').disabled && !el('queue-item').length"),
+                     "Training refresh left reviewed crops in the queue")
+            print("Priority link opened training only. Refresh removed the externally reviewed crop.")
         finally:
             request(base,"DELETE")
 
