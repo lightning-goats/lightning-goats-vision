@@ -29,9 +29,9 @@ def fixture(folder, server_port):
     with store.connect() as db:
         ensure_roles(db)
         db.execute("CREATE TABLE snapshot_runs(checksum TEXT PRIMARY KEY, report TEXT)")
-        for i,color in enumerate(("green","blue","red","yellow","purple")):
-            instant = now - timedelta(days=i if i < 3 else 1, minutes=i)
-            days[instant.astimezone(zone).date().isoformat()] = "holdout" if i == 2 else "train"
+        for i,color in enumerate(("green","blue","red","yellow","purple","orange")):
+            instant = now - timedelta(days=3 if i==5 else i if i < 3 else 1, minutes=i)
+            days[instant.astimezone(zone).date().isoformat()] = {2:"holdout",5:"validation"}.get(i,"train")
             stream = BytesIO()
             Image.new("RGB",(1280,720),color).save(stream, "JPEG")
             data = stream.getvalue()
@@ -254,6 +254,21 @@ def check(folder):
             if colors!=[[255,173,67,255],[40,245,209,255]] or export(store,days)!=before:
                 raise RuntimeError(f"Detector toggle changed review or failed to redraw {colors}")
             print("Missed goat highlighted and prediction layer toggled without changing the export.")
+            js("location.hash='validation'")
+            wait_for(lambda:js("return el('still-choice').length===1 && !el('scene-empty').disabled && el('still-message').textContent.includes('Validation ·')"),
+                     "Missing independent validation scene")
+            if not js("return el('scene-suggestion').hidden && el('error-guide').hidden && el('scene-guides').hidden"):
+                raise RuntimeError("Validation scene exposed guidance")
+            js("el('scene-empty').click()")
+            wait_for(lambda:js("return el('scene-state').textContent.includes('revision 1') && !el('still-refresh').disabled"),
+                     "Validation save failed")
+            held = [s for s in export(store,days)["samples"] if s["split"]=="validation"]
+            if len(held)!=1 or held[0]["labels"]:
+                raise RuntimeError("Incorrect validation export")
+            js("el('still-refresh').click()")
+            wait_for(lambda:js("return el('still-message').textContent.includes('No unreviewed validation')"),
+                     "Saved validation scene remained in queue")
+            print("Validation review exported separately and left the queue.")
         finally:
             request(base,"DELETE")
 

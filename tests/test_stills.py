@@ -250,6 +250,35 @@ class StillArchiveTest(TestCase):
         self.assertNotIn("errors",self.post(dict(state="unreviewed",boxes=[],revision=2))[1])
         self.assertFalse(listed())
 
+    def test_validation_needs_both_roles_and_never_requires_detections(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        session = sha256(self.data).hexdigest()
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        def items():
+            code, _, raw = dispatch(self.store,"GET","/api/stills?mode=validation")
+            self.assertEqual(code,200)
+            return json.loads(raw)["items"]
+        self.assertFalse(items())
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"validation"},zone,session,self.now.isoformat())
+        row, = items()
+        self.assertFalse(row["draft"])
+        self.assertEqual(row["id"],self.path.name)
+        self.route += "/scene"
+        self.assertEqual(self.post(dict(state="empty",boxes=[],revision=0))[0],200)
+        self.assertFalse(items())
+        self.assertEqual(self.post(dict(state="unreviewed",boxes=[],revision=1))[0],200)
+        self.assertEqual(len(items()),1)
+        for kind in ("day","session"):
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind=?",(kind,))
+            self.assertFalse(items())
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='validation'")
+
     def test_misses_only_include_matching_unreviewed_training_receipts(self):
         from zoneinfo import ZoneInfo
         from reviewed_dataset import ensure_roles, freeze_receipt

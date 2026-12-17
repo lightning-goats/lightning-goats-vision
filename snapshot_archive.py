@@ -252,13 +252,27 @@ def annotate_scene(db,info,record):
 def review_listing(store, offset, mode="all"):
     from zoneinfo import ZoneInfo
 
-    if mode not in ("all","misses","drafts","omissions","errors"):
+    if mode not in ("all","misses","drafts","omissions","errors","validation"):
         raise ValueError("Invalid still filter")
     with store.connect() as db:
         db.execute("BEGIN")
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         reviewed = "scene_reviews" in tables
         zone = ZoneInfo("America/Denver")
+
+        def unreviewed(session):
+            latest = reviewed and db.execute("""SELECT json_extract(record, '$.state') FROM scene_reviews
+                WHERE session=? ORDER BY revision DESC LIMIT 1""",(session,)).fetchone()
+            return not latest or latest[0] == "unreviewed"
+
+        def validation(item):
+            # Keep selection independent of detector success, score and predicted count.
+            if "dataset_roles" not in tables:
+                return False
+            day = datetime.fromisoformat(item["received"]).astimezone(zone).date().isoformat()
+            return all(db.execute("""SELECT 1 FROM dataset_roles
+                       WHERE kind=? AND identifier=? AND split='validation'""",pair).fetchone()
+                       for pair in (("session",item["session"]),("day",day))) and unreviewed(item["session"])
 
         def needs_check(item):
             if not {"snapshot_runs","dataset_roles"} <= tables:
@@ -272,11 +286,7 @@ def review_listing(store, offset, mode="all"):
                   AND json_extract(report,'$.channel')=?
                   AND json_extract(report,'$.proposals')=0""",
                 (day,session,item["received"],item["channel"])).fetchone()
-            if not row:
-                return False
-            latest = reviewed and db.execute("""SELECT json_extract(record,'$.state') FROM scene_reviews
-                WHERE session=? ORDER BY revision DESC LIMIT 1""",(session,)).fetchone()
-            return not latest or latest[0] == "unreviewed"
+            return row and unreviewed(session)
 
         targets = draft_targets(db, store.path.parent)
 
@@ -292,7 +302,7 @@ def review_listing(store, offset, mode="all"):
             inspect = detector_errors if mode=="errors" else omission_guides
             return row and inspect(db,item,json.loads(row[0]))
 
-        include = {"all": None, "misses": needs_check, "drafts": needs_review,
+        include = {"all": None, "misses": needs_check, "drafts": needs_review,"validation":validation,
                    "omissions":flagged, "errors":flagged}[mode]
         page = listing(store.path.parent, offset, include)
         page["mode"] = mode
