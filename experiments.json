@@ -6110,5 +6110,17 @@
     "result": "The full frame matched 5/17 provisional targets, the lower-left tile 6, lower left plus upper right 7 and all views 9. The pair and all views retained 7 after overlap. The pair took 276 ms median combined and retained just one eligible match on the separate crowd draft. Lower left alone made 20/69 reviewed targets impossible to match. The wider region contained 69/69. Both suites passed 221 tests.",
     "decision": "Keep the stream reader unchanged. The wider crop is an untested candidate derived from training data. Retain six anonymous drafts in the review queue. No operator labels were inferred.",
     "next": "Repeat with operator reviews. After the passive observation, compare wide and full views in a guarded offline probe and check edge losses."
+  },
+  {
+    "id": "m3-appearance-e845a42d",
+    "title": "Does the RGB grid distinguish goats better than position?",
+    "timestamp": "2026-12-17T19:54:37Z",
+    "revision": "4781a72",
+    "status": "Training diagnostic · independent days pending",
+    "recipe": "Run .venv/bin/python shortcut_audit.py on training export e845a42d. Compare normalized center-rgb-grid-v2, grid mean color and normalized position on identical reference and distractor sets. Give ties half credit. See M3.md.",
+    "input": "72 named INSTAR crops from 26 receipts on one training day. 340 comparisons under one hour apart and 637 at least one hour apart. No eligible different-day pairs.",
+    "result": "At least one hour apart, the same goat was closer in 66.67% of weighted grid comparisons, 61.87% for color and 50.08% for position. Dexter showed 60.34% grid versus 73.46% position over 54 comparisons. Newton showed 61.70% grid versus 65.07% color. Firefox distinguished untested from zero and hid stale results. Both environments passed the 222-test suite and the six focused tests after fixture changes. Standard library discovery passed with 67 dependency skips.",
+    "decision": "Do not infer recognition precision from correlated comparisons. Location can still be informative for an individual goat. No model fitted, identity assigned or public output enabled.",
+    "next": "Prioritize operator-verified training crops on another day and more positions for Dexter. Repeat the comparison across distinct training days. Preserve validation and final holdout."
   }
 ]

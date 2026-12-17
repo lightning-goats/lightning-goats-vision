@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-17T19:51:31+00:00",
+  "updated": "2026-12-17T19:54:57+00:00",
   "summary": "Active after reboot · OBS at 30 fps · scheduled camera and CUDA imports running · public output disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · Dec 17 observation started 19:42 UTC. First capture and GPU import pairs within lag limits. CPU counters rose in 87/108 intervals over nine minutes. Sustained tracking and wall power unverified.",
     "M2 · 43 logs replayed. All five views matched 9/17 provisional targets, including 0/5 small goats. Lower left alone rules out 20/69 reviewed targets. Wider crop accuracy pending.",
-    "M3 · Archive e845a42d contains 75 named reviews and one Unknown. 74 named inputs after extraction and 72 sampled for the shortcut audit. One day only. Two overlapping pairs await review.",
+    "M3 · Training archive e845a42d. 72 camera crops across 26 receipts. Same-day appearance comparison 66.7% at least an hour apart. Position outperformed appearance for Dexter. Independent-day evidence and validation labels pending.",
     "M4 · Simulated suppression reduced unsafe naming from 1.4 s to zero. Genuine departure cost 9 correct observations. Overlapping on entry still allowed 1 s of unsafe naming. Recorded crossings pending.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Review training drafts and validation scenes separately. Verify the observation after 20:43 UTC. Compare the wider crop against the full view offline."
+  "next": "Prioritize additional training days in review. Preserve validation scenes for independent labeling. Check the passive OBS run after 20:43 UTC before comparing the wider crop offline."
 }
