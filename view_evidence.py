@@ -49,3 +49,60 @@ def replay(report, size):
                 if any(j!=p.origin and spans_pair(p.box,[q.box for q in group])
                        for j,group in enumerate(separate))}
     return export(separate[0]),warnings
+
+
+def inventory(db):
+    """Compare counts and pass timings without reading images or ground truth."""
+    from collections import Counter
+    from math import ceil, isfinite
+    from statistics import median
+    import json
+    from recognition import digest
+    from snapshot_archive import training_scene
+
+    groups = {}
+    for key,raw in db.execute("""SELECT checksum,report FROM snapshot_runs
+            JOIN dataset_roles ON kind='session' AND identifier=checksum AND split='train'
+            ORDER BY checksum"""):
+        report = json.loads(raw)
+        if "views" not in report:
+            continue
+        received = report["received"]
+        if not training_scene(db,dict(session=key,received=received),dict(source=key,received=received)):
+            continue
+        if report.get("channel")!=13 or report.get("backend")!="cuda":
+            continue
+        stats,versions,times = groups.setdefault(report["detector"],(Counter(),[],[]))
+        versions.append(digest([key,report]))
+        result = replay(report,(1280,720))
+        if result is None or report.get("proposals")!=len(report["detections"]):
+            stats["rejected"] += 1
+            continue
+        full,warnings = result
+        n,m = len(full),report["proposals"]
+        stats.update(dict(frames=1,full_boxes=n,tiled_boxes=m,warnings=len(warnings),
+                          full_blank=int(n==0),tiled_blank=int(m==0),more=int(m>n),fewer=int(m<n)))
+        ms = report.get("forward_ms")
+        if (isinstance(ms,list) and len(ms)==5 and
+                all(type(v) in (int,float) and isfinite(v) and v>0 for v in ms)):
+            times.append((ms[0],sum(ms[1:]),sum(ms)))
+    runs = []
+    for model,(stats,versions,times) in groups.items():
+        latency = {}
+        for name,values in zip(("first","four_tiles","all"),zip(*times)):
+            latency[name] = dict(median=round(median(values),2),
+                                 p95=round(sorted(values)[ceil(.95*len(values))-1],2))
+        runs.append(dict(model=model,version=digest(versions),timed=len(times),forward_ms=latency,**stats))
+    return runs
+
+
+if __name__=="__main__":
+    from contextlib import closing
+    import json
+    from pathlib import Path
+    import sqlite3
+    root = Path(__file__).resolve().parent
+    path = root/json.loads((root/"config.json").read_text())["database"]
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
+        db.execute("BEGIN")
+        print(json.dumps(inventory(db),indent=2))
