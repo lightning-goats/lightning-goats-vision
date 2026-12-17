@@ -6122,5 +6122,17 @@
     "result": "At least one hour apart, the same goat was closer in 66.67% of weighted grid comparisons, 61.87% for color and 50.08% for position. Dexter showed 60.34% grid versus 73.46% position over 54 comparisons. Newton showed 61.70% grid versus 65.07% color. Firefox distinguished untested from zero and hid stale results. Both environments passed the 222-test suite and the six focused tests after fixture changes. Standard library discovery passed with 67 dependency skips.",
     "decision": "Do not infer recognition precision from correlated comparisons. Location can still be informative for an individual goat. No model fitted, identity assigned or public output enabled.",
     "next": "Prioritize operator-verified training crops on another day and more positions for Dexter. Repeat the comparison across distinct training days. Preserve validation and final holdout."
+  },
+  {
+    "id": "m2-priority-cd846f77",
+    "title": "Does the priority queue cover different positions and hours?",
+    "timestamp": "2026-12-17T19:57:58Z",
+    "revision": "bd019ab",
+    "status": "LAN queue measured · disposable browser review passed",
+    "recipe": "Compare /api/crops?status=priority at offsets 0 and 50 with the pending training list. Check frozen roles and digest the ordered crop IDs. Count distinct receipts, Denver days and hours and box-center thirds. Run tests/test_priority.py and browser_drafts.py.",
+    "input": "67 pending training crops on 34 receipts. Ordered digest cd846f77. Prior order from b1a62d1. No real labels changed.",
+    "result": "Both orders began with 20 different receipts. Left, middle and right counts changed from 14/0/6 to 8/6/6. Denver hours increased from six to seven. All first 20 came from an unreviewed training day. All 67 IDs were unique and matched the training list. Validation and holdout priority filters returned nothing. Seven queue tests passed. Firefox refreshed an externally reviewed fixture.",
+    "decision": "Keep day-aware rotation in the optional training queue. Use visual evidence for identity. Queue diversity does not measure model accuracy.",
+    "next": "Collect independent operator reviews on December 16 training images. Rebuild the protected export and repeat the appearance comparison when labels change."
   }
 ]
