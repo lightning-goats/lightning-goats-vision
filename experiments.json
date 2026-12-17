@@ -6134,5 +6134,17 @@
     "result": "Both orders began with 20 different receipts. Left, middle and right counts changed from 14/0/6 to 8/6/6. Denver hours increased from six to seven. All first 20 came from an unreviewed training day. All 67 IDs were unique and matched the training list. Validation and holdout priority filters returned nothing. Seven queue tests passed. Firefox refreshed an externally reviewed fixture.",
     "decision": "Keep day-aware rotation in the optional training queue. Use visual evidence for identity. Queue diversity does not measure model accuracy.",
     "next": "Collect independent operator reviews on December 16 training images. Rebuild the protected export and repeat the appearance comparison when labels change."
+  },
+  {
+    "id": "m1-dec17-wrap",
+    "title": "December 17 broadcast observation before shutdown",
+    "timestamp": "2026-12-17T20:00:14Z",
+    "revision": "2a10575",
+    "status": "Partial · stopped for the night",
+    "recipe": "Record read-only OBS and hardware samples every five seconds. Summarize the uninterrupted prefix with /api/observation.",
+    "input": "218 samples over 1084.966 seconds with two snapshot and two review import activations.",
+    "result": "Zero rendering misses or encoding skips in 32,550 frames each. Zero network drops in 32,549 frames. CPU throttle counters rose in 169/217 intervals. CPU peaked at 99 °C and GPU at 78 °C.",
+    "decision": "Preserve the partial series separately. Sustained tracking remains unverified.",
+    "next": "Verify services and collection after reboot, then measure a fresh 61-minute window."
   }
 ]
