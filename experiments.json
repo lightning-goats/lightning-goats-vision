@@ -6098,5 +6098,17 @@
     "result": "Each window had 0/1800 rendering misses, 0/1800 encoding skips and 0/1801 network drops. Throttle counters rose in 10/12 intervals on both sides. Sampled free GPU memory fell by up to 228 MiB. The validation list grew to 27 despite zero proposals on the latest receipt. Both environments passed 215 tests.",
     "decision": "Keep the bounded schedule. The thermal counters and one intermittent job cannot establish sustained operation.",
     "next": "Check the completed observation and compare all confirmed pairs."
+  },
+  {
+    "id": "m2-layouts-997a1417",
+    "title": "Can one or two GPU passes replace five?",
+    "timestamp": "2026-12-17T19:51:10Z",
+    "revision": "6546c04",
+    "status": "Offline comparison · six provisional scenes and separate reviewed geometry",
+    "recipe": "Run python3 -S layout_audit.py, then --geometry, then --provisional local/provisional-scenes-15.json. Compare the fourth of every seven December 16 training receipts. Use 0.40 score, 0.45 suppression and 0.50 matching thresholds.",
+    "input": "43 training logs b7f7b1e5, six time-spaced drafts 997a1417, separate crowd draft 72af7f8f and 20 operator-reviewed training scenes 2e26b216. No evaluation-day images.",
+    "result": "The full frame matched 5/17 provisional targets, the lower-left tile 6, lower left plus upper right 7 and all views 9. The pair and all views retained 7 after overlap. The pair took 276 ms median combined and retained just one eligible match on the separate crowd draft. Lower left alone made 20/69 reviewed targets impossible to match. The wider region contained 69/69. Both suites passed 221 tests.",
+    "decision": "Keep the stream reader unchanged. The wider crop is an untested candidate derived from training data. Retain six anonymous drafts in the review queue. No operator labels were inferred.",
+    "next": "Repeat with operator reviews. After the passive observation, compare wide and full views in a guarded offline probe and check edge losses."
   }
 ]
