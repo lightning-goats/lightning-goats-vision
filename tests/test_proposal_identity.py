@@ -21,3 +21,45 @@ class ProposalTest(unittest.TestCase):
         self.assertEqual(filter_claims(boxes*3,["Nova"]+[None]*8),[None]*9)
         rows = [dict(session="frame",id="a",canonical="a",label="Not a goat")]
         self.assertEqual(measure(rows,["Nova"])["wrong"],1)
+
+    def test_receipt_requires_exact_validation_provenance_and_revision(self):
+        from importlib.util import find_spec
+        if not find_spec("onnxruntime"):
+            self.skipTest("Detector dependencies required")
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from dashboard import Store
+        from detection import MEGADETECTOR
+        from recognition_demo import png
+        from reviewed_dataset import ensure_roles
+        from proposal_identity import DAY,receipts
+        from regions import padded_box
+        with TemporaryDirectory() as tmp:
+            store = Store(Path(tmp)/"db")
+            common = dict(channel=13,detector=MEGADETECTOR,backend="cuda")
+            stamp = DAY+"T16:20:00+00:00"
+            box = [20,20,60,100]
+            meta = dict(**common,session="receipt",track="1",source="approved-recording",
+                        origin="instar-snapshot",captured_utc=stamp,frame_size=[1280,720],
+                        box=box,score=.7,crop_box=padded_box(box,[1280,720],.08))
+            key,_=store.crops.add(png((0,10,50)),meta,100000,0)
+            store.crops.edit(key,"Nova",0,stamp)
+            row = dict(id=key,session="receipt",revision=1,split="validation",label="Nova",day=DAY)
+            report = dict(**common,received=stamp,threshold=.4,proposals=1,
+                          detections=[dict(box=box,score=.7)])
+            with store.connect() as db:
+                ensure_roles(db)
+                db.executemany("INSERT INTO dataset_roles VALUES (?,?,'validation')",
+                               [("session","receipt"),("day",DAY)])
+                db.execute("CREATE TABLE snapshot_runs(checksum TEXT,report TEXT)")
+                db.execute("INSERT INTO snapshot_runs VALUES (?,?)",("receipt",json.dumps(report)))
+            self.assertEqual(receipts(store,[row])[0][0]["id"],key)
+            for change in (dict(revision=2),dict(label="Cosmo"),dict(split="holdout")):
+                with self.assertRaises(ValueError):
+                    receipts(store,[row|change])
+            report["detections"][0]["box"][0]+=1
+            with store.connect() as db:
+                db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(report),))
+            with self.assertRaisesRegex(ValueError,"exact"):
+                receipts(store,[row])
