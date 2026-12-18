@@ -71,7 +71,7 @@ If you can’t tell, choose Unknown or defer the crop for another look.</p>
 <summary>Choose a goat from saved camera stills</summary>
 <p>Drag a box around one goat. Open the crop in Dataset review to give it a name or mark it unknown.</p>
 <div class="queue-bar">
-<label>Show <select id="still-filter"><option value="all">All saved stills</option><option value="validation">Unreviewed validation stills</option><option value="drafts">Training drafts awaiting review</option><option value="misses">Training stills with no detections</option><option value="omissions">Possible missing goats in training scenes</option><option value="errors">Detector errors on reviewed training scenes</option></select></label>
+<label>Show <select id="still-filter"><option value="all">All saved stills</option><option value="hourly">Validation sample by hour</option><option value="validation">Unreviewed validation stills</option><option value="drafts">Training drafts awaiting review</option><option value="misses">Training stills with no detections</option><option value="omissions">Possible missing goats in training scenes</option><option value="errors">Detector errors on reviewed training scenes</option></select></label>
 <button id="still-newer" disabled>Newer</button>
 <select id="still-choice" aria-label="Snapshot receipt time" disabled></select>
 <button id="still-older" disabled>Older</button>
@@ -118,7 +118,7 @@ If you can’t tell, choose Unknown or defer the crop for another look.</p>
 <h3>Whole scenes for detector fitting</h3>
 <p>Counts include retained reviews with frozen recording days. Identity crops are tracked separately. Image integrity and duplicate checks run later.</p>
 <ul id="scene-support" role="status"></ul>
-<p><a href="#omissions">Check training omissions</a> · <a href="#validation">Review validation scenes</a> · <a href="#misses">Check stills with no detections</a></p>
+<p><a href="#omissions">Check training omissions</a> · <a href="#hourly">Sample validation by hour</a> · <a href="#validation">Review validation scenes</a> · <a href="#misses">Check stills with no detections</a></p>
 <h3>Paired results</h3>
 <p id="validation-note">Checking paired results…</p><ul id="validation-comparison"></ul></details>
 <p id="dataset-status" role="status"></p><div id="conflicts" hidden></div>

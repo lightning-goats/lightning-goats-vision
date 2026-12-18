@@ -4,6 +4,7 @@
   const browser = byId("still-browser");
   const select = byId("still-choice");
   const filter = byId("still-filter");
+  const validating = () => ["hourly","validation"].includes(filter.value);
   const message = byId("still-message");
   const canvas = byId("still-canvas");
   const ctx = canvas.getContext("2d");
@@ -198,8 +199,10 @@
         next = page + data.items.length;
       }
       if (!select.length) {
-        if (filter.value === "validation") {
-          message.textContent = "No unreviewed validation stills on this page.";
+        if (validating()) {
+          message.textContent = filter.value === "hourly" ?
+            "No pending hourly samples on this page. Choose Unreviewed validation stills for all remaining scenes." :
+            "No unreviewed validation stills on this page.";
           return;
         }
         if (filter.value === "errors") {
@@ -226,7 +229,8 @@
       canvas.height = image.naturalHeight;
       canvas.hidden = false;
       draw();
-      message.textContent = filter.value === "validation" ?
+      message.textContent = validating() ?
+        (filter.value === "hourly" ? "Latest eligible receipt per UTC hour. " : "") +
         "Validation · Mark every visible goat or confirm an empty scene. Detector suggestions are hidden." :
         filter.value === "errors" ?
         (scene?.errors ? "Compare saved predictions with the numbered review boxes." : "Refresh to check the latest review.") :
@@ -376,7 +380,7 @@
       if (filter.value === "errors") next += Number(!!data.errors) - Number(!!scene.errors);
       // Both queries count only unreviewed receipts. A save removes one
       // from the current page and withdrawing that review restores it.
-      if (["misses","validation"].includes(filter.value)) {
+      if (["misses","validation","hourly"].includes(filter.value)) {
         next += Number(state === "unreviewed") - Number(scene.state === "unreviewed");
       }
       scene = data;
@@ -389,7 +393,7 @@
       if (proceed) {
         return true;
       }
-      message.textContent = ["misses","validation"].includes(filter.value) && state !== "unreviewed" ?
+      message.textContent = ["misses","validation","hourly"].includes(filter.value) && state !== "unreviewed" ?
         "Scene saved. Refresh to remove reviewed stills from this list." :
         "Scene saved. Identity reviews are unchanged.";
     } catch {
@@ -415,7 +419,7 @@
   browser.addEventListener("toggle", () => { if (browser.open && !source) load(0); });
   function openLink() {
     if (location.hash === "#stills") browser.open = true;
-    if (!["#misses","#drafts","#omissions","#errors","#validation"].includes(location.hash)) return;
+    if (!["#misses","#drafts","#omissions","#errors","#validation","#hourly"].includes(location.hash)) return;
     browser.open = true;
     browser.scrollIntoView();
     if (filter.disabled || busy || dirty || drag || box) return;

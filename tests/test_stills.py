@@ -250,6 +250,37 @@ class StillArchiveTest(TestCase):
         self.assertNotIn("errors",self.post(dict(state="unreviewed",boxes=[],revision=2))[1])
         self.assertFalse(listed())
 
+    def test_hourly_validation_samples_before_filtering_reviewed_receipts(self):
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        from snapshot_archive import scene
+        zone = ZoneInfo("America/Denver")
+        base = self.now.replace(minute=0,second=0,microsecond=0) - timedelta(hours=4)
+        files = []
+        self.path.unlink()
+        with self.store.connect() as db:
+            ensure_roles(db)
+            for index, minutes in enumerate((10, 40, 70, 90, 150)):
+                instant = base + timedelta(minutes=minutes)
+                self.data += bytes([index])
+                files.append(self.frame(instant).name)
+                day = instant.astimezone(zone).date().isoformat()
+                freeze_receipt(db,{day:"validation"},zone,sha256(self.data).hexdigest(),instant.isoformat())
+        def rows(offset=0, mode="hourly"):
+            code, _, body = dispatch(self.store,"GET",f"/api/stills?mode={mode}&offset={offset}")
+            self.assertEqual(code, 200)
+            return [item["id"] for item in json.loads(body)["items"]]
+        self.assertEqual(rows(), [files[4], files[3], files[1]])
+        with patch("snapshot_archive.PAGE_SIZE", 1):
+            self.assertEqual(rows(1), [files[3]])
+            self.assertEqual(rows(2), [files[1]])
+        scene(self.store,files[3],dict(state="empty",boxes=[],revision=0))
+        self.assertEqual(rows(), [files[4], files[1]])
+        self.assertIn(files[2], rows(mode="validation"))
+        scene(self.store,files[3],dict(state="unreviewed",boxes=[],revision=1))
+        self.assertEqual(rows(), [files[4], files[3], files[1]])
+
     def test_validation_needs_both_roles_and_never_requires_detections(self):
         from zoneinfo import ZoneInfo
         from reviewed_dataset import ensure_roles, freeze_receipt

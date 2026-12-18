@@ -254,8 +254,13 @@ def check(folder):
             if colors!=[[255,173,67,255],[40,245,209,255]] or export(store,days)!=before:
                 raise RuntimeError(f"Detector toggle changed review or failed to redraw {colors}")
             print("Missed goat highlighted and prediction layer toggled without changing the export.")
+            js("location.hash='hourly'")
+            wait_for(lambda:js("return el('still-message').textContent.includes('per UTC hour') && !el('scene-empty').disabled"),
+                     "Hourly validation filter unavailable")
+            if not js("return el('scene-suggestion').hidden && el('error-guide').hidden && el('scene-guides').hidden"):
+                raise RuntimeError("Hourly sample exposed training hints")
             js("location.hash='validation'")
-            wait_for(lambda:js("return el('still-choice').length===1 && !el('scene-empty').disabled && el('still-message').textContent.includes('Validation ·')"),
+            wait_for(lambda:js("return el('still-choice').length===1 && !el('scene-empty').disabled && el('still-message').textContent.startsWith('Validation ·')"),
                      "Missing independent validation scene")
             if not js("return el('scene-suggestion').hidden && el('error-guide').hidden && el('scene-guides').hidden"):
                 raise RuntimeError("Validation scene exposed guidance")

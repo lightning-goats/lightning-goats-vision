@@ -252,7 +252,7 @@ def annotate_scene(db,info,record):
 def review_listing(store, offset, mode="all"):
     from zoneinfo import ZoneInfo
 
-    if mode not in ("all","misses","drafts","omissions","errors","validation"):
+    if mode not in ("all","misses","drafts","omissions","errors","validation","hourly"):
         raise ValueError("Invalid still filter")
     with store.connect() as db:
         db.execute("BEGIN")
@@ -265,14 +265,26 @@ def review_listing(store, offset, mode="all"):
                 WHERE session=? ORDER BY revision DESC LIMIT 1""",(session,)).fetchone()
             return not latest or latest[0] == "unreviewed"
 
+        selected_hours = set()
+
         def validation(item):
             # Keep selection independent of detector success, score and predicted count.
             if "dataset_roles" not in tables:
                 return False
             day = datetime.fromisoformat(item["received"]).astimezone(zone).date().isoformat()
-            return all(db.execute("""SELECT 1 FROM dataset_roles
+            assigned = all(db.execute("""SELECT 1 FROM dataset_roles
                        WHERE kind=? AND identifier=? AND split='validation'""",pair).fetchone()
-                       for pair in (("session",item["session"]),("day",day))) and unreviewed(item["session"])
+                       for pair in (("session",item["session"]),("day",day)))
+            if not assigned:
+                return False
+            if mode == "hourly":
+                # Listing visits newest first. Reserve the slot before checking
+                # reviews so saving cannot promote another frame from that hour.
+                hour = item["received"][:13]
+                if hour in selected_hours:
+                    return False
+                selected_hours.add(hour)
+            return unreviewed(item["session"])
 
         def needs_check(item):
             if not {"snapshot_runs","dataset_roles"} <= tables:
@@ -302,7 +314,7 @@ def review_listing(store, offset, mode="all"):
             inspect = detector_errors if mode=="errors" else omission_guides
             return row and inspect(db,item,json.loads(row[0]))
 
-        include = {"all": None, "misses": needs_check, "drafts": needs_review,"validation":validation,
+        include = {"all": None, "misses": needs_check, "drafts": needs_review,"validation":validation, "hourly":validation,
                    "omissions":flagged, "errors":flagged}[mode]
         page = listing(store.path.parent, offset, include)
         page["mode"] = mode
