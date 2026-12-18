@@ -7769,5 +7769,29 @@
     "result": "110, 39 and zero positives across the three scales, 288 negatives each. Samples occupied 526760 bytes. All 230 traced convolutions on CUDA. 36.838 s wall time, 5.651 CPU seconds and 648.2 MiB peak. OBS 0/1851 per loss counter. 317 tests passed.",
     "decision": "Keep the coarsest pretrained classifier if no positives are available. No features saved. The two stages have only been tested separately during OBS.",
     "next": "Include independent close views. Resolve the scene discrepancy and collect validation boxes before detector fitting."
+  },
+  {
+    "id": "m2-staged-synthetic-20261218",
+    "timestamp": "2026-12-18T21:12:42Z",
+    "revision": "2d142f3",
+    "title": "CUDA ran a rebuilt detector after guarded optimization",
+    "status": "Synthetic systems test only",
+    "recipe": "Use staged_rehearsal.py under the two service limits in M2.md. Three synthetic training inputs, one synthetic reload, seed 1729.",
+    "input": "Artificial rectangles. Three forced anchor targets per training image. No camera data. Pipe input 95ffba5feaee.",
+    "result": "All three heads adapted, 2.896 s in the optimizer. Parent 52.110 s wall time and 655.2 MiB peak. Both traces showed 230 CUDA convolutions. Rebuilt graph 785e71296616. All OBS losses 0/1857. 321 tests passed.",
+    "decision": "No accuracy conclusion. Model discarded. The first run did not log time-aligned thermal counters.",
+    "next": "Repeat under matched OBS and host observation."
+  },
+  {
+    "id": "m2-staged-timer-20261218",
+    "timestamp": "2026-12-18T21:14:43Z",
+    "revision": "2d142f3",
+    "title": "Second-stage timer check prevented a late fit",
+    "status": "Interrupted before optimization",
+    "recipe": "Repeat staged_rehearsal.py during obs_experiment.py recording, every five seconds. Inspect journal and compare first six intervals.",
+    "input": "Same synthetic rehearsal. The parent started 122 seconds before a scheduled camera job.",
+    "result": "The child found less than 90 seconds remaining and declined. No model produced. Initial matched 30 s windows had 4/6 and 5/6 CPU throttle intervals. Zero OBS losses over the 40 s bracket.",
+    "decision": "Allow 85 additional seconds for the parent at admission. Retain the child timer check. Do not count a completed training trial.",
+    "next": "Recheck the transfer and timing in a longer gap after the scheduled import."
   }
 ]
