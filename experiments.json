@@ -7649,5 +7649,29 @@
     "result": "Equal weights yielded 34 correct, five wrong and 125 withheld. Strict agreement kept seven correct Nova and three correct Newton claims with no errors, leaving 154 unnamed. CUDA verified. Service runtime 53.150 s. Rolling OBS losses zero.",
     "decision": "No deployment. Only 10/157 named targets were identified correctly by strict agreement. Three goats had no correct claims.",
     "next": "Check background sensitivity on training examples. Collect different poses for Dexter, Rowan and Cosmo."
+  },
+  {
+    "id": "m3-border-scenery-20261218",
+    "timestamp": "2026-12-18T20:47:00Z",
+    "revision": "c855115",
+    "title": "How much do crop corners affect a name?",
+    "status": "Private cross-day diagnostic",
+    "recipe": "Run border_probe.py --guarded with the screened export as in M3.md. Replace four corners or the same area at the center with patches from outside the saved crop. Keep references fixed.",
+    "input": "140 eligible training queries out of 164. Included selection 10722b61c45b. No validation or final holdout images.",
+    "result": "At one supporting day, 30 correct and two wrong became 27 and three after replacing corners. Center replacement gave 20 and zero. At two days the corner change lost two correct names and gained two. Service 50.718 s.",
+    "decision": "Both locations affect decisions. The change obscures markings and adds seams, so it cannot isolate background dependence.",
+    "next": "Exclude corners from queries and references together without inserting replacement pixels."
+  },
+  {
+    "id": "m3-corner-exclusion-20261218",
+    "timestamp": "2026-12-18T20:48:13Z",
+    "revision": "e07cbb2",
+    "title": "Does removing corners from both sides help recognition?",
+    "status": "Private training diagnostic · 306 tests passed",
+    "recipe": "Run border_probe.py --trim --guarded on the same screened export, then border_review.py. See M3.md for resource limits and linked decisions.",
+    "input": "164 screened training queries. Evaluation 2b5011a19b8c. Remove each corner and all affected texture neighborhoods.",
+    "result": "At one supporting day 32 correct and two wrong changed to 30 and three. At two days 19 correct and zero wrong changed to 17 and zero. Service 32.703 s. All 11 changed source images accessible on the LAN.",
+    "decision": "Keep the original private descriptor. No change to inference or public output.",
+    "next": "Investigate the repeated Cosmo → Nova mistakes on different recording days."
   }
 ]
