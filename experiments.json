@@ -6278,5 +6278,17 @@
     "result": "Timer check declined with 34 seconds left. A capped admission check succeeded after the import in 2.608 seconds, 184 ms CPU, 8.3 MiB peak. The two earlier fits predate this check.",
     "decision": "Require more than 90 seconds before both timers. Serialize private reader trials, fitting and guarded analyses. Preserve job deferrals.",
     "next": "Use this guard for small identity fits when new reviewed samples justify another run. Keep GPU detection separate."
+  },
+  {
+    "id": "m1-61min-20261218",
+    "timestamp": "2026-12-18T19:55:02Z",
+    "revision": "65ff1bc",
+    "title": "61 minutes of OBS streaming with two guarded fits and scheduled CUDA imports",
+    "status": "Verified · frequent CPU throttling",
+    "recipe": "Run verify_observation.py on obs-window-20261218T185400Z.jsonl. Check service journal and compare the observation API. See M1.md for digest and paired totals.",
+    "input": "733 samples every five seconds, 18:54:01–19:55:01 UTC. Mixed activity including testing and offline diagnostics.",
+    "result": "Zero rendering misses, encoding skips and network drops in 109800 frames each. Five snapshot pairs and three CUDA pairs had zero lag change. CPU 100 °C peak, throttle increases in 545/732 intervals, 468/638 with both services inactive. GPU 75 °C peak.",
+    "decision": "Continue bounded CPU identity fitting between camera jobs. Leave GPU detection enabled. Larger training and continuous tracking remain unverified.",
+    "next": "Check edge losses in the preselected training set under the existing guards. Measure sustained tracking separately."
   }
 ]
