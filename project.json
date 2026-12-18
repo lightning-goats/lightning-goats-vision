@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-18T20:56:44+00:00",
+  "updated": "2026-12-18T21:03:14+00:00",
   "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
-    "M2 · 20 retained training scenes with 69 boxes on one day. One possible omission blocks fitting. No validation or empty scenes reviewed. Five hourly samples available.",
+    "M2 · The brighter view recovered one draft goat but added no hits on six complete training scenes (13/26). One training omission needs review. No complete validation or empty scenes yet.",
     "M3 · Both reference grouping checks retained 13 correct and two wrong validation names. The two-date rule remains better at 13/33 correct with one wrong Dexter → Rowan claim. No public names.",
     "M4 · A second view flagged both potential composites missed by overlap on 73 training stills. Only two added warnings, both on one day. Scale checks failed synthetic controls. No live change.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",

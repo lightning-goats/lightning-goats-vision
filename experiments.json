@@ -7709,5 +7709,29 @@
     "result": "Two and three groups both yielded 13 correct, two wrong, 19 unnamed. Precision 86.7% vs 92.9% for two dates with the same coverage. Both kept Dexter → Rowan and Rowan → Nova. The guard logged two thermal pauses. Rolling OBS losses zero.",
     "decision": "Retain the two-date rule for private comparison only. Training gains did not carry over.",
     "next": "Gather independent views, especially Cosmo and Rowan. Keep public output disabled."
+  },
+  {
+    "id": "m2-shadow-contrast-20261218",
+    "timestamp": "2026-12-18T20:59:02Z",
+    "revision": "cfdb393",
+    "title": "A brighter lower view recovered one shadowed goat",
+    "status": "Exploratory · training drafts",
+    "recipe": "Run foreground_probe.py local/foreground-shadow-dec18.json --tone with the guarded CUDA limits in M2.md. Compare at 0.40 confidence and 0.50 IoU.",
+    "input": "Four selected December 18 training images with six provisional foreground boxes. Annotation digest 26f387e3ce87.",
+    "result": "Full frame matched 2/6, tiled 3/6, plain lower 3/6, square root 4/6 and linear lift 3/6. Recovered the 20:19 partial goat at score 0.454 and IoU 0.911. No further matches at 0.20. Rolling OBS losses zero.",
+    "decision": "Keep the scheduled detector unchanged. Selected draft boxes cannot measure false positives.",
+    "next": "Compare supplemental plain and brightened views against complete training reviews."
+  },
+  {
+    "id": "m2-tone-audit-20261218",
+    "timestamp": "2026-12-18T21:02:40Z",
+    "revision": "7c5e3af",
+    "title": "Brightening added no matches on six reviewed scenes",
+    "status": "Completed · private training replay",
+    "recipe": "Run tone_audit.py under the guarded CUDA limits in M2.md. Preserve saved boxes and compare supplemental plain and square-root views separately at 0.40.",
+    "input": "Six complete December 15 training scenes, 26 boxes including seven extending below row 450. Digest 84878461ade0.",
+    "result": "All variants matched 13/26 overall and 4/7 lower, with one unmatched prediction and one possible merge. At 0.20 the brightened supplement added one unmatched prediction and no hits. OBS reported zero losses over 62.7 s.",
+    "decision": "No extra live inference. The draft improvement did not recur in this sample.",
+    "next": "Review independent training days and retain the current detector for comparison."
   }
 ]
