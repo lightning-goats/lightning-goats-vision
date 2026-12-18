@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-18T19:16:38+00:00",
+  "updated": "2026-12-18T19:23:32+00:00",
   "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · Two guarded identity fits had zero rendering misses, encoding skips or drops in matched windows. Throttling continued with and without fitting. Mixed observation underway.",
     "M2 · First 19 scored scenes. Verify small goats and empty scenes. Compare wider pen crop with existing bands when observation ends.",
-    "M3 · Validation remains 5/33, all Newton. In training-only retrieval, color plus texture improved first choices from 80 to 101 correct, with 62 wrong names. No model promoted.",
+    "M3 · Three matching training receipts cut wrong calls from 10 to 6 and correct calls from 52 to 39. Cosmo was misnamed four times. Independent validation remains 5/33. No public model.",
     "M4 · Simulated suppression reduced unsafe naming from 1.4 s to zero. Genuine departure cost 9 correct observations. Overlapping on entry still allowed 1 s of unsafe naming. Recorded crossings pending.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Verify the guarded receipt agreement test after 19:21 UTC. Review false calls on Dexter and Nova. Check the mixed OBS observation after 19:55 UTC."
+  "next": "Inspect the two Training days runs in Compare recognition runs. Test shape and visibility checks on training crops. Verify the mixed OBS observation after 19:55 UTC."
 }

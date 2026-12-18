@@ -6194,5 +6194,17 @@
     "result": "Combined color and texture improved correct matches from 80 to 101 at zero margin. Gains were Nova +13, Dexter +6 and Newton +2. Margin 0.02 retained 51 correct with ten wrong. The service used 2.404 CPU seconds, memory peak 31.1 MiB.",
     "decision": "No public use. The combined method made three wrong Dexter claims against one correct at margin 0.02.",
     "next": "Require multiple matching receipts ahead of contradictory matches and compare losses in correct and wrong names."
+  },
+  {
+    "id": "m3-agreement-75a5602e",
+    "title": "Do three supporting crops prevent wrong names?",
+    "timestamp": "2026-12-18T19:21:58Z",
+    "revision": "80b68c3",
+    "status": "Training comparison · six remaining wrong calls inspected",
+    "recipe": "Run guarded coat_probe.py and compare the two Training days reports on 75a5602e at margin 0.02.",
+    "input": "The scheduled attempt stopped on changed reviews. The refreshed export included 157 usable named crops, one Unknown and six negatives across four training dates.",
+    "result": "Three-receipt precision rose from 83.9% to 86.7% while correct coverage fell from 33.1% to 24.8%. All four wrong calls on Cosmo remained. A partial Unknown was assigned Nova and a slatted object was assigned Dexter. All 16 wrong query and reference pairs loaded.",
+    "decision": "Reject for public use. Agreement lost both correct Cosmo calls and did not reject the highest-margin mistake.",
+    "next": "Evaluate shape checks before resizing, then investigate head visibility and overlap."
   }
 ]
