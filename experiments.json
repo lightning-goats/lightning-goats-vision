@@ -7793,5 +7793,17 @@
     "result": "The child found less than 90 seconds remaining and declined. No model produced. Initial matched 30 s windows had 4/6 and 5/6 CPU throttle intervals. Zero OBS losses over the 40 s bracket.",
     "decision": "Allow 85 additional seconds for the parent at admission. Retain the child timer check. Do not count a completed training trial.",
     "next": "Recheck the transfer and timing in a longer gap after the scheduled import."
+  },
+  {
+    "id": "m2-staged-paired-20261218",
+    "timestamp": "2026-12-18T21:18:35Z",
+    "revision": "fc5487e",
+    "title": "Synthetic fit reproduced the model with zero observed OBS losses",
+    "status": "Completed · matched synthetic rehearsal only",
+    "recipe": "Run staged_rehearsal.py after reserving 175 s. Pair obs_experiment.py samples 0–9 and 10–19, extending through 22 for the whole trial. See M2.md.",
+    "input": "Same synthetic three-image fixture and fourth CUDA check. Seed 1729. No real labels. Transfer checksum 95ffba5feaee.",
+    "result": "Identical input, parameter and ONNX hashes. Parent 55.808 s and 646.8 MiB peak. All three OBS counters showed zero loss over 45.033 s per arm and the 60.033 s bracket. CPU throttle counts rose in 6/9 baseline and 7/9 initial intervals, 10/12 overall during the rehearsal. Peak CPU 98 °C, sampled additional GPU memory 228 MiB.",
+    "decision": "Do not enable routine detector training during broadcasts. No accuracy measurement or evidence of sustained thermal margin. All 321 tests passed.",
+    "next": "Resolve conflicting review and collect independent validation boxes. Keep the synthetic worker separate from the model registry."
   }
 ]
