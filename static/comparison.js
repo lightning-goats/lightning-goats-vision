@@ -60,6 +60,45 @@ function compareContexts(panel, failure) {
   });
 }
 
+function cropInterval(correct, total) {
+  if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(correct) ||
+      correct < 0 || correct > total) return "Unavailable";
+  const z = 1.959963984540054;
+  const p = correct / total;
+  const center = correct + z*z/2;
+  const radius = z*Math.sqrt(correct*(1-p) + z*z/4);
+  const bound = value => (Math.max(0,Math.min(1,value/(total+z*z)))*100).toFixed(1) + "%";
+  return correct + "/" + total + " (" + bound(center-radius) + "–" + bound(center+radius) + ")";
+}
+
+function showEvidence(metrics, make) {
+  const panel = make("details", "");
+  make("summary", "Sample counts and uncertainty", panel);
+  make("p", "Each fraction counts correct names. Precision uses all claims of that name. " +
+    "Coverage uses reviewed examples of that goat. The 95% Wilson ranges assume independent crops. " +
+    "Repeated views can make them too narrow. Independent encounters are unverified.", panel);
+  for (const [name,data] of Object.entries(metrics.per_goat)) {
+    const evidence = metrics.evidence?.[name];
+    const p = make("p","",panel);
+    make("strong", name, p);
+    p.append(" · precision " + cropInterval(data.correct,data.named) +
+      " · coverage " + cropInterval(data.correct,data.support));
+    if (evidence) {
+      for (const [title,group] of [["Reviewed",evidence.targets],["Claims",evidence.claims]]) {
+        make("br","",p);
+        p.append(title + " · " + group.sessions + " sessions · " + group.days + " days" +
+          (group.hour_spaced == null ? "" : " · " + group.hour_spaced + " at least one hour apart"));
+      }
+      if (data.named) {
+        make("br","",p);
+        p.append("Nearest matches · " + evidence.nearest_examples + " examples across " +
+          evidence.nearest_days + " days · most frequent used for " + evidence.most_reused +
+          " of " + data.named + " claims");
+      }
+    }
+  }
+}
+
 function showComparison(runs, inspect = false) {
   const images = [];
   const selected = ["run-left", "run-right"].map((id) => runs.find((run) => run.id === byId(id).value));
@@ -120,6 +159,7 @@ function showComparison(runs, inspect = false) {
       for (const cell of [name, data.support, percent(data.precision), percent(data.coverage),
                          percent(data.detection_recall), percent(data.abstention_rate)]) make("td", cell, row);
     }
+    showEvidence(metrics, make);
     const confusion = make("details", "");
     make("summary", "Confusion counts by expected identity", confusion);
     for (const [actual, guesses] of Object.entries(metrics.confusion)) {

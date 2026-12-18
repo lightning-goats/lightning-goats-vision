@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from coat_validation import decide, partition, score
+from coat_validation import decide, partition, score, support_summary
 from recognition import NAMES, digest
 from reviewed_dataset import FEATURE_VERSION
 
@@ -35,6 +35,18 @@ class ValidationTest(TestCase):
         self.assertEqual(evaluate()[2]["confusion"]["Cosmo"]["Nova"],1)
         query["label"]="Nova"
         self.assertEqual(evaluate()[2]["omitted_identity"]["Nova"]["rejected"],1)
+
+    def test_distinct_support_and_reference_reuse(self):
+        rows = [(dict(label="Nova" if i else "Unknown",day="2026-12-17",session=str(i//2),
+                      id=digest(i+100),captured_utc=f"2026-12-17T{stamp}+00:00"),"Nova",True)
+                for i,stamp in enumerate(("13:00:00","12:00:00","12:59:59"))]
+        choices = [dict(reference_id=self.gallery[1]["id"])]*3
+        result = support_summary(rows,choices,self.gallery)
+        self.assertEqual(result["Nova"]["claims"],dict(sessions=2,days=1,hour_spaced=2))
+        self.assertEqual(result["Nova"]["targets"]["hour_spaced"],1)
+        self.assertEqual(result["Nova"]["most_reused"],3)
+        self.assertEqual(result["Newton"]["most_reused"],0)
+        self.assertEqual(result["Nova"]["nearest_days"],1)
 
     def test_holdout_never_consumed(self):
         rows=[dict(s,split="train",related_group=s["id"]) for s in self.gallery]

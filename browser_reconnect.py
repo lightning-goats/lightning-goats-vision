@@ -149,7 +149,11 @@ def check(folder):
                 if not js("const query="+json.dumps(crop)+",other="+json.dumps(ref)+";"+"""
                   const data = {split:"training-day retrieval", synthetic:false,
                     evaluation_set:"fixture",unknown_rejection:null,unknown_support:0,
-                    per_goat:{},confusion:{Nova:{Dexter:1}},failure_count:1,
+                    per_goat:{Nova:{correct:0,named:0,support:1,precision:null,coverage:0,
+                      detection_recall:null,abstention_rate:0}},
+                    evidence:{Nova:{targets:{days:1,sessions:1,hour_spaced:1},
+                      claims:{days:0,sessions:0,hour_spaced:0}}},
+                    confusion:{Nova:{Dexter:1}},failure_count:1,
                     failures:[{actual:"Nova",shown:"Dexter",crop_id:query,
                       reference_id:other,margin:.0381}]};
                   const runs = ["run-left","run-right"].map(id=>{
@@ -158,6 +162,10 @@ def check(folder):
                   });
                   showComparison(runs);
                   const row = el("run-grid").querySelector("article > details:last-child > div");
+                  const report = el("run-grid").textContent;
+                  if (cropInterval(5,5)!=="5/5 (56.6%–100.0%)" ||
+                      !report.includes("precision Unavailable · coverage 0/1 (0.0%–79.3%)") ||
+                      !report.includes("1 at least one hour apart")) return false;
                   if (row.querySelector("img")) return false;
                   row.parentElement.open = true;
                   window.testPair = row.querySelector("details");

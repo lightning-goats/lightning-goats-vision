@@ -49,6 +49,35 @@ def decide(gallery, scores, excluded, omitted=None):
                 reference_id=nearest["id"])
 
 
+def support_summary(predictions, choices, gallery):
+    """Count distinct recordings and sensitivity to repeated views without assuming independence."""
+    reference_day = {s["id"]:s["day"] for s in gallery}
+    by_id = {s["id"]:c for (s,_,_),c in zip(predictions,choices,strict=True)}
+    def counts(rows):
+        sessions = {s["session"] for s in rows}
+        days = {s["day"] for s in rows}
+        separated = None
+        if all(s.get("captured_utc") for s in rows):
+            stamps = [datetime.fromisoformat(s["captured_utc"]) for s in rows]
+            if all(t.tzinfo is not None for t in stamps):
+                last = None
+                separated = 0
+                for stamp in sorted(stamps):
+                    if last is None or (stamp-last).total_seconds()>=3600:
+                        separated += 1
+                        last = stamp
+        return dict(sessions=len(sessions),days=len(days),hour_spaced=separated)
+    summary = {}
+    for name in NAMES:
+        targets = [s for s,_,_ in predictions if s["label"]==name]
+        claims = [s for s,n,_ in predictions if n==name]
+        nearest = Counter(by_id[s["id"]]["reference_id"] for s in claims)
+        summary[name] = dict(targets=counts(targets),claims=counts(claims),
+            nearest_examples=len(nearest),nearest_days=len({reference_day[k] for k in nearest}),
+            most_reused=max(nearest.values(),default=0))
+    return summary
+
+
 def score(gallery, queries, similarities, geometry, check):
     reports = {}
     for omitted in (None,*NAMES):
@@ -59,6 +88,7 @@ def score(gallery, queries, similarities, geometry, check):
             predictions = [(s,c["name"] if c and c["days"]>=days else "Abstain",True)
                            for s,c in zip(queries,choices,strict=True)]
             if omitted is None:
+                evidence = support_summary(predictions,choices,gallery)
                 refs = {s["id"]:c for s,c in zip(queries,choices) if c}
                 predictions.sort(key=lambda p: -refs[p[0]["id"]]["margin"]
                                  if p[1] not in ("Abstain",p[0]["label"]) else 0)
@@ -69,7 +99,7 @@ def score(gallery, queries, similarities, geometry, check):
                         case.update(reference_id=ref["reference_id"],margin=ref["margin"])
                 for row in result["per_goat"].values():
                     row["detection_recall"] = None
-                result.update(split="validation", synthetic=False, omitted_identity={},
+                result.update(split="validation", synthetic=False, omitted_identity={}, evidence=evidence,
                               evaluation_set=digest(sorted((s["id"],s["label"]) for s in queries)))
                 reports[days] = result
             else:
