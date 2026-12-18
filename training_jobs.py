@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from dashboard import ROOT, Store, utc_now
 from host_pressure import obs_running
+from fit_guard import FitGuard
 from recognition import NAMES, run, split_membership
 from reviewed_dataset import extract, save, snapshot
 from vision_control import collection_allowed
@@ -97,22 +98,30 @@ class Jobs:
                 raise ValueError("Invalid training job transition")
             return self.update(job, target, "operator")
 
-    def execute(self, key, revision):
+    def execute(self, key, revision, *, guarded=False):
         with self.lock("worker", fcntl.LOCK_EX | fcntl.LOCK_NB):
+            guard = FitGuard() if guarded else None
+            if guard and guard.reason():
+                return "deferred"
             with self.lock():
                 job = self.get(key)
                 if job["state"] != "queued":
                     raise ValueError("Expected a queued job")
-                if obs_running() or not collection_allowed():
+                if guarded and (job.get("kind") is not None or
+                                len(json.loads((self.root/"inputs"/(key+".json")).read_text())["samples"]) > 256):
+                    raise ValueError("Guarded fitting supports only small identity jobs")
+                if not collection_allowed() or (not guard and obs_running()):
                     return "deferred"
+                job["guarded"] = guarded
                 job["revision"] = revision
                 self.update(job, "running")
 
             def checkpoint():
                 if self.get(key)["state"] != "running":
                     raise Interrupted("Operator request")
-                if obs_running() or not collection_allowed():
-                    raise Interrupted("OBS open or vision disabled")
+                reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
+                if reason or not collection_allowed():
+                    raise Interrupted(reason or "Vision disabled")
 
             def verify():
                 if job.get("kind") == "goat-head":
@@ -123,6 +132,8 @@ class Jobs:
                     check_annotations(self.store,manifest)
                     return manifest
                 manifest = snapshot(self.store, job["days"], "America/Denver")
+                if guarded and len(manifest["samples"]) > 256:
+                    raise Interrupted("Guarded fit size exceeded")
                 if manifest["dataset_version"] != job["version"]:
                     raise ValueError("Reviews changed since queueing")
                 return manifest
@@ -146,8 +157,10 @@ class Jobs:
                 checkpoint()
                 result = run(manifest, features, job["config"], revision, final=False, checkpoint=checkpoint)
                 verify()
+                checkpoint()
                 with self.lock():
-                    checkpoint()
+                    if self.get(key)["state"] != "running" or not collection_allowed():
+                        raise Interrupted("Operator request")
                     save(self.root / "results" / (key+".json"), result)
                     job["experiment"] = self.store.import_recognition(result)
                     return self.update(job, "completed")
@@ -171,7 +184,7 @@ def main():
     enqueue.add_argument("thresholds", type=Path)
     actions.add_parser("queue-detector").add_argument("days",type=Path)
     actions.add_parser("list")
-    for action in ("run", "cancel", "pause", "resume"):
+    for action in ("run", "run-guarded", "cancel", "pause", "resume"):
         actions.add_parser(action).add_argument("id")
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
@@ -183,13 +196,13 @@ def main():
     elif args.action == "list":
         for path in sorted(jobs.root.glob("*.json")):
             print(json.dumps(jobs.get(path.stem)))
-    elif args.action == "run":
+    elif args.action in ("run", "run-guarded"):
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        for module in ("training_jobs.py", "recognition.py", "reviewed_dataset.py", "crop_similarity.py",
+        for module in ("training_jobs.py", "fit_guard.py", "recognition.py", "reviewed_dataset.py", "crop_similarity.py",
                        "goat_head.py", "detector_features.py", "detector_dataset.py", "detection.py", "scene_audit.py",
                        "detector_audit.py", "regions.py"):
             revision += ":" + sha256((ROOT/module).read_bytes()).hexdigest()
-        print(jobs.execute(args.id, revision))
+        print(jobs.execute(args.id, revision, guarded=args.action == "run-guarded"))
     else:
         print(jobs.control(args.id, args.action))
 

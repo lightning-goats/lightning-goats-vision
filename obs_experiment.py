@@ -92,6 +92,34 @@ def paired(rows, baseline, candidate, intervals, stage):
     return result
 
 
+def fit_pair(rows, job, intervals=12):
+    """Bracket the last completed fit, allowing for whole-second job timestamps."""
+    history = job["history"]
+    if (job.get("guarded") is not True or job.get("kind") is not None or
+            [r["state"] for r in history[-2:]] != ["running", "completed"]):
+        raise ValueError("Expected a completed guarded identity fit")
+    start, end = [datetime.fromisoformat(r["updated"]) for r in history[-2:]]
+    ticks = [i for i, r in enumerate(rows) if datetime.fromisoformat(r["utc"]) <= start]
+    if not ticks or end < start:
+        raise ValueError("Missing fit start")
+    candidate = ticks[-1]
+    baseline = candidate - intervals - 1
+    last = candidate + intervals
+    if (intervals < 1 or baseline < 0 or last >= len(rows) or
+            (datetime.fromisoformat(rows[last]["utc"]) - end).total_seconds() < 1):
+        raise ValueError("Need complete windows around the fit")
+    span = rows[baseline:last+1]
+    window(span)
+    if any(r["tick"] != i or any(r[k] != "inactive" for k in UNITS)
+           for i, r in enumerate(span, baseline)):
+        raise ValueError("Missing observation or overlapping camera job")
+    before, during = span[:intervals+1], span[intervals+1:]
+    result = compare(window(before), window(during))
+    result.update(stage="identity-fit", baseline=window(before), candidate=window(during),
+                  baseline_host=resources(before), candidate_host=resources(during))
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="action")
@@ -103,6 +131,10 @@ if __name__ == "__main__":
     report.add_argument("baseline", type=int)
     report.add_argument("candidate", type=int)
     report.add_argument("--intervals", type=int, default=12)
+    fit = commands.add_parser("fit")
+    fit.add_argument("path", type=Path)
+    fit.add_argument("job", type=Path)
+    fit.add_argument("--intervals", type=int, default=12)
     args = parser.parse_args()
     if not 1 <= args.intervals <= 1440:
         parser.error("Use 1–1440 five-second intervals")
@@ -110,4 +142,8 @@ if __name__ == "__main__":
         collect(args.intervals)
     else:
         samples = [json.loads(line) for line in args.path.read_text().splitlines()]
-        print(json.dumps(paired(samples, args.baseline, args.candidate, args.intervals, args.stage), indent=2))
+        if args.action == "fit":
+            result = fit_pair(samples, json.loads(args.job.read_text()), args.intervals)
+        else:
+            result = paired(samples, args.baseline, args.candidate, args.intervals, args.stage)
+        print(json.dumps(result, indent=2))

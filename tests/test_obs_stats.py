@@ -10,7 +10,7 @@ from io import StringIO
 from broadcast_window import latest, window, public_stats
 from dashboard import Store, dispatch
 from obs_stats import identify, publish, read, sample, READS
-from obs_experiment import collect, paired
+from obs_experiment import collect, paired, fit_pair
 from obs_geometry import geometry, layer
 
 
@@ -67,6 +67,17 @@ class ObserveTest(TestCase):
             for field in ("rendering_total", "encoding_total", "network_total"):
                 row[field] = 150*(i+1)
             rows.append(row)
+        job = {"guarded": True, "history": [
+            {"state":"running", "updated":rows[5]["utc"]},
+            {"state":"completed", "updated":rows[6]["utc"]}]}
+        with self.assertRaises(ValueError):
+            fit_pair(rows, job, 2)
+        idle = [r | {"review-import":"inactive"} for r in rows]
+        self.assertEqual(fit_pair(idle, job, 2)["candidate"]["duration_s"], 10)
+        with self.assertRaises(ValueError):
+            fit_pair(idle[:-1], job, 2)
+        with self.assertRaises(ValueError):
+            fit_pair(idle, job | {"guarded":False}, 2)
         rows[7]["encoding_skipped"] = 1
         result = paired(rows, 0, 5, 2, "review-import")
         self.assertFalse(result["metrics"]["encoding_lag"]["within_initial_lag_target"])

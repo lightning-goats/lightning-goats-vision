@@ -33,6 +33,30 @@ class ReviewedDatasetTest(unittest.TestCase):
         self.store.crops.edit(crop_id, label, 0, stamp)
         return crop_id
 
+    @patch("training_jobs.collection_allowed", return_value=True)
+    @patch("training_jobs.obs_running", return_value=True)
+    @patch("reviewed_dataset.features", side_effect=fixture_features)
+    @patch("training_jobs.FitGuard")
+    def test_guarded_fit(self, guard, *_):
+        jobs = Jobs(self.store)
+        for row in ((4,1,"Nova"), (4,2,"Cosmo"), (5,3,"Nova")):
+            self.add(*row)
+        key = jobs.enqueue(self.days, {"minimum_similarity":.9, "margin":.1})
+        reason = guard.return_value.reason
+        reason.side_effect = ["limits", None, None, "OBS lag"]
+        self.assertEqual(jobs.execute(key, "fixture", guarded=True), "deferred")
+        self.assertEqual(jobs.execute(key, "fixture", guarded=True), "paused")
+        self.assertEqual(jobs.get(key)["reason"], "OBS lag")
+        self.assertFalse((jobs.root / "results" / (key+".json")).exists())
+        jobs.control(key, "resume")
+        reason.side_effect = None
+        reason.return_value = None
+        self.assertEqual(jobs.execute(key, "fixture", guarded=True), "completed")
+        self.assertTrue(jobs.get(key)["guarded"])
+        with patch.object(jobs, "get", return_value={"state":"queued","kind":"goat-head"}):
+            with self.assertRaisesRegex(ValueError, "identity"):
+                jobs.execute(key, "fixture", guarded=True)
+
     def test_versioned_membership_across_edits_and_restart(self):
         self.add(1, 1, "Cosmo", source="synthetic")
         self.add(4, 1, "Defer")
