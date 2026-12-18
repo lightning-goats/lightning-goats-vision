@@ -44,7 +44,7 @@ def spaced(stamps, gap):
     return count
 
 
-def decisions(rows, vectors, marks, detail, check, *, queries=None):
+def decisions(rows, vectors, marks, detail, check, *, queries=None, references=None):
     import numpy as np
     labels = np.array([s["label"] for s in rows])
     days = np.array([s["day"] for s in rows])
@@ -70,6 +70,9 @@ def decisions(rows, vectors, marks, detail, check, *, queries=None):
             continue
         contrary = similarities[i,labels!=name].max()
         peers = np.flatnonzero((labels==name) & (similarities[i]>contrary))
+        if references is not None:
+            references[rows[i]["id"]] = [rows[j]["id"] for j in
+                sorted(peers,key=lambda j:-similarities[i,j])]
         calls.append(dict(actual=str(labels[i]),shown=str(name),id=rows[i]["id"],detail=detail[i],
                           receipts=len(set(sessions[peers])), separated=spaced([times[j] for j in peers],3600),
                           days=len(set(days[peers]))))
