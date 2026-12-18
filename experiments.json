@@ -7577,5 +7577,29 @@
     "result": "At 0.40 full frame matched 2/5, tiles 3/5, lower crop 3/5 and reflection 3/5. Neither added a match at 0.20. First call 2988 ms, then 85–101 ms. Rolling OBS losses zero.",
     "decision": "Keep capture and inference unchanged. Both misses queued for anonymous review.",
     "next": "Seek complete scenes with partial goats and shadows for detector training."
+  },
+  {
+    "id": "m2-retained-scene-support-20261218",
+    "timestamp": "2026-12-18T20:29:50Z",
+    "revision": "bf57034",
+    "title": "Which retained scenes can support detector fitting?",
+    "status": "Fitting deferred · 290 tests passed",
+    "recipe": "Open Private detector validation. Compare GET /api/detector-support with the frozen roles and omission queue.",
+    "input": "Latest whole-scene reviews within retention. No holdout in the results.",
+    "result": "20 training scenes on one day, 69 boxes. Zero unavailable, zero confirmed empty, zero validation reviews. Two overlapping crop references flag one training scene.",
+    "decision": "Require operator inspection of the possible omission. Do not infer two goats from overlapping references.",
+    "next": "Check the omission before the seven-day browser window closes. Collect independent validation reviews."
+  },
+  {
+    "id": "m2-hourly-validation-20261218",
+    "timestamp": "2026-12-18T20:32:22Z",
+    "revision": "ff2703b",
+    "title": "Spread five validation reviews across the recording day",
+    "status": "LAN verified · 291 tests passed",
+    "recipe": "Compare first five results from /api/stills?mode=validation and /api/stills?mode=hourly. Count clock hours and receipt span.",
+    "input": "29 pending validation receipts. No prediction filtering or pixel inspection.",
+    "result": "Newest five spanned 40m 59s in one hour. Hourly sample spanned 4h 05m 33s across five hours. Synthetic Firefox kept detector hints hidden.",
+    "decision": "Offer optional hourly sampling alongside the full queue. Time coverage alone cannot establish diversity or accuracy.",
+    "next": "Review complete scenes, including partial goats and empty frames. Freeze the manifest before comparison."
   }
 ]
