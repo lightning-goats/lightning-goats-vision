@@ -6266,5 +6266,17 @@
     "result": "18 narrow views had no Dexter. Six bright backgrounds had no Rowan. Three narrow doorway views in existing stills added to review without labels.",
     "decision": "Do not exclude narrow views or bright backgrounds. The affected identities lack training evidence in those conditions.",
     "next": "Review the three proposals and collect more independent days."
+  },
+  {
+    "id": "m3-timer-guard-20261218",
+    "timestamp": "2026-12-18T19:52:31Z",
+    "revision": "65ff1bc",
+    "title": "Can a guarded fit start between camera jobs?",
+    "status": "Admission verified · 260 tests passed",
+    "recipe": "Check fit_guard.timer_gap before and after a scheduled import. Run diagnostic(True) and a second checkpoint under the M3.md service limits.",
+    "input": "Dell user timers, OBS counters and CPU telemetry. No model or images.",
+    "result": "Timer check declined with 34 seconds left. A capped admission check succeeded after the import in 2.608 seconds, 184 ms CPU, 8.3 MiB peak. The two earlier fits predate this check.",
+    "decision": "Require more than 90 seconds before both timers. Serialize private reader trials, fitting and guarded analyses. Preserve job deferrals.",
+    "next": "Use this guard for small identity fits when new reviewed samples justify another run. Keep GPU detection separate."
   }
 ]
