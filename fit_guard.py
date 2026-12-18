@@ -63,8 +63,10 @@ class FitGuard:
             if not healthy(public_stats(self.path)):
                 return "OBS health unavailable or degraded"
             cpu = cpu_state()
-            if not cpu or cpu["throttle_total"] is None or cpu["cpu_c"] >= cpu["critical_c"]:
-                return "CPU at limit or monitoring unavailable"
+            if not cpu or cpu["throttle_total"] is None:
+                return "CPU monitoring unavailable"
+            if cpu["cpu_c"] >= cpu["critical_c"]:
+                print("Fit suspended at CPU critical temperature", flush=True)
             rise = self.previous is not None and cpu["throttle_total"] != self.previous
             self.previous = cpu["throttle_total"]
             if not rise and cpu["cpu_c"] < cpu["critical_c"] - 5:

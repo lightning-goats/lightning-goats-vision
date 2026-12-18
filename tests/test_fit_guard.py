@@ -46,4 +46,8 @@ class FitTest(unittest.TestCase):
         self.cool["cpu_c"] = 98
         self.assertIn("Persistent", fit.reason())
         self.cool["cpu_c"] = 100
-        self.assertIn("limit", fit.reason())
+        self.cpu.side_effect = [self.cool, dict(self.cool, cpu_c=88)]
+        self.assertIsNone(fit.reason())
+        self.sleep.assert_called_with(.5)
+        self.cpu.side_effect = [None]
+        self.assertIn("unavailable", fit.reason())
