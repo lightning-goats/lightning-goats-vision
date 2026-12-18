@@ -71,7 +71,7 @@ class SceneTests(unittest.TestCase):
 
     def test_view_inventory_separates_timing_support_and_reserved_days(self):
         from regions import views
-        from view_evidence import inventory
+        from view_evidence import inventory, suppression_counts
         for key in ("a","b","c","d"):
             self.scene(key,[],[],"holdout" if key=="d" else "train")
             if key=="d":
@@ -81,12 +81,15 @@ class SceneTests(unittest.TestCase):
             times = [1000,20,30,40,50] if key=="a" else [0,30,40,50,60]
             self.db.execute("""UPDATE snapshot_runs SET report=json_set(report,'$.views',json(?),
                 '$.forward_ms',json(?)) WHERE checksum=?""",(json.dumps(rows),json.dumps(times),key))
+        stats = suppression_counts(self.db)
+        self.assertEqual((stats["frames"],stats["rejected"]),(2,1))
         run, = inventory(self.db)
         self.assertEqual((run["frames"],run["timed"],run["rejected"],run["full_blank"]),(2,1,1,2))
         self.assertEqual(run["forward_ms"]["four_tiles"],dict(median=140,p95=140))
         self.assertEqual(run["forward_ms"]["all"]["median"],1140)
         self.db.execute("UPDATE dataset_roles SET split='validation' WHERE kind='day'")
         self.assertEqual(inventory(self.db),[])
+        self.assertEqual(suppression_counts(self.db)["frames"],0)
 
     def test_replay_rejects_mismatches_and_never_pools_views(self):
         from regions import views

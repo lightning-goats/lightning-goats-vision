@@ -7,11 +7,19 @@ PEN = (128, 0, 896, 720)
 WIDE_PEN = (32, 0, 1184, 720)
 
 
-def suppress(proposals, threshold=0.45):
+def suppress(proposals, threshold=0.45, *, warnings=None):
     """Greedy suppression shared by the detector and anonymous replay."""
     selected = []
     for proposal in sorted(proposals, key=lambda p: p.score, reverse=True):
-        if all(iou(proposal.box, kept.box) < threshold for kept in selected):
+        for kept in selected:
+            overlap = iou(proposal.box, kept.box)
+            if overlap >= threshold:
+                # A second strong, displaced proposal makes naming risky.
+                # Preserve the original one-box output and never add a detection.
+                if warnings is not None and proposal.score >= .40 and overlap <= .80:
+                    warnings.add(tuple(kept.box))
+                break
+        else:
             selected.append(proposal)
     return selected
 

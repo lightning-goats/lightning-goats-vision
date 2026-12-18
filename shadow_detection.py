@@ -70,7 +70,8 @@ class Consumer:
             return
         self.last = seq
         # Compare thresholds on identical frames with a single model call.
-        candidates = detector.detect(frame.to_image(), threshold=.20)
+        warnings = set() if self.tracker is not None else None
+        candidates = detector.detect(frame.to_image(), threshold=.20, warnings=warnings)
         boxes = [p for p in candidates if p.score >= .40]
         end = self.check()
         if not end >= start:
@@ -89,7 +90,7 @@ class Consumer:
             gap = self.previous_stamp is not None and stamp-self.previous_stamp > 1.5/self.hz
             self.tick += 2 if gap or record["expired"] else 1
             self.previous_stamp = stamp
-            items = [] if record["expired"] else [Detection(p.box) for p in boxes]
+            items = [] if record["expired"] else [Detection(p.box, composite=tuple(p.box) in warnings) for p in boxes]
             tracks = self.tracker.step("private", self.tick, items)
             record["tracks"] = [{"id": t.track, "blocked": t.obstructed} for t in tracks]
         self.records.append(record)

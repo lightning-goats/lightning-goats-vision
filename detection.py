@@ -135,7 +135,9 @@ class Detector:
                 self.workspace.cleanup()
         return prediction, padding
 
-    def detect(self, image, threshold=0.2, tiled=False, *, tight=False, view_log=None):
+    def detect(self, image, threshold=0.2, tiled=False, *, tight=False, view_log=None, warnings=None):
+        if (tiled or tight) and warnings is not None:
+            raise ValueError("Suppression warnings require a single view")
         regions = views(*image.size, tiled=tiled, tight=tight)
         proposals = []
         self.forward_ms = []
@@ -151,4 +153,4 @@ class Detector:
                 view_log.append(dict(region=region,truncated=len(proposals)-start>8,
                                      predictions=[dict(box=p.box,score=p.score)
                                                   for p in proposals[start:start+8]]))
-        return suppress(proposals)
+        return suppress(proposals, warnings=warnings)

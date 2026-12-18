@@ -113,7 +113,37 @@ def inventory(db):
     return runs
 
 
+def suppression_counts(db):
+    """Measure opportunities for an entry warning, independently for each saved view."""
+    from collections import Counter
+    from recognition import digest
+    from regions import iou
+
+    totals = {name:Counter() for name in ("full","tiles","pooled")}
+    sources = []
+    rejected = 0
+    for key,report in training_reports(db):
+        result = verified_views(report,(1280,720))
+        if result is None:
+            rejected += 1
+            continue
+        sources.append(digest([key,report]))
+        groups,_ = result
+        for i,group in enumerate([*groups,[p for g in groups for p in g]]):
+            mode = "full" if i==0 else "pooled" if i==len(groups) else "tiles"
+            warnings = set()
+            kept = suppress(group,warnings=warnings)
+            overlaps = sum(iou(p.box,q.box)>=.10 for j,p in enumerate(kept) for q in kept[:j])
+            totals[mode].update(dict(raw=len(group),kept=len(kept),warnings=len(warnings),
+                                     close_pairs=overlaps))
+    return dict(frames=len(sources),rejected=rejected,version=digest(sources),totals=totals)
+
+
 if __name__=="__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suppression",action="store_true")
+    args = parser.parse_args()
     from contextlib import closing
     import json
     from pathlib import Path
@@ -122,4 +152,4 @@ if __name__=="__main__":
     path = root/json.loads((root/"config.json").read_text())["database"]
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
         db.execute("BEGIN")
-        print(json.dumps(inventory(db),indent=2))
+        print(json.dumps(suppression_counts(db) if args.suppression else inventory(db),indent=2))

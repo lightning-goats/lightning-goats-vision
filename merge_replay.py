@@ -12,7 +12,33 @@ from regions import suppress
 Box = namedtuple("Box","box score")
 
 
-def scenario(case):
+ENTRY = {
+    "entry-collapse":"Overlapping arrivals collapse to one detection",
+    "entry-suppressed":"Displaced proposal suppressed on entry",
+    "entry-duplicate":"Single animal with displaced duplicate",
+    "entry-near":"Single animal with near-identical duplicate",
+    "entry-weak":"Single animal with weak alternative",
+}
+
+
+def scenario(case, warnings=None):
+    if case in ENTRY:
+        for tick in range(15):
+            if warnings is not None:
+                warnings.clear()
+            if tick>=10:
+                yield [("Nova",(0,0,60,80)),("Cosmo",(80,0,140,80))]
+                continue
+            if case=="entry-collapse" and tick<3:
+                yield [("Nova",(16,0,76,80)),("Cosmo",(64,0,124,80))]
+                continue
+            raw = [Box((36,0,96,80),.91)]
+            if tick<2 and case!="entry-collapse":
+                offset = 2 if case=="entry-near" else 8
+                raw.append(Box((36+offset,0,96+offset,80),.32 if case=="entry-weak" else .89))
+            name = None if case in ("entry-suppressed","entry-collapse") else "Nova"
+            yield [(name,p.box) for p in suppress(raw,warnings=warnings)]
+        return
     if case in ("suppressed","suppressed-departure"):
         separated = [("Nova",(0,0,60,80)),("Cosmo",(80,0,140,80))]
         close = [("Nova",(16,0,76,80)),("Cosmo",(64,0,124,80))]
@@ -66,8 +92,9 @@ def replay(case, enabled, method="motion"):
     tracker = Tracker(method,guard_merges=enabled)
     gate = IdentityGate(["Nova","Cosmo","Rowan"])
     timeline = []
-    for tick, rows in enumerate(scenario(case)):
-        matches = tracker.step("simulation",tick,[Detection(box) for _,box in rows])
+    warnings = set()
+    for tick, rows in enumerate(scenario(case,warnings)):
+        matches = tracker.step("simulation",tick,[Detection(box,composite=box in warnings) for _,box in rows])
         # Deliberately simulate a confident classifier on an ambiguous combined crop.
         observations = [Observation(m.track,{name or "Nova":.96},m.obstructed)
                         for (name,_),m in zip(rows,matches)]
@@ -90,7 +117,7 @@ def compare():
     return {case: {mode:replay(case,mode=="guarded") for mode in ("baseline","guarded")}
             for case in ("unequal","balanced","drift","arrival","interruption","departure",
                          "single-growth","starts-merged","tight","tight-drop","tight-departure",
-                         "tight-entry","tight-long","suppressed","suppressed-departure")}
+                         "tight-entry","tight-long",*ENTRY,"suppressed","suppressed-departure")}
 
 
 def timeline(results):
@@ -102,6 +129,7 @@ def timeline(results):
                        ("tight","Tight overlap before merge"),("tight-drop","Miss after tight overlap"),
                        ("tight-departure","One leaves during overlap"),("tight-entry","Enter overlapping"),
                        ("tight-long","Prolonged overlap before merge"),
+                       *ENTRY.items(),
                        ("suppressed","One box survives suppression"),
                        ("suppressed-departure","One survivor after departure")):
         prior, current = results[case]["baseline"], results[case]["guarded"]

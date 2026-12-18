@@ -22,6 +22,21 @@ class DetectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"one pen region"):
             run(None,[],pen=True,wide_pen=True)
 
+    def test_displaced_proposal_is_only_a_warning(self):
+        from unittest.mock import Mock
+        from detection import Detector, Proposal
+        from PIL import Image
+        detector = Detector.__new__(Detector)
+        detector._forward = Mock(return_value=(None,(0,0,300,300)))
+        detector.decode = Mock(return_value=[((0,0,60,80),.9),((8,0,68,80),.4)])
+        warnings = set()
+        self.assertEqual(detector.detect(Image.new("RGB",(300,300)),warnings=warnings),
+                         [Proposal((0,0,60,80),.9)])
+        self.assertEqual(warnings,{(0,0,60,80)})
+        with self.assertRaisesRegex(ValueError,"single view"):
+            detector.detect(Image.new("RGB",(300,300)),tiled=True,warnings=set())
+        self.assertEqual(detector._forward.call_count,1)
+
     def test_bounded_tile_log_before_cross_view_suppression(self):
         from unittest.mock import Mock
         from detection import Detector, Proposal

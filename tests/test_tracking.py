@@ -86,12 +86,11 @@ class TrackingTest(unittest.TestCase):
     def test_overlap_before_merge_retains_warning_across_track_expiry(self):
         from merge_replay import replay
         for method in ("motion","appearance","overlap"):
-            for case in ("tight","tight-drop","tight-long"):
+            for case in ("tight","tight-drop","tight-long","tight-entry"):
                 result = replay(case,True,method)
                 self.assertEqual(result["unsafe_ms"],0)
                 self.assertEqual(result["recovery_ms"],400)
                 self.assertTrue(all(blocked for _,name,_,blocked,_ in result["timeline"] if not name))
-            self.assertGreater(replay("tight-entry",True,method)["unsafe_ms"],0)
             self.assertLess(replay("tight-departure",True,method)["clean_correct"],
                             replay("tight-departure",False,method)["clean_correct"])
 
@@ -124,3 +123,35 @@ class TrackingTest(unittest.TestCase):
             m, = tracker.step("b" if reset=="cut" else "a",frame,[Detection(box)])
             self.assertFalse(m.obstructed)
             self.assertFalse(tracker.close_pairs)
+
+    def test_overlapping_arrivals_with_and_without_suppressed_proposals(self):
+        from merge_replay import replay, scenario
+        for method in ("motion","overlap","appearance"):
+            for case in ("entry-collapse","entry-suppressed"):
+                self.assertGreater(replay(case,False,method)["unsafe_ms"],0)
+                result = replay(case,True,method)
+                self.assertEqual(result["unsafe_ms"],0)
+                self.assertEqual(result["wrong_clean_ms"],0)
+                self.assertEqual(result["recovery_ms"],400)
+            for case in ("entry-weak","entry-near"):
+                self.assertEqual(replay(case,True,method),replay(case,False,method))
+        def boxes(case):
+            return [[box for _,box in frame] for frame in scenario(case)]
+        self.assertEqual(boxes("entry-duplicate"),boxes("entry-suppressed"))
+        self.assertLess(replay("entry-duplicate",True)["clean_correct"],
+                        replay("entry-duplicate",False)["clean_correct"])
+
+    def test_duplicate_entry_and_separation_do_not_latch(self):
+        a = Detection((0,0,60,80))
+        b = Detection((1,0,61,80))
+        tracker = Tracker()
+        tracker.step(0,0,[a,b])
+        for tick in range(1,5):
+            last, = tracker.step(0,tick,[a])
+            self.assertFalse(tracker.merges)
+        self.assertFalse(last.obstructed)
+        for observations in ([a,Detection((45,0,105,80))],[Detection((45,0,105,80)),a]):
+            tracker = Tracker()
+            tracker.step(0,0,observations)
+            self.assertTrue(tracker.step(0,1,[Detection((22,0,82,80))])[0].obstructed)
+            self.assertFalse(any(m.obstructed for m in tracker.step(0,2,[a,Detection((85,0,145,80))])))

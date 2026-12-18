@@ -221,8 +221,9 @@ class Tracker:
                                          clean=not uncertain)
             matches.append(Match(track_id, uncertain))
         if observations and self.guard_merges:
-            # Preserve a tight pair as a merge warning only when both tracks
-            # were independently clear together before the overlap.
+            # An overlap on entry can precede a collapsed pair even when
+            # neither track has a clean history. Ignore near-duplicate boxes
+            # unless supported by earlier evidence of two distinct animals.
             prior = self.close_pairs
             self.close_pairs = []
             for i,m in enumerate(matches):
@@ -232,12 +233,13 @@ class Tracker:
                 for j in range(i):
                     b = active.get(matches[j].track)
                     x,y = observations[i].box,observations[j].box
-                    if not b or iou(x,y)<.10:
+                    overlap = iou(x,y)
+                    if not b or overlap<.10:
                         continue
                     distinct = a.clean and b.clean and a.tick==b.tick and iou(a.box,b.box)<.10
                     # Continue the warning geometrically when old track IDs expire.
                     # Never carry a name, clean feature or track ID through this path.
-                    if distinct or any((iou(x,u)>=.50 and iou(y,v)>=.50) or
+                    if overlap<=.80 or distinct or any((iou(x,u)>=.50 and iou(y,v)>=.50) or
                                        (iou(x,v)>=.50 and iou(y,u)>=.50) for u,v in prior):
                         self.close_pairs.append((x,y))
         assigned = {match.track for match in matches}

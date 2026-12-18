@@ -54,3 +54,23 @@ class ShadowTest(unittest.TestCase):
                 worker.process(self.model)
         self.assertEqual([r["tracks"][0]["id"] for r in worker.records], [1, 1, 2])
         self.assertEqual(set(worker.records[-1]["tracks"][0]), {"id", "blocked"})
+
+    @patch("shadow_detection.collection_allowed", return_value=True)
+    def test_suppressed_alternative_blocks_tracking_without_extra_calls(self, _):
+        from regions import suppress
+        from merge_replay import Box
+        a,b = Box((0,0,60,80),.9),Box((8,0,68,80),.8)
+        worker = Consumer(self.feed,None,5,track=True)
+        worker.checked = 10.
+        def detect(image, *, threshold, warnings):
+            self.assertEqual(threshold,.20)
+            self.assertEqual(warnings,set())
+            return suppress([a,b] if self.model.detect.call_count==1 else [a],warnings=warnings)
+        self.model.detect.side_effect = detect
+        for stamp in (10,10.2,10.4,10.6):
+            if stamp>10:
+                self.feed.accept(Mock(),stamp,stamp-10)
+            with patch("shadow_detection.time.monotonic",return_value=stamp):
+                worker.process(self.model)
+        self.assertEqual(self.model.detect.call_count,4)
+        self.assertTrue(all(r["proposals"]==1 and r["tracks"][0]["blocked"] for r in worker.records))
