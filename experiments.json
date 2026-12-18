@@ -7601,5 +7601,17 @@
     "result": "Newest five spanned 40m 59s in one hour. Hourly sample spanned 4h 05m 33s across five hours. Synthetic Firefox kept detector hints hidden.",
     "decision": "Offer optional hourly sampling alongside the full queue. Time coverage alone cannot establish diversity or accuracy.",
     "next": "Review complete scenes, including partial goats and empty frames. Freeze the manifest before comparison."
+  },
+  {
+    "id": "m4-scale-controls-20261218",
+    "timestamp": "2026-12-18T20:35:33Z",
+    "revision": "c357ed4",
+    "title": "Can size changes distinguish an approaching goat from a merge?",
+    "status": "Offline comparison · 295 tests passed",
+    "recipe": "Run scale_controls.py and replay the December crossing and two platform variants as in M4.md with area, aspect and perspective checks.",
+    "input": "Seven scripted scenarios at 1 and 5 Hz with four policies. Previously measured anonymous training traces. Combined result digest 129d10d98f06.",
+    "result": "At 5 Hz area retained 31/63 approach and 21/63 retreat names. Perspective restored both to 63/63 but showed 5.8 s of unsafe names on the identical gradual merge. All vetoes withheld frame 858 at 0.40, preserving five clear matches. Both platform variants retained 15/15.",
+    "decision": "Keep the three rules offline. Geometry and constant classifier scores alone cannot distinguish the matched pairs.",
+    "next": "Measure whether competing proposals provide independent evidence of a second animal."
   }
 ]
