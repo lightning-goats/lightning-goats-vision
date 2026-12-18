@@ -19,12 +19,29 @@ from reviewed_dataset import FEATURE_VERSION, features, save
 LIMIT = 256
 
 
-def appearance_pairs(rows):
+def coat_features(vector):
+    """Ignore left/right pose by sorting the RGB values within spatial bands."""
+    if len(vector) != 384:
+        raise ValueError("Expected an 8 by 8 RGB grid with complements")
+    channels = [vector[i::6] for i in (0,2,4)]
+    light = [sum(pixel)/3 for pixel in zip(*channels)]
+    average = mean(light)
+    def ordered(planes, size):
+        return [value for plane in planes for start in range(0,64,size)
+                for value in sorted(plane[start:start+size])]
+    return {
+        "sorted_rgb": ordered(channels,64),
+        "strip_rgb": ordered(channels,16),
+        "contrast": sorted(x-average for x in light),
+        "chroma": ordered([[x-y for x,y in zip(plane,light)] for plane in channels],64),
+    }
+
+
+def appearance_pairs(rows, fields=("grid","color","center")):
     """Compare the frozen grid with mean crop color and position on identical pairs."""
     groups = defaultdict(list)
     for row in rows:
         groups[row["camera"],row["session"]].append(row)
-    fields = ("grid","color","center")
     bands = ("near","apart","different_days")
     votes = {band:defaultdict(list) for band in bands}
     for anchor in rows:
@@ -162,11 +179,12 @@ def audit(store, manifest, similarity):
             receipts.append((sample["id"],digest(meta),sha256(raw).hexdigest() if raw else None))
             observations.append(dict(label=sample["label"], day=sample["day"], hour=stamp.hour,
                 camera=(meta["channel"],w,h),session=sample["session"],center=center,
-                stamp=stamp.timestamp(),grid=normalize(vector),color=color,
+                stamp=stamp.timestamp(),grid=normalize(vector),color=color, **coat_features(vector),
                 third=("left","middle","right")[int(3*center[0])],surroundings=surroundings(raw,meta)))
     return {"dataset_version":version, "generated":datetime.now(UTC).isoformat(), "training_reviews":expected,
             "latest_review":max((s["reviewed_utc"] for s in train),default=None), "input_digest":digest(receipts), "timezone":manifest["timezone"],
             "eligible_named":len(samples),"limit":LIMIT,"appearance":appearance_pairs(observations),
+            "coat_comparison":appearance_pairs(observations, ("sorted_rgb","strip_rgb","contrast","chroma")),
             **measure(observations)}
 
 

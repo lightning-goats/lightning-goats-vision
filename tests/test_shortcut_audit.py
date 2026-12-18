@@ -8,10 +8,25 @@ from unittest.mock import patch
 from dashboard import Store, shortcut_summary
 from recognition_demo import png
 from reviewed_dataset import save, snapshot
-from shortcut_audit import audit, measure, surroundings, appearance_pairs
+from shortcut_audit import audit, measure, surroundings, appearance_pairs, coat_features
 
 
 class ShortcutTest(TestCase):
+    def test_coat_features_pose_and_illumination(self):
+        def describe(values):
+            return coat_features([x for v in values for x in (v,255-v,v+6,249-v,v+3,252-v)])
+        first = describe(range(64))
+        flip = describe([8*y+7-x for y in range(8) for x in range(8)])
+        self.assertEqual(first, flip)
+        reverse = describe(reversed(range(64)))
+        self.assertNotEqual(first["strip_rgb"], reverse["strip_rgb"])
+        self.assertEqual(first["sorted_rgb"], reverse["sorted_rgb"])
+        brighter = describe(range(5,69))
+        for key in ("contrast","chroma"):
+            self.assertEqual(first[key], brighter[key])
+        with self.assertRaises(ValueError):
+            coat_features([1,2,3])
+
     def test_appearance_time_boundary_ties_and_equal_receipt_weights(self):
         def row(session,label,stamp,value,day="2026-12-15"):
             return dict(session=session,label=label,stamp=stamp,day=day,camera=13,
@@ -115,6 +130,8 @@ class ShortcutTest(TestCase):
             result = audit(store,manifest,report)
             self.assertEqual(result["appearance"]["apart"]["overall"],
                              dict(comparisons=1,grid=1,color=1,center=1))
+            coat = result["coat_comparison"]["apart"]["overall"]
+            self.assertEqual((coat["comparisons"],coat["sorted_rgb"],coat["contrast"]), (1,1,.5))
             with store.connect() as db:
                 db.execute("UPDATE crops SET image=? WHERE id=?",(png((1,2,3)),key))
             with self.assertRaisesRegex(ValueError,"crop changed"):
