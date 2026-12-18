@@ -72,8 +72,8 @@ def compare(gallery, boxes, read, check):
                 scores=scores)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run(experiment, filename, description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--guarded", action="store_true")
     args = parser.parse_args()
@@ -93,15 +93,18 @@ def main():
                 raise ValueError("Reviews changed")
 
         verify()
-        report = compare(gallery, boxes, store.crops.image, check)
+        report = experiment(gallery, boxes, store.crops.image, check)
         verify()
         report.update(timestamp=datetime.now(UTC).isoformat(), elapsed_s=round(time.monotonic()-start, 3),
                       version=manifest["dataset_version"],
                       revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
-        save(folder / "head-regions.json", report)
+        save(folder / filename, report)
+        if "summary" in report:
+            print(report["summary"])
+            return
         for name, method in report["scores"].items():
             print(name, method["trials"][0], method["agreement"]["3"][3])
 
 
 if __name__ == "__main__":
-    main()
+    run(compare, "head-regions.json", __doc__)
