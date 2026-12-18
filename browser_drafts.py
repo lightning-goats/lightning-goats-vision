@@ -286,6 +286,19 @@ def check(folder):
             wait_for(lambda:js("return !el('priority-refresh').disabled && !el('queue-item').length"),
                      "Training refresh left reviewed crops in the queue")
             print("Priority link opened training only. Refresh removed the externally reviewed crop.")
+            store.crops.edit(pending,"Newton",1,datetime.now(UTC).isoformat())
+            key = store.crops.review(pending)["provenance"]["session"]
+            (folder/"scene-drafts.json").write_text(json.dumps([
+                dict(source=key,state="complete",targets=[[900,100,1200,600]])]))
+            js("location.hash='drafts'")
+            wait_for(lambda:js("return el('still-filter').value==='drafts' && !el('draft-load').disabled"),
+                     "No conflicting draft")
+            js("el('draft-load').click(); el('draft-save').click()")
+            wait_for(lambda:js("return !el('scene-guides').hidden && el('still-message').textContent.includes('pink outlines')"),
+                     "Draft advanced past a named crop outside the boxes")
+            if js("return el('still-choice').value")!=last or store.crops.review(pending)["revision"]!=2:
+                raise RuntimeError("Omission warning changed the selection or crop")
+            print("Conflicting draft stayed open after save with the named crop outlined.")
         finally:
             request(base,"DELETE")
 

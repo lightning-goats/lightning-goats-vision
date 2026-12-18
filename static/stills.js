@@ -390,6 +390,11 @@
       loadSummary();
       dirty = false;
       reset();
+      if (data.guides?.length) {
+        editor.open = true;
+        message.textContent = "Scene saved. A named crop falls outside the boxes. Check the pink outlines before fitting.";
+        return false;
+      }
       if (proceed) {
         return true;
       }

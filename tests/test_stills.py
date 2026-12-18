@@ -159,6 +159,26 @@ class StillArchiveTest(TestCase):
         self.path.unlink()
         self.assertEqual(self.post(selection)[0],404)
 
+    def test_new_training_omission_is_visible_before_reload(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        key = self.post(self.selection)[1]["id"]
+        stamp = self.now.isoformat()
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        session = sha256(self.data).hexdigest()
+        self.route += "/scene"
+        self.store.crops.edit(key,"Nova",0,stamp)
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"train"},zone,session,stamp)
+        status, saved = self.post(dict(state="empty",revision=0,boxes=[]))
+        self.assertEqual(status,200)
+        self.assertEqual(saved,json.loads(dispatch(self.store,"GET",self.route)[2]))
+        self.assertEqual(saved["guides"],[dict(id=key,box=[40,45,440,270])])
+        _, changed = self.post(dict(state="complete",revision=1,boxes=[[6500,500,9900,9900]]))
+        self.assertEqual(changed["guides"],saved["guides"])
+
     def test_omission_guides_follow_latest_scene_crop_and_roles(self):
         from zoneinfo import ZoneInfo
         from reviewed_dataset import ensure_roles, freeze_receipt

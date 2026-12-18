@@ -384,7 +384,7 @@ def scene(store, filename, edit=None):
             targets.append(box)
         if shutil.disk_usage(root).free < store.config.get("reserve_bytes", DEFAULT_RESERVE) + 65536:
             raise ValueError("Crop collection storage limit reached")
-        record = {**edit, "assisted": assisted or current.get("assisted", False), "source": info["session"], "received": info["received"], "frame_size": size,
+        record = {**edit, "assisted": assisted or current.get("assisted", False), "source": info["session"], "received": info["received"], "frame_size": list(size),
                   "targets": targets, "revision": current["revision"]+1,
                   "kind": "operator scene review", "updated": datetime.now(UTC).isoformat()}
         db.execute("INSERT INTO scene_reviews VALUES (?,?,?)",
