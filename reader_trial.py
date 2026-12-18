@@ -4,6 +4,7 @@ import argparse
 from collections import deque
 from datetime import datetime, UTC
 import json
+import math
 from pathlib import Path
 import threading
 import time
@@ -48,6 +49,8 @@ class Feed:
         return False
 
     def accept(self, frame, now, pts):
+        if not math.isfinite(pts) or not math.isfinite(now) or (self.latest and now < self.latest[0][0]):
+            raise StopTrial("Invalid frame clock")
         if self.last_pts is not None and (pts <= self.last_pts or pts-self.last_pts > .5):
             raise StopTrial("Timestamp discontinuity")
         if self.first is None:

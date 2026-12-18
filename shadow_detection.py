@@ -41,8 +41,12 @@ class Consumer:
     def check(self, now=None):
         if self.feed.stop.is_set() or self.feed.error or not collection_allowed() or not self.gate.allows_output():
             raise StopTrial("Detection stopped")
-        if (time.monotonic() if now is None else now) - self.checked > 3.5:
+        # Read the heartbeat first so a concurrent refresh cannot appear to be in the future.
+        checked = self.checked
+        now = time.monotonic() if now is None else now
+        if not 0 <= now - checked <= 3.5:
             raise StopTrial("Stale broadcast telemetry")
+        return now
 
     def process(self, detector):
         self.check()
@@ -61,23 +65,24 @@ class Consumer:
             raise StopTrial("Missing video")
         stamp, seq, frame = self.feed.latest[0]
         start = time.monotonic()
-        if seq <= self.last or start-stamp > .15:
+        if seq <= self.last or not 0 <= start-stamp <= .15:
             self.skipped += 1
             return
         self.last = seq
         # Compare thresholds on identical frames with a single model call.
         candidates = detector.detect(frame.to_image(), threshold=.20)
         boxes = [p for p in candidates if p.score >= .40]
-        end = time.monotonic()
-        self.check(end)
+        end = self.check()
+        if not end >= start:
+            raise StopTrial("Invalid detection clock")
         if policy.generation != self.policy.generation or self.policy.suspended:
             self.last_result = None
             return
         age = end-stamp
         record = {"frame": seq, "elapsed_ms": round((end-start)*1000, 2),
-                  "age_ms": round(age*1000, 2), "expired": age > .65,
-                  "at_20": len(candidates) if age <= .65 else 0,
-                  "proposals": len(boxes) if age <= .65 else 0}
+                  "age_ms": round(age*1000, 2), "expired": age >= .65,
+                  "at_20": len(candidates) if age < .65 else 0,
+                  "proposals": len(boxes) if age < .65 else 0}
         if self.tracker is not None:
             # A feed is never reused after a disconnect. Skip an update number
             # to reset motion if a pass expires or an observation was missed.
@@ -89,7 +94,7 @@ class Consumer:
             record["tracks"] = [{"id": t.track, "blocked": t.obstructed} for t in tracks]
         self.records.append(record)
         self.last_result = (stamp, record, policy.generation)
-        if age > .65:
+        if age >= .65:
             self.interval = min(2., self.interval*2)
             if len(self.records) >= 2 and self.records[-2]["expired"]:
                 raise StopTrial("Repeated late detection")

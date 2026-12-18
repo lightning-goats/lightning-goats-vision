@@ -844,17 +844,39 @@ async function loadBroadcast() {
   }
 }
 
-async function loadShadow() {
+let shadowRequest = 0;
+let shadowExpiry;
+function showShadow(data, started) {
   const node = byId("shadow-state");
-  if (document.hidden) return;
+  clearTimeout(shadowExpiry);
+  const lines = ["Private video trial", data.mode, data.reason, data.samples != null &&
+    data.samples + " completed passes", data.target_hz && "requested " + data.target_hz + " Hz",
+    "No public labels"].filter(Boolean);
+  node.textContent = lines.join(" · ");
+  const elapsed = performance.now() - started;
+  const age = data.frame_age_ms;
+  if (!["sampling", "reduced rate", "capture paused"].includes(data.mode) ||
+      !Number.isInteger(data.proposals) || data.proposals < 0 ||
+      !Number.isInteger(age) || age < 0 || !(elapsed >= 0 && age + elapsed < 650)) return;
+  const detail = document.createElement("span");
+  detail.textContent = " · " + data.proposals + " boxes at last sample (" + age +
+    " ms after decode when checked)";
+  node.append(detail);
+  shadowExpiry = setTimeout(() => detail.remove(), 650 - age - elapsed);
+}
+
+async function loadShadow() {
+  const request = ++shadowRequest;
+  const started = performance.now();
+  if (document.hidden) {
+    showShadow({mode:"hidden"}, started);
+    return;
+  }
   try {
     const {data} = await get("/api/shadow", {signal: AbortSignal.timeout(1600)});
-    node.textContent = ["Private video trial", data.mode, data.reason, data.samples != null &&
-      data.samples + " completed passes", data.target_hz && "requested " + data.target_hz + " Hz",
-      data.proposals != null && data.proposals + " boxes at last sample (" + data.frame_age_ms +
-      " ms after decode when checked)", "No public labels"].filter(Boolean).join(" · ");
+    if (request === shadowRequest && !document.hidden) showShadow(data, started);
   } catch {
-    node.textContent = "Private video trial · status unavailable";
+    if (request === shadowRequest) showShadow({mode:"status unavailable"}, started);
   }
 }
 loadShadow();

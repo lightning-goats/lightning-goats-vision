@@ -33,6 +33,9 @@ class Governor:
 
     def observe(self, now, row):
         gpu, cpu = row["gpu"], row["cpu"]
+        if not all(math.isfinite(x) for x in (now, gpu["gpu_c"], gpu["free_mib"], gpu["busy_pct"],
+                                               gpu["encoder_pct"], cpu["cpu_c"], cpu["critical_c"])):
+            raise ValueError("Invalid monitoring sample")
         if self.last is not None and (now <= self.last or now-self.last > 3.5):
             raise ValueError("Discontinuous monitoring")
         self.last = now
@@ -66,15 +69,20 @@ def publish(policy=None, consumer=None, path=None, *, phase="idle"):
         if result and not policy.suspended:
             stamp, last, generation = result
             age = time.monotonic()-stamp
-            if generation == policy.generation and not last["expired"] and 0 <= age <= .65:
-                data.update(proposals=last["proposals"], frame_age_ms=round(age*1000))
+            if generation == policy.generation and not last["expired"] and 0 <= age < .65:
+                data.update(proposals=last["proposals"], frame_age_ms=math.ceil(age*1000))
     save(path or STATUS, json.dumps(data).encode())
 
 
 def read(path=None, now=None):
     try:
         with (path or STATUS).open("rb") as file:
-            data = json.loads(file.read(1025))
+            raw = file.read(1025)
+        if len(raw) > 1024:
+            raise ValueError
+        data = json.loads(raw)
+        if type(data["updated"]) not in (float, int) or not math.isfinite(data["updated"]):
+            raise ValueError
         if data["mode"] == "idle":
             return {"mode": "idle"}
         age = (time.time() if now is None else now)-data["updated"]
@@ -88,8 +96,10 @@ def read(path=None, now=None):
             raise ValueError
         result = {k: data[k] for k in ("mode", "reason", "target_hz", "samples")}
         if "frame_age_ms" in data and result["mode"] != "suspended":
+            if type(data["frame_age_ms"]) is not int or data["frame_age_ms"] < 0:
+                raise ValueError
             ms = data["frame_age_ms"] + math.ceil(age * 1000)
-            if 0 <= ms <= 650 and type(data["proposals"]) is int and 0 <= data["proposals"] <= 10000:
+            if 0 <= ms < 650 and type(data["proposals"]) is int and 0 <= data["proposals"] <= 10000:
                 result.update(frame_age_ms=ms, proposals=data["proposals"])
         return result
     except FileNotFoundError:

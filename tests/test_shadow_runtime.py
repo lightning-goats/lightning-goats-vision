@@ -102,3 +102,36 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual(runtime.read(), {"mode":phase})
         self.status.write_text('{"mode":"invalid"}')
         self.assertTrue(runtime.pause_optional())
+
+    def test_invalid_monitor_and_frame_clocks(self):
+        feed = Feed()
+        feed.accept(Mock(), 20., 1.)
+        for now, pts in ((20.1, float("nan")), (float("inf"), 1.1), (19., 1.1)):
+            with self.assertRaises(StopTrial):
+                feed.accept(Mock(), now, pts)
+        self.assertEqual(feed.count, 1)
+        worker = Consumer(feed, None, 1)
+        worker.checked = 19.
+        model = Mock()
+        with patch("shadow_detection.time.monotonic", return_value=19.9):
+            worker.process(model)
+        model.detect.assert_not_called()
+        worker.checked = float("nan")
+        with self.assertRaises(StopTrial):
+            worker.check(20.)
+        governor = runtime.Governor()
+        with self.assertRaises(ValueError):
+            governor.observe(20., sample(float("nan")))
+        self.assertIsNone(governor.last)
+
+    def test_bounded_frame_age(self):
+        data = dict(mode="sampling", updated=10, reason="stable", target_hz=1,
+                    samples=5, proposals=2, frame_age_ms=150)
+        self.status.write_text(json.dumps(data))
+        self.assertEqual(runtime.read(now=10.25)["proposals"], 2)
+        self.assertNotIn("proposals", runtime.read(now=10.5))
+        for invalid in (-100, True, 0.1, float("nan")):
+            self.status.write_text(json.dumps(dict(data, frame_age_ms=invalid)))
+            self.assertEqual(runtime.read(now=10.25), {"mode":"unavailable"})
+        self.status.write_text(json.dumps(data).ljust(1025))
+        self.assertEqual(runtime.read(now=10), {"mode":"unavailable"})

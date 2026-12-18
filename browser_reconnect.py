@@ -94,6 +94,18 @@ def check(folder):
                 request(base+"/url", "POST", {"url":app+"/"})
                 ready = f"el('queue-item').value === '{crop}' && !el('labels').children[1].disabled"
                 wait_for(lambda: js("return "+ready), "Synthetic crop not ready")
+                if not js("""
+                  const status = el("shadow-state");
+                  const frame = {mode:"sampling", samples:1, proposals:3, frame_age_ms:300};
+                  showShadow(frame, performance.now()-355);
+                  if (status.querySelector("span")) return false;
+                  showShadow(frame, performance.now());
+                  window.trialDetail = status.querySelector("span");
+                  return window.trialDetail?.textContent.includes("3 boxes");
+                """):
+                    raise RuntimeError("Incorrect handling of shadow request delay")
+                wait_for(lambda: js("return !window.trialDetail.isConnected"),
+                         "Shadow boxes did not expire", seconds=1.3)
                 js("""
                   const counts = {rendering_lag:{count:0,total:1800},encoding_lag:{count:0,total:1800},
                     network_drops:{count:2,total:1800}};
