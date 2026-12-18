@@ -44,7 +44,15 @@ class ReviewedDatasetTest(unittest.TestCase):
         key = jobs.enqueue(self.days, {"minimum_similarity":.9, "margin":.1})
         reason = guard.return_value.reason
         reason.side_effect = ["limits", None, None, "OBS lag"]
+        from fit_guard import reserve_reader
+        with reserve_reader(jobs.root.parent) as held:
+            self.assertTrue(held)
+            self.assertEqual(jobs.execute(key, "fixture", guarded=True), "deferred")
+            self.assertIn("lock unavailable", jobs.get(key)["reason"])
         self.assertEqual(jobs.execute(key, "fixture", guarded=True), "deferred")
+        deferred = jobs.get(key)
+        self.assertEqual(deferred["state"], "queued")
+        self.assertEqual(deferred["history"][-1]["reason"], "limits")
         self.assertEqual(jobs.execute(key, "fixture", guarded=True), "paused")
         self.assertEqual(jobs.get(key)["reason"], "OBS lag")
         self.assertFalse((jobs.root / "results" / (key+".json")).exists())

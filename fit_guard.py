@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import fcntl
+import json
 from datetime import datetime, UTC
 import os
 from pathlib import Path
@@ -27,6 +28,21 @@ def constrained():
         return False
 
 
+def timer_gap():
+    """Allow the entire 90-second service limit before either scheduled start."""
+    units = {"lightning-goats-snapshots.timer", "lightning-goats-review-import.timer"}
+    try:
+        rows = json.loads(subprocess.check_output(
+            ["systemctl", "--user", "list-timers", "--all", "--output=json", *sorted(units)],
+            timeout=2, text=True))
+        cutoff = time.time_ns() // 1000 + 90_000_000
+        return (isinstance(rows, list) and len(rows) == len(units)
+                and {r["unit"] for r in rows} == units
+                and all(type(r["next"]) is int and r["next"] > cutoff for r in rows))
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return False
+
+
 def healthy(report):
     if report["state"] != "streaming":
         return False
@@ -42,11 +58,16 @@ class FitGuard:
         self.deadline = time.monotonic() + 60
         self.previous = None
         self.next_check = 0.
+        self.admitted = False
         self.path = Path(__file__).resolve().parent / "local/obs-counters.json"
 
     def reason(self):
         if not constrained():
             return "Missing fit resource limits"
+        if not self.admitted:
+            if not timer_gap():
+                return "Camera timer gap unavailable or too short"
+            self.admitted = True
         # Yield on transient heat. Stop on a bad broadcast sample or persistent heat.
         for attempt in range(17):
             if not self.gate.allows_output() or time.monotonic() >= self.deadline:

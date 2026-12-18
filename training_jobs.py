@@ -120,11 +120,10 @@ class Jobs:
     def execute(self, key, revision, *, guarded=False):
         with (self.lock("worker", fcntl.LOCK_EX | fcntl.LOCK_NB),
               reserve_reader(self.root.parent) as acquired):
-            if not acquired:
-                return "deferred"
             guard = FitGuard() if guarded else None
-            if guard and guard.reason():
-                return "deferred"
+            reason = None if acquired else "Reader or fit lock unavailable"
+            if not reason and guard:
+                reason = guard.reason()
             with self.lock():
                 job = self.get(key)
                 if job["state"] != "queued":
@@ -132,10 +131,15 @@ class Jobs:
                 if guarded and (job.get("kind") is not None or
                                 len(json.loads((self.root/"inputs"/(key+".json")).read_text())["samples"]) > 256):
                     raise ValueError("Guarded fitting supports only small identity jobs")
-                if not collection_allowed() or (not guard and obs_running()):
-                    return "deferred"
                 job["guarded"] = guarded
                 job["revision"] = revision
+                if not collection_allowed():
+                    reason = "Vision disabled"
+                elif not reason and not guard and obs_running():
+                    reason = "OBS open"
+                if reason:
+                    self.update(job, "queued", reason)
+                    return "deferred"
                 self.update(job, "running")
 
             def checkpoint():

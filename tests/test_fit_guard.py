@@ -7,6 +7,7 @@ import fit_guard as guard
 
 class FitTest(unittest.TestCase):
     def setUp(self):
+        self.gap = self.enterContext(patch("fit_guard.timer_gap", return_value=True))
         self.limits = self.enterContext(patch("fit_guard.constrained", return_value=True))
         self.gate = self.enterContext(patch("fit_guard.OverlayGate")).return_value
         self.workers = self.enterContext(patch("fit_guard.subprocess.check_output",
@@ -32,6 +33,9 @@ class FitTest(unittest.TestCase):
         self.limits.return_value = False
         self.assertIn("limits", fit.reason())
         self.limits.return_value = True
+        self.gap.return_value = False
+        self.assertIn("timer gap", fit.reason())
+        self.gap.return_value = True
         self.workers.return_value = "inactive\nactive"
         self.assertIn("camera", fit.reason())
         self.gate.allows_output.return_value = False
@@ -78,3 +82,20 @@ class FitTest(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, "OBS open"):
                         with guard.diagnostic(False):
                             self.fail()
+
+
+class TimerTest(unittest.TestCase):
+    @patch("fit_guard.time.time_ns", return_value=1_000_000_000)
+    @patch("fit_guard.subprocess.check_output")
+    def test_full_runtime_gap_and_missing_telemetry(self, command, _):
+        import json
+        a = {"unit":"lightning-goats-review-import.timer", "next":91_000_001}
+        b = {"unit":"lightning-goats-snapshots.timer", "next":120_000_000}
+        command.return_value = json.dumps([a,b])
+        self.assertTrue(guard.timer_gap())
+        for rows in ([a], [a,a], [a,{}], [a,dict(b,next=91_000_000)],
+                     [a,dict(b,next=None)], [a,dict(b,next="unknown")]):
+            command.return_value = json.dumps(rows)
+            self.assertFalse(guard.timer_gap())
+        command.side_effect = OSError
+        self.assertFalse(guard.timer_gap())
