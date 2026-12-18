@@ -6254,5 +6254,17 @@
     "result": "Two days prevented Rowan → Nova and kept 13 correct. Dexter → Rowan remained. Precision 13/14. Coverage 13/33. Both omission challenges rejected 29/33. Matched OBS windows recorded zero misses, skips and drops. Throttle intervals rose from 6/12 to 11/12.",
     "decision": "Keep public labels disabled. One validation day, no ambiguous Unknown, zero correct Cosmo or Rowan, and persistent false naming.",
     "next": "Examine end-on views and background sensitivity in training. Seek more independent recording days."
+  },
+  {
+    "id": "m3-training-views-75a5602e",
+    "timestamp": "2026-12-18T19:45:14Z",
+    "revision": "e1499f7",
+    "title": "Do training views cover the two validation errors?",
+    "status": "Training evidence incomplete · three new proposals",
+    "recipe": "Run view_slices.py on 75a5602e. Follow M3.md for the narrow proposal search on retained training receipts.",
+    "input": "164 training queries, 91 retained training stills. Private view-slices.json.",
+    "result": "18 narrow views had no Dexter. Six bright backgrounds had no Rowan. Three narrow doorway views in existing stills added to review without labels.",
+    "decision": "Do not exclude narrow views or bright backgrounds. The affected identities lack training evidence in those conditions.",
+    "next": "Review the three proposals and collect more independent days."
   }
 ]
