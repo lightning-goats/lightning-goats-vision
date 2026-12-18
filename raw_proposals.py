@@ -144,8 +144,10 @@ def run(db, record):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", help="Unique checksum prefix in local scene drafts")
+    parser.add_argument("--annotations",type=Path,default=LOCAL/"scene-drafts.json",
+                        help="Optional private list of target boxes for diagnostic subsets")
     args = parser.parse_args()
-    drafts = json.loads((LOCAL/"scene-drafts.json").read_text())
+    drafts = json.loads(args.annotations.read_text())
     record, = (r for r in drafts if r["source"].startswith(args.receipt))
     config = json.loads((ROOT/"config.json").read_text())
     with closing(sqlite3.connect((ROOT/config["database"]).as_uri()+"?mode=ro",uri=True)) as db:
