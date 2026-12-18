@@ -7829,5 +7829,17 @@
     "result": "Cross-day training folds yielded 68 correct and nine wrong. Validation reached 17/33 correct with six wrong names, including one non-goat, and rejected only 14/33 omitted-goat examples. Agreement kept 13 correct and one wrong. 326 tests passed.",
     "decision": "Retain the two-date comparison. Five of the six wrong validation claims were Nova. No public change.",
     "next": "Study recognition under striped lighting and sample independent negative crops. Inspect examples in the dashboard."
+  },
+  {
+    "id": "m3-assistant-visual-20261218",
+    "timestamp": "2026-12-18T21:30:05Z",
+    "revision": "22dee91",
+    "title": "Assistant identified 13 of 19 recent training crops correctly",
+    "status": "Training exercise · individual labels hidden",
+    "recipe": "Use prior named references and 19 new December 18 training queries, ordered by salted crop digest as in M3.md. Save the guesses before checking individual labels.",
+    "input": "Selection 3c2127794303. Prior exposure to aggregate counts and related images. No independent accuracy claim.",
+    "result": "13 correct, one wrong and five unnamed. Nova obscured the intended Newton target. Zero correct Rowan. An optional training-only hint left dataset d3cbecdc unchanged. The backup and cross-split screen passed for 187 training and 34 validation crops. 327 tests passed.",
+    "decision": "Do not count visual guesses as verified training labels. Keep the correct original labels and use context for overlap.",
+    "next": "Verify the pending suggestion independently. Measure new cross-day performance on reviewed crops only."
   }
 ]
