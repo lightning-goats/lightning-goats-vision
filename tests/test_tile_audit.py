@@ -2,7 +2,7 @@ import json
 import sqlite3
 import unittest
 
-from tile_audit import audit,expand
+from tile_audit import audit,expand,nested_pairs,nested_audit
 
 
 class TileAuditTest(unittest.TestCase):
@@ -24,6 +24,16 @@ class TileAuditTest(unittest.TestCase):
             q = dict(box=[x-10,y-10,r+10,s+10])
             self.assertEqual(expand([p],[q],self.size),[q])
 
+    def test_nested_requires_unique_stronger_and_isolated_companion(self):
+        a,b = self.fragment,self.whole | {"score":.95}
+        self.assertEqual(nested_pairs([a,b],self.size),[(0,1)])
+        self.assertEqual(nested_pairs([b,a],self.size),[(1,0)])
+        self.assertEqual(nested_pairs([a,self.whole],self.size),[])
+        self.assertEqual(nested_pairs([a,b],(600,600)),[])
+        neighbor = dict(box=[215,30,250,80],score=.75)
+        self.assertEqual(nested_pairs([a,b,neighbor],self.size),[])
+        self.assertEqual(nested_pairs([a,b,b.copy()],self.size),[])
+
     def test_changed_assignment_and_reserved_receipts(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
@@ -40,6 +50,10 @@ class TileAuditTest(unittest.TestCase):
                       channel=13,detector="fixture",backend="cuda")
         db.execute("INSERT INTO scene_reviews VALUES ('a',1,?)",(json.dumps(r),))
         db.execute("INSERT INTO snapshot_runs VALUES ('a',?)",(json.dumps(report),))
+        self.assertEqual(nested_audit(db)["counts"],dict(receipts=1,boxes=1))
+        db.execute("UPDATE dataset_roles SET split='holdout' WHERE kind='day'")
+        self.assertEqual(nested_audit(db)["counts"],{})
+        db.execute("UPDATE dataset_roles SET split='train'")
         run, = audit(db)["runs"]
         self.assertEqual((run["expanded_gained"],run["expanded_unmatched"],run["all_unmatched"]),(1,0,1))
         changed = r | dict(targets=[self.fragment["box"]])

@@ -35,6 +35,67 @@ def expand(boxes, extras, size):
     return result
 
 
+def nested_pairs(boxes, size):
+    """Flag a strong fragment and one larger, stronger, isolated companion."""
+    result = []
+    for i,small in enumerate(boxes):
+        others = [p for p in boxes if p is not small]
+        candidates = [p for p in others if p["score"]>small["score"] and
+                      expand([small],[p],size)[0] is p]
+        if len(candidates)!=1:
+            continue
+        large, = candidates
+        if any(max(iou(p["box"],b["box"]) for b in (small,large))>=.10
+               for p in others if p is not large):
+            continue
+        result.append((i,boxes.index(large)))
+    return result
+
+
+def nested_audit(db):
+    """Compare training-only flags against separately reviewed crop labels."""
+    from crop_queue import assignments, recording_role
+    from recognition import NAMES
+    roles = assignments(db)
+    counts = Counter()
+    versions = []
+    cases = []
+    for session,raw in db.execute("""SELECT checksum,report FROM snapshot_runs JOIN dataset_roles
+            ON identifier=checksum AND kind='session' AND split='train' ORDER BY checksum"""):
+        report = json.loads(raw)
+        boxes = report.get("detections")
+        if (report.get("backend")!="cuda" or report.get("threshold")!=.4 or report.get("channel")!=13
+                or not isinstance(boxes,list) or len(boxes)!=report.get("proposals") or
+                not training_scene(db,dict(session=session,received=report["received"]),
+                                   dict(source=session,received=report["received"]))):
+            continue
+        counts["receipts"]+=1
+        counts["boxes"]+=len(boxes)
+        versions.append(digest([session,report["detector"],boxes]))
+        pairs = nested_pairs(boxes,(1280,720))
+        if not pairs:
+            continue
+        labels = {}
+        for key,meta,label,rev in db.execute("""SELECT id,provenance,label,revision FROM crops
+                WHERE json_extract(provenance,'$.session')=?""",(session,)):
+            m = json.loads(meta)
+            if (m.get("origin")!="instar-snapshot" or m.get("proposal") or m.get("channel")!=13
+                    or m["captured_utc"]!=report["received"] or m.get("frame_size")!=[1280,720]
+                    or recording_role(dict(id=key,provenance=m),roles)[0]!="train"):
+                continue
+            labels[tuple(m["box"])] = (key,label,rev)
+        for a,b in pairs:
+            counts["pairs"]+=1
+            first,second = [labels.get(tuple(boxes[i]["box"])) for i in (a,b)]
+            state = "unresolved"
+            if first and second and first[1] in NAMES and second[1] in NAMES:
+                state = "same_name" if first[1]==second[1] else "different_names"
+            counts[state]+=1
+            versions.append(digest([session,a,b,first,second]))
+            cases.append(dict(session=session,small=a,large=b,state=state))
+    return dict(counts=dict(counts),selection=digest(versions),cases=cases)
+
+
 def audit(db, drafts=None):
     if drafts is None:
         records = (json.loads(raw) for raw, in db.execute("""
@@ -89,10 +150,12 @@ def audit(db, drafts=None):
 
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provisional",type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--provisional",type=Path)
+    mode.add_argument("--nested",action="store_true")
     parser.add_argument("--config",type=Path,default=Path("config.json"))
     args = parser.parse_args()
     path = Path(json.loads(args.config.read_text())["database"]).resolve()
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
         db.execute("BEGIN")
-        print(json.dumps(audit(db,json.loads(args.provisional.read_text()) if args.provisional else None),indent=2))
+        print(json.dumps(nested_audit(db) if args.nested else audit(db,json.loads(args.provisional.read_text()) if args.provisional else None),indent=2))
