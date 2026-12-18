@@ -6218,5 +6218,17 @@
     "result": "Only the 320 × 47 negative failed. Each method would avoid one wrong name with zero named crops excluded. The three-receipt result would be 39 correct and five wrong, 88.6% precision.",
     "decision": "Keep the detector unchanged. The rule has no independent confirmation and leaves the other five errors.",
     "next": "Test independently on extreme poses and empty scenes. Examine partial and overlapping views."
+  },
+  {
+    "id": "m3-visibility-75a5602e",
+    "title": "Does suppressing crowded crops improve naming?",
+    "timestamp": "2026-12-18T19:31:54Z",
+    "revision": "f36eb42",
+    "status": "Retrospective training replay · two wrong names remain",
+    "recipe": "Run guarded visibility_audit.py after coat_probe.py on 75a5602e. Compare shape, edge, tracker overlap, 10% query coverage and partial tags. See M3.md.",
+    "input": "164 queries on four training dates. Same gallery and result checksums as the training comparison. 39 crops had a conditions field.",
+    "result": "Shape or 10% coverage suppression reduced the three-receipt result from 39 correct and 6 wrong to 32 correct and 2 wrong. Precision 94.1%, coverage 20.4%. Both remaining errors were Cosmo called Nova. Adding the edge rule lost two correct names and prevented no further mistakes.",
+    "decision": "Keep the live detector unchanged. Context views verified for 18 distinct images in the two error lists.",
+    "next": "Test separation of Cosmo and Nova in similar poses. Seek independent visibility evidence."
   }
 ]
