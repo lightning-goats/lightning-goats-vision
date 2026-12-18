@@ -72,7 +72,7 @@ def compare(gallery, boxes, read, check):
                 scores=scores)
 
 
-def run(experiment, filename, description, *, paired=False):
+def run(experiment, filename, description, *, paired=False, locator=False):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--guarded", action="store_true")
@@ -96,6 +96,9 @@ def run(experiment, filename, description, *, paired=False):
         extra = {}
         if paired:
             extra["rumps"] = json.loads((folder / "rump-boxes.json").read_text())
+        if locator:
+            extra.update(locator=json.loads((folder / "head-pair.json").read_text()),
+                         version=manifest["dataset_version"])
         report = experiment(gallery, boxes, store.crops.image, check, **extra)
         verify()
         report.update(timestamp=datetime.now(UTC).isoformat(), elapsed_s=round(time.monotonic()-start, 3),
