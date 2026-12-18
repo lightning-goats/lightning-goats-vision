@@ -7889,5 +7889,17 @@
     "result": "24, 28 and 33 correct first choices respectively. Cosmo improved from 1 to 8 of 12. With three receipts and margin above 0.02 the combined method got 13 right, one wrong, 33 withheld. Newton in shade matched Dexter behind mesh. Two runs agreed. 334 tests passed.",
     "decision": "Keep the baseline. Manual localization and the wrong Dexter claim prevent promotion. OBS showed no losses in the rolling samples.",
     "next": "Measure automatic head localization across days and include obscured heads as negatives."
+  },
+  {
+    "id": "m3-head-location-20261218",
+    "timestamp": "2026-12-18T21:47:03Z",
+    "revision": "e522782",
+    "title": "Automatic head location still confuses rumps and shadows",
+    "status": "Training days only · private comparison",
+    "recipe": "Run head_location.py under the guarded M3 unit. Exclude each query day from all fitting. Rank candidate windows and score overlap at 0.5. Repeat with three hard negatives per training image.",
+    "input": "cd1145c7, annotation digest 31fc257e16e4. 47 visible and 36 unclear heads.",
+    "result": "4 position-only hits, 18 gradient hits, 21 combined. At 0.8 the combined fit accepted 17 correct, 25 misplaced and 22 unclear. Extra negatives gave 10 correct, 12 misplaced and 5 unclear. 336 tests passed. Rolling OBS losses zero.",
+    "decision": "Keep automatic regions out of identity decisions. All 47 targets had reachable windows. Ranking remains unreliable.",
+    "next": "Pair head and rump annotations and check facing direction in shade."
   }
 ]
