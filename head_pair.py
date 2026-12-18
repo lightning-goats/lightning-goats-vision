@@ -80,7 +80,7 @@ def compare(gallery, boxes, read, check, *, rumps):
                 counts["accepted_rear_overlap"]+=int(accepted and rear[j]>=.3)
                 counts["profile"]+=int(target is not None)
                 counts["correct_side"]+=int(target is not None and right==target)
-                predictions.append(dict(id=key,method=name,box=candidate,score=float(scores[j]),
+                predictions.append(dict(id=key,day=day,method=name,box=candidate,score=float(scores[j]),
                                         iou=float(truth[j]),rear_iou=float(rear[j]),direction=target))
     return dict(config=PAIR,selection=digest(boxes),rump_selection=digest(rumps),
                 models=models,summary=totals,predictions=predictions)

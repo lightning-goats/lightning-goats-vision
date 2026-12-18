@@ -56,7 +56,7 @@ def compare(gallery, boxes, read, check, *, rumps, locator, version):
             raise ValueError("Changed training image")
         width = int.from_bytes(raw[16:20],"big")
         output = by_id[key]
-        if output["day"]!=r["day"]:
+        if output.get("day")!=r["day"]:
             raise ValueError("Changed recording day")
         x,_,end,_ = output["box"]
         predicted = x+end>=width

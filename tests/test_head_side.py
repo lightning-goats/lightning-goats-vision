@@ -57,6 +57,13 @@ class SideTest(TestCase):
                 p["box"]=rears[p["id"]]
         # All five queries on b must still match despite changed predictions on a.
         self.assertGreaterEqual(run()["summary"]["half"]["first"]["correct"],5)
+        outputs[0].pop("day")
+        with self.assertRaisesRegex(ValueError,"recording day"):
+            run()
+        from head_pair import compare as locate
+        locator = locate(rows,heads,images.get,Mock(),rumps=rears)
+        locator["version"]="v"
+        self.assertEqual(run()["summary"]["whole"]["first"]["correct"],10)
         locator["version"]="stale"
         with self.assertRaises(ValueError):
             run()
