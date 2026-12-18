@@ -86,3 +86,8 @@ details { margin-top:12px; }
 .motion-table th,.motion-table td { padding:6px 3px; border-bottom:1px solid #486452; text-align:center; }
 .motion-table .missing { color:#ffdf95; background:#3c3224; }
 #experiment select { max-width:100%; }
+
+#run-grid .comparison-context { margin: 12px 0; }
+#run-grid .comparison-context div { position:relative; width:fit-content; max-width:100%; }
+#run-grid .comparison-context img { margin:0; height:auto; }
+#run-grid .comparison-context div span { position:absolute; border:2px solid #ffdf71; box-sizing:border-box; box-shadow:0 0 0 1px #12241b; pointer-events:none; }

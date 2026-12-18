@@ -66,7 +66,8 @@ def check(folder):
     from recognition_demo import png
     store = Store(folder/"demo.sqlite3")
     crop, _ = store.crops.add(png((100, 130, 70)), {"source": "synthetic", "session": "offline",
-        "track": "one", "captured_utc": "2025-01-01T00:00:00Z"}, 100000, 0)
+        "track": "one", "captured_utc": "2025-01-01T00:00:00Z", "box":[20,30,70,60],
+        "context_box":[10,10,110,110]}, 100000, 0, context=png((70,80,120)))
     server_port = port()
     app = f"http://127.0.0.1:{server_port}"
     config = folder/"config.json"
@@ -143,25 +144,44 @@ def check(folder):
                 if not js("return el('appearance-audit').hidden && !el('appearance-results').children.length"):
                     raise RuntimeError("Stale appearance counts remained visible")
                 print("Appearance comparison distinguished zero from missing and cleared on edit.")
-                if not js("""
+                ref,_ = store.crops.add(png((60,80,90)), {"source":"synthetic","session":"reference",
+                    "track":"other","captured_utc":"2024-12-31T12:00:00Z"},100000,0)
+                if not js("const query="+json.dumps(crop)+",other="+json.dumps(ref)+";"+"""
                   const data = {split:"training-day retrieval", synthetic:false,
                     evaluation_set:"fixture",unknown_rejection:null,unknown_support:0,
                     per_goat:{},confusion:{Nova:{Dexter:1}},failure_count:1,
-                    failures:[{actual:"Nova",shown:"Dexter",crop_id:"query",
-                      reference_id:"other",margin:.0381}]};
+                    failures:[{actual:"Nova",shown:"Dexter",crop_id:query,
+                      reference_id:other,margin:.0381}]};
                   const runs = ["run-left","run-right"].map(id=>{
                     el(id).replaceChildren(new Option(id,id));
                     return {id,title:id,recognition:data};
                   });
                   showComparison(runs);
-                  const row = el("run-grid").querySelector("details:last-child p");
+                  const row = el("run-grid").querySelector("article > details:last-child > div");
+                  if (row.querySelector("img")) return false;
+                  row.parentElement.open = true;
+                  window.testPair = row.querySelector("details");
+                  window.testPair.open = true;
                   return row.textContent.includes("Nova → Dexter") &&
                     row.textContent.includes("margin 0.038") &&
-                    row.children[0].pathname==="/api/crops/query/image" &&
-                    row.children[1].pathname==="/api/crops/other/image";
+                    row.children[0].pathname==="/api/crops/"+query+"/image" &&
+                    row.children[1].pathname==="/api/crops/"+other+"/image";
                 """):
                     raise RuntimeError("Incorrect nearest example links")
-                print("Wrong-name comparison kept query and reference links separate.")
+                wait_for(lambda: js("""
+                  const images = window.testPair.querySelectorAll("img");
+                  const marker = window.testPair.querySelector("figure div span");
+                  return images.length===2 && Array.from(images).every(im=>im.naturalWidth>0)
+                    && images[0].src.endsWith("/context") && images[1].src.endsWith("/image")
+                    && marker.style.left==="10%" && marker.style.top==="20%"
+                    && marker.style.width==="50%" && marker.style.height==="30%"
+                    && window.testPair.textContent.includes("now unreviewed")
+                    && window.testPair.textContent.includes("Crop only");
+                """), "Missing context marker or fallback crop")
+                js("window.testPair.parentElement.parentElement.open=false")
+                wait_for(lambda: js("return !window.testPair.querySelector('img')"),
+                         "Closed comparison retained images")
+                print("Compared marked context with a crop-only reference and released both.")
                 from identity_replay import comparison
                 js("showIdentityCases("+json.dumps(comparison())+")")
                 summary = js("""

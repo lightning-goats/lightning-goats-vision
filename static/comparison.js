@@ -1,5 +1,65 @@
 "use strict";
 
+function compareContexts(panel, failure) {
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "Compare both views in context";
+  details.append(summary);
+  panel.append(details);
+  let pending;
+  details.addEventListener("toggle", () => {
+    pending?.abort();
+    details.replaceChildren(summary);
+    if (!details.open) return;
+    pending = new AbortController();
+    const signal = AbortSignal.any([pending.signal, AbortSignal.timeout(5000)]);
+    for (const [id, role, label] of [[failure.crop_id, "Query", failure.actual],
+                                     [failure.reference_id, "Reference", failure.shown]]) {
+      const caption = role + " · " + label;
+      const figure = document.createElement("figure");
+      figure.className = "comparison-context";
+      const title = document.createElement("figcaption");
+      title.textContent = caption;
+      const status = document.createElement("span");
+      status.textContent = "Loading…";
+      figure.append(title, status);
+      details.append(figure);
+      const path = "/api/crops/" + encodeURIComponent(id);
+      fetch(path, {signal, cache:"no-store"}).then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      }).then(data => {
+        if (!figure.isConnected || signal.aborted) return;
+        if (data.label !== label) title.append(" · now " + (data.label || "unreviewed"));
+        if (data.recording_day) title.append(" · " + data.recording_day);
+        const meta = data.provenance;
+        const rect = data.has_context && meta?.context_box;
+        const box = meta?.box;
+        const valid = a => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite);
+        const marked = valid(rect) && valid(box) && [0,1].every(i =>
+          rect[i] <= box[i] && box[i] < box[i+2] && box[i+2] <= rect[i+2]);
+        const frame = document.createElement("div");
+        const image = document.createElement("img");
+        image.alt = caption;
+        image.onerror = () => { status.textContent = "Image unavailable"; frame.remove(); };
+        image.onload = () => { status.textContent = marked ? "" : "Crop only · no marked context"; };
+        frame.append(image);
+        if (marked) {
+          const target = document.createElement("span");
+          const width = rect[2] - rect[0], height = rect[3] - rect[1];
+          target.style.left = 100 * (box[0]-rect[0])/width + "%";
+          target.style.top = 100 * (box[1]-rect[1])/height + "%";
+          target.style.width = 100 * (box[2]-box[0])/width + "%";
+          target.style.height = 100 * (box[3]-box[1])/height + "%";
+          frame.append(target);
+        }
+        figure.append(frame);
+        image.src = path + (marked ? "/context" : "/image");
+      }).catch(() => { status.textContent = "View unavailable · reopen to retry"; });
+    }
+  });
+}
+
 function showComparison(runs, inspect = false) {
   const images = [];
   const selected = ["run-left", "run-right"].map((id) => runs.find((run) => run.id === byId(id).value));
@@ -69,9 +129,14 @@ function showComparison(runs, inspect = false) {
     }
     const failures = make("details", "");
     failures.open = inspect;
+    failures.addEventListener("toggle", () => {
+      if (!failures.open) {
+        for (const pair of failures.querySelectorAll("details[open]")) pair.open = false;
+      }
+    });
     make("summary", `Failure examples (${metrics.failure_count} total)`, failures);
     for (const failure of metrics.failures) {
-      const row = make("p", `${failure.actual} → ${failure.shown} · `, failures);
+      const row = make("div", `${failure.actual} → ${failure.shown} · `, failures);
       const link = make("a", "Open crop", row);
       link.href = "/api/crops/" + encodeURIComponent(failure.crop_id) + "/image";
       if (failure.reference_id) {
@@ -79,6 +144,7 @@ function showComparison(runs, inspect = false) {
         const ref = make("a", "Closest " + failure.shown + " example", row);
         ref.href = "/api/crops/" + encodeURIComponent(failure.reference_id) + "/image";
         row.append(" · margin " + failure.margin.toFixed(3));
+        compareContexts(row, failure);
       }
       if (inspect) {
         const image = make("img", "", row);
