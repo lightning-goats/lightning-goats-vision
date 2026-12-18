@@ -132,3 +132,31 @@ class BudgetTest(unittest.TestCase):
             path.unlink()
             path.symlink_to(store.path)
             self.assertEqual(read()["state"],"invalid or interrupted")
+
+
+class CompleteObservationTest(unittest.TestCase):
+    def test_exact_61_minutes_including_statement_of_lag(self):
+        from verify_observation import complete
+        rows = recording(733)
+        for i,r in enumerate(rows):
+            r.update(offset=5*i,fps=30,render_ms=3.)
+        def encoded():
+            return b"".join(json.dumps(r).encode()+b"\n" for r in rows)
+        data = encoded()
+        result = complete(data)
+        self.assertEqual(result["samples"],733)
+        self.assertEqual(result["observed"]["metrics"]["encoding_lag"]["count"],1)
+        self.assertNotIn("private",json.dumps(result))
+        for partial in (data[:-1],data+data[:10],data.split(b"\n",1)[1]):
+            with self.assertRaises(ValueError):
+                complete(partial)
+        for change in (dict(offset=0),dict(fps=25),dict(render_ms=float("nan")),
+                       dict(settings_id="other"),dict(reconnecting=True)):
+            saved = rows[350]
+            rows[350] = saved | change
+            with self.assertRaises(ValueError):
+                complete(encoded())
+            rows[350] = saved
+        rows[-1]["network_total"] += 40
+        with self.assertRaises(ValueError):
+            complete(encoded())
