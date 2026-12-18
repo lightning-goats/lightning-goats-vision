@@ -41,6 +41,7 @@ class LocationTest(TestCase):
             rows.append(dict(id=key,day=str(i//2),label="Nova",split="train"))
             boxes[key] = None if i%2 else [0,0,24,24]
         first = compare(rows,boxes,images.__getitem__,Mock())
+        self.assertEqual(first["summary"]["mined"]["visible"],3)
         self.assertEqual(first["summary"]["combined"]["visible"],3)
         self.assertEqual(first["summary"]["combined"]["unclear"],3)
         boxes[rows[0]["id"]] = None

@@ -7,7 +7,7 @@ from head_region_probe import selection
 from recognition import digest
 
 CONFIG = dict(sides=[6,9,12,15], step=2, cells=24, positive=.5, negative=.2,
-              ridge=.01, minimum=.8, seed=None)
+              ridge=.01, minimum=.8, hard_per_image=3, seed=None)
 
 
 def windows(raw):
@@ -56,12 +56,16 @@ def overlaps(boxes, target, size):
     return area/union
 
 
-def fit(x, iou):
+def fit(x, iou, hard=None):
     """Balanced least squares with unpenalized intercept and an IoU gray zone."""
     import numpy as np
     pos,neg = x[iou>=CONFIG["positive"]],x[iou<=CONFIG["negative"]]
     if not len(pos) or not len(neg):
         raise ValueError("Need both classes on other days")
+    if hard is not None:
+        # Give the strongest distractors half of the total negative mass.
+        copies = max(1,round(len(neg)/len(hard)))
+        neg = np.vstack([neg,np.tile(hard,(copies,1))])
     center = (pos.mean(0)+neg.mean(0))/2
     a,b = pos-center,neg-center
     gram = .5*(a.T@a/len(a)+b.T@b/len(b))
@@ -85,8 +89,9 @@ def compare(gallery, boxes, read, check):
         proposals,location,patch = windows(raw)
         size = (int.from_bytes(raw[16:20],"big"),int.from_bytes(raw[20:24],"big"))
         truth = overlaps(proposals,boxes[row["id"]],size)
+        joined = np.hstack([location,patch])
         data.append((proposals,truth,dict(position=location,appearance=patch,
-                                         combined=np.hstack([location,patch]))))
+                                         combined=joined,mined=joined)))
     predictions,models = [],{}
     for day in sorted({r["day"] for r in rows}):
         train = [i for i,r in enumerate(rows) if r["day"]!=day]
@@ -98,6 +103,15 @@ def compare(gallery, boxes, read, check):
             check()
             x = np.vstack([data[i][2][method] for i in train])
             weights,bias = fit(x,y)
+            if method=="mined":
+                hard = []
+                for i in train:
+                    _,overlap,values = data[i]
+                    candidates = values[method][overlap<=CONFIG["negative"]]
+                    order = (candidates@weights+bias).argsort(kind="stable")
+                    hard.extend(candidates[order[-CONFIG["hard_per_image"]:]])
+                check()
+                weights,bias = fit(x,y,np.asarray(hard))
             models[day][method] = digest(dict(config=CONFIG, training=[rows[i]["id"] for i in train],
                                              weights=weights.tolist(),bias=bias))
             for r,(regions,truth,vectors) in zip(rows,data,strict=True):
