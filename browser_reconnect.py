@@ -144,6 +144,16 @@ def check(folder):
                 if not js("return el('appearance-audit').hidden && !el('appearance-results').children.length"):
                     raise RuntimeError("Stale appearance counts remained visible")
                 print("Appearance comparison distinguished zero from missing and cleared on edit.")
+                if not js("""
+                    const meta={origin:"instar-snapshot",channel:13,score:.76,
+                      frame_size:[1280,720],box:[426,241,1280,719]};
+                    const test=(extra={},split="train")=>tileSizedReview({split,provenance:{...meta,...extra}});
+                    return test() && test({box:[1,0,852,479]}) && !test({box:[429,241,1280,719]}) &&
+                      !test({box:[426,240,1280,610]}) && !test({origin:"instar-manual"}) &&
+                      !test({proposal:"visual inspection"}) && !test({},"validation") && !test({},"holdout");
+                """):
+                    raise RuntimeError("Tile review warning scope changed")
+                print("Tile warning limited to training detector proposals at all four boundaries.")
                 ref,_ = store.crops.add(png((60,80,90)), {"source":"synthetic","session":"reference",
                     "track":"other","captured_utc":"2024-12-31T12:00:00Z"},100000,0)
                 if not js("const query="+json.dumps(crop)+",other="+json.dumps(ref)+";"+"""

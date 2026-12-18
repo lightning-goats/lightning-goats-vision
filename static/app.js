@@ -122,6 +122,18 @@ function controls() {
   for (const button of byId("track-members").children) button.disabled = busy;
 }
 
+function tileSizedReview(item) {
+  const meta = item.provenance;
+  if (item.split !== "train" || meta?.origin !== "instar-snapshot" ||
+      meta.channel !== 13 || meta.proposal || !Number.isFinite(meta.score) ||
+      meta.frame_size?.[0] !== 1280 || meta.frame_size?.[1] !== 720 ||
+      meta.box?.length !== 4 || !meta.box.every(Number.isInteger)) return false;
+  const [left, top, right, bottom] = meta.box;
+  return [0, 426].some(x => [0, 240].some(y =>
+    [left - x, top - y, x + 854 - right, y + 480 - bottom]
+      .every(delta => delta >= 0 && delta <= 2)));
+}
+
 function describeReview(prefix) {
   const timestamp = review.updated ? " · " + new Date(review.updated).toLocaleString() : "";
   byId("review-status").textContent =
@@ -142,6 +154,9 @@ function describeReview(prefix) {
     if (meta.timestamp_basis === "estimated") details.push("Time estimated");
     if (meta.timestamp_basis === "received") details.push("Dell receipt time");
     if (Number.isFinite(meta.score)) details.push(`${meta.category} score ${meta.score.toFixed(2)}`);
+    if (tileSizedReview(review)) {
+      details.push("This box fills a detector tile. Check the surrounding frame for fence shadows and partial goats before labeling.");
+    }
     if (meta.proposal) details.push(meta.proposal);
     if (meta.scene_revision) details.push("Scene revision " + meta.scene_revision +
       " · Box " + meta.scene_number + (meta.scene_assisted ? " · Draft-assisted" : ""));
