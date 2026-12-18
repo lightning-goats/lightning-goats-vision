@@ -48,3 +48,24 @@ class RidgeTests(TestCase):
         self.samples[0]["split"]="holdout"
         with self.assertRaises(ValueError):
             folds(self.samples,self.x,self.marks,lambda:None)
+
+    def test_validation_excludes_reserved_and_related_queries(self):
+        from coat_ridge import validate
+        gallery = self.samples[:-5]
+        queries = [dict(s,split="validation") for s in self.samples[-5:]]
+        def run():
+            return validate(gallery,self.x[:-5],queries,self.x[-5:],self.marks[-5:],lambda:None)
+        base,reports = run()
+        self.assertEqual(reports["ridge"]["split"],"validation")
+        self.assertEqual(reports["ridge"]["failure_count"],0)
+        queries[0]["label"]=NAMES[1]
+        self.assertEqual(run()[0],base)
+        for key in ("day","session","id","related_group"):
+            old = queries[0][key]
+            queries[0][key] = gallery[0][key]
+            with self.assertRaisesRegex(ValueError,"Overlapping"):
+                run()
+            queries[0][key] = old
+        queries[0]["split"]="holdout"
+        with self.assertRaises(ValueError):
+            run()

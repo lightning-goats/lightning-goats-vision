@@ -84,7 +84,30 @@ def folds(samples, vectors, marks, check, omitted=None):
 
 
 def evaluate(samples, vectors, marks, check):
-    base = folds(samples,vectors,marks,check)
+    return summarize(samples,samples,lambda omitted:folds(samples,vectors,marks,check,omitted))
+
+
+def validate(gallery,train,queries,vectors,marks,check):
+    if (not gallery or not queries or len(gallery)+len(queries)>256 or len(queries)!=len(vectors)
+            or len(gallery)!=len(train) or any(s["split"]!="train" for s in gallery)
+            or any(s["split"]!="validation" for s in queries)):
+        raise ValueError("Separate training and validation crops required")
+    for key in ("id","session","day","related_group"):
+        if {s[key] for s in gallery} & {s[key] for s in queries}:
+            raise ValueError("Overlapping split")
+    def run_one(omitted):
+        check()
+        fit = [i for i,s in enumerate(gallery) if s["label"]!=omitted]
+        model,rows = predict([gallery[i] for i in fit],train[fit],vectors,marks)
+        return dict(models={"training":model},predictions=rows)
+    return summarize(queries,gallery,run_one,validation=True)
+
+
+def summarize(samples,gallery,run_one,*,validation=False):
+    base = run_one(None)
+    tag = "validation" if validation else "training-day retrieval"
+    keys = ("id","label") if validation else ("id","label","day")
+    evaluation = digest(sorted(tuple(s[k] for k in keys) for s in samples))
     reports = {}
     for method in ("retrieval","ridge","agreement"):
         decisions = {s["id"]:row[method] for s,row in zip(samples,base["predictions"],strict=True)}
@@ -94,19 +117,19 @@ def evaluate(samples, vectors, marks, check):
         metrics = score_predictions(rows)
         choices = [dict(reference_id=decisions[s["id"]][1]) if decisions[s["id"]] else None
                    for s,_,_ in rows]
-        metrics["evidence"] = support_summary(rows,choices,samples)
+        metrics["evidence"] = support_summary(rows,choices,gallery)
         for error in metrics["failures"]:
             choice = decisions[error["crop_id"]]
             if choice:
                 error.update(reference_id=choice[1],margin=choice[2])
         for item in metrics["per_goat"].values():
             item["detection_recall"] = None
-        metrics.update(split="training-day retrieval",synthetic=False,omitted_identity={},
-                       evaluation_set=digest(sorted((s["id"],s["label"],s["day"]) for s in samples)),
+        metrics.update(split=tag,synthetic=False,omitted_identity={},
+                       evaluation_set=evaluation,
                        model_sha256=digest([method,base["models"]]))
         reports[method] = metrics
     for name in NAMES:
-        result = folds(samples,vectors,marks,check,name)
+        result = run_one(name)
         for method,metrics in reports.items():
             pairs = [(s,row[method][0] if row[method] else "Abstain")
                      for s,row in zip(samples,result["predictions"],strict=True)]
@@ -123,7 +146,7 @@ def evaluate(samples, vectors, marks, check):
     return base,reports
 
 
-def run(store,folder,check):
+def run(store,folder,check,*,validation=False):
     import numpy as np
     start = time.monotonic()
     manifest,audit,prior = [json.loads((folder/name).read_text()) for name in
@@ -134,12 +157,18 @@ def run(store,folder,check):
         if snapshot(store,days,"America/Denver")!=manifest or prior["version"]!=manifest["dataset_version"]:
             raise ValueError("Changed reviews")
     verify()
-    samples,_ = partition(manifest,audit)
+    gallery,queries = partition(manifest,audit)
+    samples = queries if validation else gallery
+    if validation:
+        prior_fit = json.loads((folder/"coat-ridge.json").read_text())
+        if (prior_fit["selection"]!=digest(gallery) or prior_fit["config"]!=CONFIG
+                or prior_fit["version"]!=manifest["dataset_version"]):
+            raise ValueError("Run training folds first")
     with store.connect() as db:
         records = [json.loads(db.execute("SELECT provenance FROM crops WHERE id=?",(s["id"],)).fetchone()[0])
                    for s in samples]
     features = []
-    for i,s in enumerate(samples):
+    for i,s in enumerate(gallery+queries if validation else gallery):
         if i%16==0:
             check()
         raw = store.crops.image(s["id"])
@@ -147,32 +176,37 @@ def run(store,folder,check):
             raise ValueError("Changed training crop")
         features.append(describe(raw)["combined"])
     vectors = np.stack(features)
-    checksum = sha256(vectors.tobytes()).hexdigest()
+    checksum = sha256(vectors[:len(gallery)].tobytes()).hexdigest()
     if checksum!=prior["scores"]["combined"]["feature_sha256"]:
         raise ValueError("Training descriptor mismatch")
-    base,reports = evaluate(samples,vectors,flags(records),check)
+    if validation:
+        base,reports = validate(gallery,vectors[:len(gallery)],queries,vectors[len(gallery):],flags(records),check)
+    else:
+        base,reports = evaluate(samples,vectors,flags(records),check)
     verify()
     stamp = datetime.now(UTC).isoformat()
     revision = subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip()
     report = dict(version=manifest["dataset_version"],revision=revision,config=CONFIG,seed=None,
                   timestamp=stamp,elapsed_s=round(time.monotonic()-start,3),feature_sha256=checksum,
                   selection=digest(samples),geometry=digest(records),folds=base,reports=reports)
+    title = "Validation" if validation else "Training days"
+    scope = "validation replay" if validation else "training only"
     entries = []
     for method,metrics in reports.items():
         key = "coat-ridge-"+digest([method,metrics,revision])[:18]
         correct = sum(v["correct"] for v in metrics["per_goat"].values())
         wrong = sum(v["named"] for v in metrics["per_goat"].values())-correct
-        item = dict(id=key,title="Training days · coat model · "+method,recognition=metrics,
-                    timestamp=stamp,revision=revision,status="Training diagnostic",
-                    recipe="coat_ridge.py · leave one training date out · shape and overlap checks",
-                    input=report["version"][:8]+" · training only",
+        item = dict(id=key,title=title+" · coat model · "+method,recognition=metrics,
+                    timestamp=stamp,revision=revision,status=title+" diagnostic",
+                    recipe="coat_ridge.py · "+scope+" · shape and overlap checks",
+                    input=report["version"][:8]+" · "+scope,
                     result=f"{correct} correct, {wrong} wrong, {len(samples)-correct-wrong} abstained",
                     decision="No promotion. Reference is the nearest training crop for the claimed identity.",
-                    next="Check unseen-goat rejection and per-goat coverage before validation.")
+                    next="Inspect unseen-goat rejection and per-goat coverage.")
         entries.append((key,json.dumps(item,allow_nan=False)))
         print(key,method,item["result"])
     check()
-    save(folder/"coat-ridge.json",report)
+    save(folder/("coat-ridge-validation.json" if validation else "coat-ridge.json"),report)
     with store.connect() as db:
         db.executemany("INSERT OR IGNORE INTO experiments VALUES (?,?)",entries)
 
@@ -181,7 +215,8 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--validation",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.folder,check)
+        run(Store(ROOT/config["database"],config),args.folder,check,validation=args.validation)
