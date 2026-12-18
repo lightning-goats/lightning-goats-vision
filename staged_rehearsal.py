@@ -101,7 +101,7 @@ def main():
         if not gate.allows_output() or not healthy(public_stats(ROOT/"local/obs-counters.json")):
             raise RuntimeError("Vision disabled or OBS unavailable or degraded")
     with reserve_reader(ROOT/"local") as acquired:
-        if not acquired or not timer_gap():
+        if not acquired or not timer_gap(lead_seconds=85):
             raise SystemExit("Reader or timer gap unavailable")
         print(json.dumps(run(check),allow_nan=False))
 

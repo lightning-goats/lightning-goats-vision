@@ -92,6 +92,32 @@ def paired(rows, baseline, candidate, intervals, stage):
     return result
 
 
+def rehearsal_pair(rows, start, end, intervals):
+    """Compare equal initial windows and report the whole rehearsal separately."""
+    if start >= end or intervals < 1:
+        raise ValueError("Invalid rehearsal times")
+    before = [i for i,r in enumerate(rows) if datetime.fromisoformat(r["utc"]) <= start]
+    after = [i for i,r in enumerate(rows) if datetime.fromisoformat(r["utc"]) >= end]
+    if not before or not after:
+        raise ValueError("Missing rehearsal boundaries")
+    first, last = before[-1], after[0]
+    baseline = first-intervals-1
+    if baseline < 0 or last < first+intervals:
+        raise ValueError("Insufficient baseline or rehearsal duration")
+    span = rows[baseline:last+1]
+    window(span)
+    if any(r["tick"] != i or any(r[k] != "inactive" for k in UNITS)
+           for i,r in enumerate(span,baseline)):
+        raise ValueError("Missing observation or overlapping camera job")
+    control = rows[baseline:first]
+    initial = rows[first:first+intervals+1]
+    full = rows[first:last+1]
+    base = window(control)
+    return dict(initial=compare(base,window(initial)), whole=compare(base,window(full)),
+                baseline_host=resources(control), initial_host=resources(initial),
+                whole_host=resources(full), ticks=[baseline,first,last])
+
+
 def fit_pair(rows, job, intervals=12):
     """Bracket the last completed fit, allowing for whole-second job timestamps."""
     history = job["history"]
@@ -135,6 +161,11 @@ if __name__ == "__main__":
     fit.add_argument("path", type=Path)
     fit.add_argument("job", type=Path)
     fit.add_argument("--intervals", type=int, default=12)
+    rehearsal = commands.add_parser("rehearsal")
+    rehearsal.add_argument("path", type=Path)
+    rehearsal.add_argument("start", type=datetime.fromisoformat)
+    rehearsal.add_argument("end", type=datetime.fromisoformat)
+    rehearsal.add_argument("--intervals", type=int, default=9)
     args = parser.parse_args()
     if not 1 <= args.intervals <= 1440:
         parser.error("Use 1–1440 five-second intervals")
@@ -142,7 +173,9 @@ if __name__ == "__main__":
         collect(args.intervals)
     else:
         samples = [json.loads(line) for line in args.path.read_text().splitlines()]
-        if args.action == "fit":
+        if args.action == "rehearsal":
+            result = rehearsal_pair(samples,args.start,args.end,args.intervals)
+        elif args.action == "fit":
             result = fit_pair(samples, json.loads(args.job.read_text()), args.intervals)
         else:
             result = paired(samples, args.baseline, args.candidate, args.intervals, args.stage)

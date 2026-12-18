@@ -10,7 +10,7 @@ from io import StringIO
 from broadcast_window import latest, window, public_stats
 from dashboard import Store, dispatch
 from obs_stats import identify, publish, read, sample, READS
-from obs_experiment import collect, paired, fit_pair
+from obs_experiment import collect, paired, fit_pair, rehearsal_pair
 from obs_geometry import geometry, layer
 
 
@@ -73,6 +73,15 @@ class ObserveTest(TestCase):
         with self.assertRaises(ValueError):
             fit_pair(rows, job, 2)
         idle = [r | {"review-import":"inactive"} for r in rows]
+        run_start = start + timedelta(seconds=21)
+        run_end = start + timedelta(seconds=33)
+        data = rehearsal_pair(idle,run_start,run_end,2)
+        self.assertEqual(data["ticks"],[1,4,7])
+        self.assertEqual(data["initial"]["candidate_duration_s"],10)
+        self.assertEqual(data["whole"]["candidate_duration_s"],15)
+        for incomplete in (rows,idle[:-1],idle[2:]):
+            with self.assertRaises(ValueError):
+                rehearsal_pair(incomplete,run_start,run_end,2)
         self.assertEqual(fit_pair(idle, job, 2)["candidate"]["duration_s"], 10)
         with self.assertRaises(ValueError):
             fit_pair(idle[:-1], job, 2)

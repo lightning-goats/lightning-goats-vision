@@ -93,6 +93,12 @@ class TimerTest(unittest.TestCase):
         b = {"unit":"lightning-goats-snapshots.timer", "next":120_000_000}
         command.return_value = json.dumps([a,b])
         self.assertTrue(guard.timer_gap())
+        self.assertFalse(guard.timer_gap(lead_seconds=85))
+        self.assertFalse(guard.timer_gap(lead_seconds=-1))
+        command.return_value = json.dumps([dict(a,next=176_000_001),dict(b,next=176_000_000)])
+        self.assertFalse(guard.timer_gap(lead_seconds=85))
+        command.return_value = json.dumps([dict(a,next=176_000_001),dict(b,next=176_000_001)])
+        self.assertTrue(guard.timer_gap(lead_seconds=85))
         for rows in ([a], [a,a], [a,{}], [a,dict(b,next=91_000_000)],
                      [a,dict(b,next=None)], [a,dict(b,next="unknown")]):
             command.return_value = json.dumps(rows)

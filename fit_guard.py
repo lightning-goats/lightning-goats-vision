@@ -28,14 +28,16 @@ def constrained():
         return False
 
 
-def timer_gap():
-    """Allow the entire 90-second service limit before either scheduled start."""
+def timer_gap(*, lead_seconds=0):
+    """Keep 90 seconds free for the fit, plus any preceding preparation."""
+    if type(lead_seconds) is not int or lead_seconds < 0:
+        return False
     units = {"lightning-goats-snapshots.timer", "lightning-goats-review-import.timer"}
     try:
         rows = json.loads(subprocess.check_output(
             ["systemctl", "--user", "list-timers", "--all", "--output=json", *sorted(units)],
             timeout=2, text=True))
-        cutoff = time.time_ns() // 1000 + 90_000_000
+        cutoff = time.time_ns() // 1000 + (90+lead_seconds)*1_000_000
         return (isinstance(rows, list) and len(rows) == len(units)
                 and {r["unit"] for r in rows} == units
                 and all(type(r["next"]) is int and r["next"] > cutoff for r in rows))
