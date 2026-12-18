@@ -160,3 +160,17 @@ class CompleteObservationTest(unittest.TestCase):
         rows[-1]["network_total"] += 40
         with self.assertRaises(ValueError):
             complete(encoded())
+
+    def test_thermal_activity_attributes_boundaries_once(self):
+        from verify_observation import thermal_activity
+        rows = recording()
+        rows[15]["review-import"] = "activating"
+        rows[14]["cpu"]["throttle_total"] = None
+        rows[49]["cpu"]["cpu_c"] = 99
+        groups = thermal_activity(rows)
+        self.assertEqual(sum(g["intervals"] for g in groups.values()), 59)
+        self.assertEqual(groups["both_inactive"]["intervals"], 51)
+        self.assertEqual(groups["both_inactive"]["missing"], 1)
+        self.assertEqual(groups["snapshots+review-import"]["missing"], 1)
+        self.assertEqual(groups["review-import"],
+                         dict(intervals=6, rising=3, missing=0, peak_cpu_c=99))

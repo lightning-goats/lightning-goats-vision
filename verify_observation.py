@@ -7,8 +7,26 @@ import json
 import math
 from pathlib import Path
 
-from budget_report import LIMIT, analyze, evidence
+from budget_report import LIMIT, UNITS, analyze, evidence
 from dashboard import ROOT, Store
+
+
+def thermal_activity(rows):
+    """Assign each sampled interval once. Inactive workers do not imply an idle host."""
+    groups = {}
+    for left, right in zip(rows, rows[1:]):
+        active = [name for name in UNITS
+                  if left[name] != "inactive" or right[name] != "inactive"]
+        key = "+".join(active) or "both_inactive"
+        group = groups.setdefault(key, dict(intervals=0, rising=0, missing=0, peak_cpu_c=0))
+        group["intervals"] += 1
+        a, b = left["cpu"]["throttle_total"], right["cpu"]["throttle_total"]
+        if a is None or b is None:
+            group["missing"] += 1
+        elif b > a:
+            group["rising"] += 1
+        group["peak_cpu_c"] = max(group["peak_cpu_c"], left["cpu"]["cpu_c"], right["cpu"]["cpu_c"])
+    return groups
 
 
 def complete(data):
@@ -34,6 +52,7 @@ def complete(data):
         if abs(item["total"]-30*duration)>30:
             raise ValueError("Unexpected total frames for 30 fps observation")
     return result | dict(sha256=sha256(data).hexdigest(), samples=len(rows),
+                         thermal_activity=thermal_activity(rows),
                          max_render_ms=max(row["render_ms"] for row in rows),
                          max_tick_error_s=round(max(abs(r["offset"]-5*r["tick"]) for r in rows),3))
 
