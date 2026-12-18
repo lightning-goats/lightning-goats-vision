@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-18T19:32:29+00:00",
+  "updated": "2026-12-18T19:37:08+00:00",
   "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 38 minutes observed with no rendering misses, encoding skips or network drops. Throttling in 332/457 intervals. The 61-minute observation is still running.",
     "M2 · First 19 scored scenes. Verify small goats and empty scenes. Compare wider pen crop with existing bands when observation ends.",
-    "M3 · Shape and overlap checks on three-receipt retrieval reduced training errors from 6 to 2 but lost 7 correct names. Both remaining mistakes were Cosmo called Nova. No live labels.",
+    "M3 · Requiring two reference days removed both remaining Cosmo errors in training replay but cut correct names from 32 to 19. Independent validation scheduled. Public labels off.",
     "M4 · Simulated suppression reduced unsafe naming from 1.4 s to zero. Genuine departure cost 9 correct observations. Overlapping on entry still allowed 1 s of unsafe naming. Recorded crossings pending.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Test ways to distinguish resting Cosmo from Nova across training days. Verify the mixed OBS recording after 19:55 UTC."
+  "next": "Verify the 12:42 MST coat validation service and compare both variants with the centroid results. Check the mixed OBS series after 19:55 UTC."
 }
