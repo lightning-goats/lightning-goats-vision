@@ -1,0 +1,144 @@
+"""Cross-day retrieval on reviewed training crops only. No deployment artifact."""
+
+import argparse
+from collections import Counter
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import subprocess
+import time
+
+from dashboard import ROOT, Store
+from fit_guard import FitGuard
+from host_pressure import obs_running
+from recognition import NAMES, digest, split_membership
+from reviewed_dataset import FEATURE_VERSION, save, snapshot
+from vision_control import OverlayGate
+
+
+def describe(png):
+    import numpy as np
+    from PIL import Image
+    with Image.open(BytesIO(png), formats=["PNG"]) as image:
+        w,h = image.size
+        inner = image.crop((w//8,h//8,w-w//8,h-h//8)).convert("RGB")
+        rgb = np.asarray(inner.resize((48,48), Image.Resampling.BOX),dtype=float)
+        grid = np.asarray(inner.resize((8,8), Image.Resampling.BOX),dtype=float)
+    light = rgb.mean(axis=2)
+    def hist(values, bins):
+        counts = np.bincount(values.astype(int).ravel(), minlength=bins)
+        return np.sqrt(counts/values.size)
+
+    # Pool across width so the descriptor survives a left/right change of pose.
+    colors, patterns = [], []
+    for strip in np.split(rgb,3):
+        colors.extend(hist(channel//16,16) for channel in strip.transpose(2,0,1))
+    for radius in (1,3,6):
+        center = light[radius:-radius,radius:-radius]
+        edge = len(center)
+        neighbors = np.stack([light[y:y+edge,x:x+edge] for y in (0,radius,2*radius)
+                              for x in (0,radius,2*radius) if (x,y)!=(radius,radius)])
+        # Number of neighbors markedly brighter or darker than the center.
+        delta = neighbors-center
+        codes = (delta>12).sum(axis=0)*9 + (delta < -12).sum(axis=0)
+        patterns.extend(hist(band,81) for band in np.split(codes,2))
+    def unit(values):
+        flat = np.concatenate(values).ravel()
+        return flat/np.linalg.norm(flat)
+    color, texture = unit(colors), unit(patterns)
+    return dict(grid=unit([grid,255-grid]), color=color, texture=texture,
+                combined=unit([color,texture]))
+
+
+def evaluate(samples, vectors, check):
+    import numpy as np
+    if len(samples) != len(vectors) or not samples or any(s["split"]!="train" for s in samples):
+        raise ValueError("Expected matching training inputs")
+    labels = np.array([s["label"] for s in samples])
+    days = np.array([s["day"] for s in samples])
+    if len(set(days)) < 2:
+        raise ValueError("Need independent training dates")
+    reports = {}
+    for key in vectors[0]:
+        check()
+        x = np.stack([v[key] for v in vectors])
+        if not np.isfinite(x).all():
+            raise ValueError("Invalid features")
+        # A single best match per identity, never from the query's recording day.
+        similarities = x @ x.T
+        similarities[days[:,None] == days[None,:]] = -np.inf
+        scores = np.stack([similarities[:,labels==name].max(axis=1,initial=-np.inf)
+                           for name in NAMES],axis=1)
+        if not np.isfinite(scores).all():
+            raise ValueError("Each identity needs another day")
+        order = scores.argsort(axis=1)
+        margins = np.diff(np.sort(scores,axis=1)[:,-2:],axis=1).ravel()
+        guesses = np.array(NAMES)[order[:,-1]]
+        trials = []
+        for threshold in (0,.005,.01,.02,.04,.08):
+            claimed = margins > threshold
+            correct = claimed & (guesses == labels)
+            trials.append(dict(margin=threshold, correct=int(correct.sum()),
+                wrong=int(claimed.sum()-correct.sum()), abstained=int((~claimed).sum()),
+                per_goat={name:dict(correct=int((correct & (labels==name)).sum()),
+                                    false_claims=int((claimed & ~correct & (guesses==name)).sum()))
+                          for name in NAMES}))
+        reports[key] = dict(trials=trials, feature_sha256=sha256(x.tobytes()).hexdigest())
+    return reports
+
+
+def probe(store, manifest, audit, check):
+    if (audit["dataset_version"]!=manifest["dataset_version"] or audit["final"] is not False
+            or audit["counts"]["cross_split"] or manifest["embedding_revision"]!=FEATURE_VERSION):
+        raise ValueError("Invalid split audit")
+    samples = [s for s in split_membership(manifest)["train"] if s["id"] not in audit["repeated_training"]]
+    if len(samples)>256:
+        raise ValueError("Probe limited to 256 crops")
+    vectors = []
+    for i,s in enumerate(samples):
+        if i%16==0:
+            check()
+        raw = store.crops.image(s["id"])
+        if not raw or sha256(raw).hexdigest()!=s["id"]:
+            raise ValueError("Crop changed")
+        vectors.append(describe(raw))
+    return dict(version=manifest["dataset_version"], support=dict(Counter(s["label"] for s in samples)),
+                days=len(set(s["day"] for s in samples)), scores=evaluate(samples,vectors,check))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder",type=Path)
+    parser.add_argument("--guarded",action="store_true")
+    args = parser.parse_args()
+    gate = OverlayGate()
+    guard = FitGuard() if args.guarded else None
+    def check():
+        if not gate.allows_output():
+            raise SystemExit("Vision disabled")
+        reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
+        if reason:
+            raise SystemExit(reason)
+    check()
+    started = time.monotonic()
+    config = json.loads((ROOT/"config.json").read_text())
+    store = Store(ROOT/config["database"],config)
+    days = json.loads((store.path.parent/"recording-days.json").read_text())
+    manifest = json.loads((args.folder/"manifest.json").read_text())
+    def verify():
+        check()
+        if snapshot(store,days,"America/Denver") != manifest:
+            raise ValueError("Reviews changed")
+    verify()
+    report = probe(store,manifest,json.loads((args.folder/"similarity.json").read_text()),check)
+    verify()
+    report.update(elapsed_s=round(time.monotonic()-started,3),
+                  revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
+    save(args.folder/"coat-probe.json",report)
+    for key,method in report["scores"].items():
+        print(key,[(t["margin"],t["correct"],t["wrong"]) for t in method["trials"]])
+
+
+if __name__ == "__main__":
+    main()
