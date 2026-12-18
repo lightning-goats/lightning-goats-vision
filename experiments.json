@@ -6146,5 +6146,29 @@
     "result": "Zero rendering misses or encoding skips in 32,550 frames each. Zero network drops in 32,549 frames. CPU throttle counters rose in 169/217 intervals. CPU peaked at 99 °C and GPU at 78 °C.",
     "decision": "Preserve the partial series separately. Sustained tracking remains unverified.",
     "next": "Verify services and collection after reboot, then measure a fresh 61-minute window."
+  },
+  {
+    "id": "m3-restart-61d8c3b0",
+    "title": "Independent identity validation labels after restart",
+    "timestamp": "2026-12-18T18:54:26Z",
+    "revision": "d7d3e6f",
+    "status": "Verified backup · first independent validation day",
+    "recipe": "Run reviewed_dataset.py with the frozen recording calendar, --backup and --extract. Check membership, digest verification and non-final similarity screen.",
+    "input": "198 eligible reviews. Training named counts for Cosmo, Nova, Newton, Rowan and Dexter were 28, 55, 37, 21 and 16. Also one Unknown and six negatives.",
+    "result": "Validation named counts were 1, 11, 9, 5 and 7 plus one negative. Zero flagged cross-split matches among 1122 candidate pairs. Four within-role matches require caution. No final holdout samples.",
+    "decision": "Use 61d8c3b0 for an initial validation baseline only. Cosmo coverage and rejection evidence are insufficient for deployment.",
+    "next": "Compare the validation confusion matrix and omitted-goat trials. Gather more independent Cosmo and ambiguous examples."
+  },
+  {
+    "id": "m3-stream-fit-3d69a979",
+    "title": "Does a small identity fit disturb OBS?",
+    "timestamp": "2026-12-18T19:05:37Z",
+    "revision": "dee0d36",
+    "status": "One guarded fit completed · coverage insufficient",
+    "recipe": "M3.md guarded identity fit with verified feature export, 10% of one CPU core, 256 MiB cap. Compare 12 five-second intervals per side using obs_experiment.py fit.",
+    "input": "61d8c3b0, 156 usable named training examples. Validation 33 named and one negative. Minimum similarity 0.90 and margin 0.10.",
+    "result": "Both 60.034-second windows recorded 0/1800 rendering misses, 0/1800 encoding skips and 0/1801 network drops. CPU throttle counts rose in 7/12 baseline and 8/12 fit intervals. Peak CPU rose from 87 to 98 °C with both medians at 80 °C. Two prior attempts paused at the CPU safety check. The completed run named Newton correctly twice and abstained on 31 named crops and one negative.",
+    "decision": "Keep thermal and lag checks. This establishes feasibility for a short centroid fit only. No promotion.",
+    "next": "Compare appearance across training days and measure another candidate."
   }
 ]

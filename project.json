@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-17T20:00:36+00:00",
-  "summary": "December 17 wrap-up · camera and GPU jobs paused until restart · public output disabled",
+  "updated": "2026-12-18T19:05:53+00:00",
+  "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
-    "M1 · 18 minutes observed with two captures and two imports. Zero OBS misses, skips or drops. CPU throttle counters rose in 169/217 intervals. Full observation pending.",
-    "M2 · Priority review now starts with 20 distinct training receipts spanning all three positions and seven hours. Six time-spaced drafts await review. Detector matched 9/17 provisional boxes, including 0/5 small goats.",
-    "M3 · Training archive e845a42d. 72 camera crops across 26 receipts. Same-day appearance comparison 66.7% at least an hour apart. Position outperformed appearance for Dexter. Independent-day evidence and validation labels pending.",
+    "M1 · Matched 60-second baseline and fit windows had zero lag and drops. CPU peaked at 98 °C during the fit window. Longer mixed observation in progress.",
+    "M2 · First 19 scored scenes. Verify small goats and empty scenes. Compare wider pen crop with existing bands when observation ends.",
+    "M3 · First guarded fit completed while OBS streamed. Newton correct twice. Coverage 2/33 across the five goats. One negative rejected. No public model selected.",
     "M4 · Simulated suppression reduced unsafe naming from 1.4 s to zero. Genuine departure cost 9 correct observations. Overlapping on entry still allowed 1 s of unsafe naming. Recorded crossings pending.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "After restart, verify dashboard, timers, fresh camera receipt and CUDA import. Start a fresh 61-minute observation once the stream is stable. Resume the offline crop comparison afterward."
+  "next": "Compare appearance across training days. Check the mixed OBS series after 19:55 UTC. Retain thermal limits for small identity fits."
 }
