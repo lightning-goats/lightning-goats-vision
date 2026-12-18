@@ -6,13 +6,13 @@ import threading
 import time
 
 from profile_trial import StopTrial
-from tracking import Detection, Tracker
+from tracking import Detection, Tracker, MAX_ANIMALS
 from shadow_runtime import Policy
 from vision_control import collection_allowed, OverlayGate
 
 
 class Consumer:
-    def __init__(self, feed, model_path, hz, *, track=False):
+    def __init__(self, feed, model_path, hz, *, track=False, geometry=False):
         if hz not in (1, 2, 5):
             raise ValueError("Unsupported rate")
         self.feed = feed
@@ -28,6 +28,7 @@ class Consumer:
         self.trace = None
         self.load_ms = None
         self.skipped = 0
+        self.geometry = geometry
         self.tracker = Tracker() if track else None
         self.tick = 0
         self.previous_stamp = None
@@ -93,6 +94,11 @@ class Consumer:
             items = [] if record["expired"] else [Detection(p.box, composite=tuple(p.box) in warnings) for p in boxes]
             tracks = self.tracker.step("private", self.tick, items)
             record["tracks"] = [{"id": t.track, "blocked": t.obstructed} for t in tracks]
+            if self.geometry:
+                record["geometry"] = dict(tick=self.tick, truncated=len(candidates)>MAX_ANIMALS,
+                    proposals=[] if record["expired"] else [
+                        dict(box=tuple(p.box), score=float(p.score), warned=tuple(p.box) in warnings)
+                        for p in candidates[:MAX_ANIMALS]])
         self.records.append(record)
         self.last_result = (stamp, record, policy.generation)
         if age >= .65:

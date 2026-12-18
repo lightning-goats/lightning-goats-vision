@@ -164,8 +164,20 @@ def phase(ws, rows, phase_name, seconds, feed=None, consumer=None):
     return window(rows[initial:])
 
 
-def trial(seconds, report, hz=None, track=False):
+def training_day(now, root=LOCAL):
+    from zoneinfo import ZoneInfo
+    day = now.astimezone(ZoneInfo("America/Denver")).date().isoformat()
+    if json.loads((root/"recording-days.json").read_text()).get(day)!="train":
+        raise StopTrial("Training day required for geometry")
+    return day
+
+
+def trial(seconds, report, hz=None, track=False, geometry=False):
     available()
+    if geometry:
+        if not track or not hz:
+            raise StopTrial("Geometry requires tracking")
+        report["training_day"] = training_day(datetime.now(UTC))
     if defer_reason(max_wait=30, quiet_seconds=3, margin=2):
         raise StopTrial("Thermal deferral")
     feed = Feed()
@@ -176,7 +188,7 @@ def trial(seconds, report, hz=None, track=False):
         consumer = None
         if hz:
             from shadow_detection import Consumer
-            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz, track=track)
+            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz, track=track, geometry=geometry)
             consumer.checked = time.monotonic()
             detector_thread = threading.Thread(target=consumer.run, daemon=True)
             detector_thread.start()
@@ -211,6 +223,8 @@ def trial(seconds, report, hz=None, track=False):
             feed.latest.clear()
         if worker.is_alive() or (consumer and detector_thread.is_alive()):
             raise StopTrial("Reader shutdown timeout")
+        if geometry and training_day(datetime.now(UTC))!=report["training_day"]:
+            raise StopTrial("Training day changed")
         phase(ws, rows, "recovery", 6)
         report["comparison"] = compare(before, after)
         if consumer and (consumer.error or not consumer.records or not consumer.trace):
@@ -227,9 +241,13 @@ def main():
     parser.add_argument("--seconds", type=int, choices=(30, 60, 120), default=30)
     parser.add_argument("--detect-hz", type=int, choices=(1, 2, 5), help="Private CUDA inference trial")
     parser.add_argument("--track", action="store_true", help="Measure anonymous motion associations")
+    parser.add_argument("--training-geometry", action="store_true",
+                        help="Include bounded private proposal boxes on training days only")
     parser.add_argument("--retries", type=int, choices=(0,1,2), default=0,
                         help="New paired trials after a transient camera loss")
     args = parser.parse_args()
+    if args.training_geometry and not args.track:
+        parser.error("--training-geometry requires --track")
     if args.track and not args.detect_hz:
         parser.error("--track requires --detect-hz")
     group = datetime.now(UTC).isoformat()
@@ -257,13 +275,16 @@ def measure(args, group, index):
               "group": group, "attempt": index, "epoch": stamp.isoformat()}
     print(path, flush=True)
     try:
-        trial(args.seconds, report, args.detect_hz, args.track)
+        trial(args.seconds, report, args.detect_hz, args.track, args.training_geometry)
         report["status"] = "measured"
     except StopTrial as reason:
         report["status"] = str(reason)
     except Exception as reason:
         report["status"] = type(reason).__name__
     finally:
+        if args.training_geometry and report["status"]!="measured":
+            for record in report.get("detections",[]):
+                record.pop("geometry",None)
         report["finished"] = datetime.now(UTC).isoformat()
         save(path, json.dumps(report).encode())
         print({k: v for k,v in report.items() if k not in ("samples", "detections")})

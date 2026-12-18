@@ -74,3 +74,23 @@ class ShadowTest(unittest.TestCase):
                 worker.process(self.model)
         self.assertEqual(self.model.detect.call_count,4)
         self.assertTrue(all(r["proposals"]==1 and r["tracks"][0]["blocked"] for r in worker.records))
+
+    @patch("shadow_detection.collection_allowed", return_value=True)
+    def test_geometry_is_opt_in_bounded_and_discarded_when_late(self, _):
+        from types import SimpleNamespace
+        boxes = [SimpleNamespace(score=.8, box=(i*30,1,i*30+20,61)) for i in range(10)]
+        self.model.detect.return_value = boxes
+        for enabled in (False,True):
+            worker = Consumer(self.feed,None,1,track=True,geometry=enabled)
+            worker.checked = 10
+            with patch("shadow_detection.time.monotonic",return_value=10):
+                worker.process(self.model)
+            row = worker.records[0]
+            self.assertEqual("geometry" in row,enabled)
+            if enabled:
+                self.assertTrue(row["geometry"]["truncated"])
+                self.assertEqual(len(row["geometry"]["proposals"]),8)
+                self.feed.accept(Mock(),10.4,.4)
+                with patch("shadow_detection.time.monotonic",side_effect=[10.4,10.4,11.2]):
+                    worker.process(self.model)
+                self.assertEqual(worker.records[-1]["geometry"]["proposals"],[])

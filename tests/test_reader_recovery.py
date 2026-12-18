@@ -80,3 +80,16 @@ class ReaderRecovery(unittest.TestCase):
         self.assertEqual(phases, ["baseline","warmup","reader","baseline","warmup","reader","recovery"])
         self.assertIsNot(feeds[0], feeds[1])
         self.assertTrue(all(f.stop.is_set() and not f.latest for f in feeds))
+
+
+class TrainingDayTest(unittest.TestCase):
+    def test_training_days_only_in_denver(self):
+        from datetime import datetime, UTC
+        from reader_trial import training_day
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"recording-days.json").write_text('{"2026-12-18":"train","2026-12-19":"holdout"}')
+            self.assertEqual(training_day(datetime(2026,12,19,6,59,tzinfo=UTC),root),"2026-12-18")
+            for day in (19,20):
+                with self.assertRaises(StopTrial):
+                    training_day(datetime(2026,12,day,7,tzinfo=UTC),root)
