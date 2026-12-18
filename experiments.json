@@ -7625,5 +7625,29 @@
     "result": "3/49 full-frame boxes covered differently named crops. Overlap held one and the upper-left tile flagged the other two with 29 extra passes, archived median 97.96 ms. Overlap already held all three in pooled results. 29 weaker candidates added no warnings.",
     "decision": "Keep live inference unchanged. Both added warnings were on the same day. Import timings cannot establish streaming cost.",
     "next": "Test the fixed conditional upper-left pass on later training days without retuning. Compare with complete scene annotations."
+  },
+  {
+    "id": "m3-frozen-backbone-20261218",
+    "timestamp": "2026-12-18T20:41:39Z",
+    "revision": "c4e4df8",
+    "title": "Can frozen animal detector features distinguish individuals?",
+    "status": "Private cross-day training replay · CUDA verified",
+    "recipe": "Run backbone_probe.py using the M3.md service limits and pinned MegaDetector. Average stages 4, 6 and 8. Exclude the query day and require a 0.02 lead.",
+    "input": "164 training crops on screened export 75a5602e. Selection 6a3a6a0d46f3. Graph 78df629633e0. No random seed.",
+    "result": "Three supporting receipts yielded 15 correct, four wrong and 145 withheld vs coat retrieval 39 correct and six wrong. Three correct Cosmo claims but two false Cosmo claims. 93 CUDA convolutions traced. Service runtime 50.314 s.",
+    "decision": "Keep private. Inspect the Newton → Nova error with similar fencing and different coats.",
+    "next": "Combine detector and coat features and compare to strict agreement."
+  },
+  {
+    "id": "m3-frozen-fusion-20261218",
+    "timestamp": "2026-12-18T20:43:09Z",
+    "revision": "195d400",
+    "title": "Do coat measurements complement the frozen detector?",
+    "status": "Private training diagnostic · 302 tests passed",
+    "recipe": "Run backbone_probe.py --fuse under the capped service in M3.md. Compare equal feature weights with strict agreement at margin 0.02 and three supporting receipts.",
+    "input": "Same 164 screened training examples. Both component feature digests and trial counts reproduced. Evaluation set 2b5011a19b8c.",
+    "result": "Equal weights yielded 34 correct, five wrong and 125 withheld. Strict agreement kept seven correct Nova and three correct Newton claims with no errors, leaving 154 unnamed. CUDA verified. Service runtime 53.150 s. Rolling OBS losses zero.",
+    "decision": "No deployment. Only 10/157 named targets were identified correctly by strict agreement. Three goats had no correct claims.",
+    "next": "Check background sensitivity on training examples. Collect different poses for Dexter, Rowan and Cosmo."
   }
 ]
