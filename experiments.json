@@ -7913,5 +7913,17 @@
     "result": "All baseline scores reproduced. 32/36 correct sides and 21/47 head hits. Local penalty lost three hits, opposite-half penalty gained none. Two thermal pauses. Rolling OBS losses zero.",
     "decision": "Retain the original head rule only for private tests. No broadcast changes.",
     "next": "Check wider regions for identity using the predicted head side."
+  },
+  {
+    "id": "m3-head-side-20261218",
+    "timestamp": "2026-12-18T21:54:12Z",
+    "revision": "dac5de5",
+    "title": "Using the predicted head half increased wrong names",
+    "status": "Private cross-day training comparison",
+    "recipe": "Run head_pair.py then head_side.py under M3 guards. Use all 83 queries and only manually oriented references from other days. Reject reports with missing recording days.",
+    "input": "cd1145c7, 36 profile references. First attempt stopped for missing recording days. Rebuilt the locator report and tested the pipeline.",
+    "result": "Whole, predicted half and equal mix got 38, 29 and 38 first choices correct. With rejection, whole got 13 correct and 2 wrong, half 2 and 2, mix 7 and 6. 340 tests passed. Rolling OBS losses zero.",
+    "decision": "Keep whole crops. Automatic head halves do not justify the added false claims. Public names remain off.",
+    "next": "Prioritize independent full-body profiles of Rowan and Dexter and detector scene review."
   }
 ]
