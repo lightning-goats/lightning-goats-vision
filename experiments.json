@@ -7865,5 +7865,17 @@
     "result": "One pair. Both boxes had the same identity review. 331 tests passed.",
     "decision": "Insufficient evidence to remove overlapping boxes. Preserve current holds.",
     "next": "Check independent scenes with two animals overlapping at a tile boundary."
+  },
+  {
+    "id": "m3-ear-cues-20261218",
+    "timestamp": "2026-12-18T21:39:24Z",
+    "revision": "f73cca6",
+    "title": "Visual review distinguished Cosmo more often than Rowan",
+    "status": "Two-goat training exercise only",
+    "recipe": "Follow the individual-label-hidden ordering in M3.md. Compare against the saved three-receipt coat retrieval confusion matrix.",
+    "input": "57 screened training crops from three days in cd1145c7. Prior exposure to related images. Choices restricted to Cosmo and Rowan.",
+    "result": "25/34 Cosmo and 7/23 Rowan correct. One Rowan mistaken for Cosmo, 24 withheld. Five-way retrieval withheld 56 and called one Cosmo Nova. A separate optional Nova hint left the reviewed dataset unchanged.",
+    "decision": "Keep guesses separate from verified training data. The two-choice exercise cannot estimate five-goat performance.",
+    "next": "Test ear and face cues against all five goats, especially Dexter and Nova."
   }
 ]
