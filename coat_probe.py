@@ -35,7 +35,7 @@ def describe(png):
     return dict(grid=flat/np.linalg.norm(flat), **result)
 
 
-def coat_features(rgb):
+def coat_features(rgb, *, omit_corners=False):
     import numpy as np
     light = rgb.mean(axis=2)
     def hist(values, bins):
@@ -44,8 +44,14 @@ def coat_features(rgb):
 
     # Pool across width so the descriptor survives a left/right change of pose.
     colors, patterns = [], []
-    for strip in np.split(rgb,3):
-        colors.extend(hist(channel//16,16) for channel in strip.transpose(2,0,1))
+    mask = None
+    if omit_corners:
+        y,x = np.indices(light.shape)
+        mask = ((x>=8)&(x<40)) | ((y>=8)&(y<40))
+    for i,strip in enumerate(np.split(rgb,3)):
+        if mask is not None:
+            strip = strip[mask[16*i:16*(i+1)]]
+        colors.extend(hist(channel//16,16) for channel in np.moveaxis(strip,-1,0))
     for radius in (1,3,6):
         center = light[radius:-radius,radius:-radius]
         edge = len(center)
@@ -54,7 +60,14 @@ def coat_features(rgb):
         # Number of neighbors markedly brighter or darker than the center.
         delta = neighbors-center
         codes = (delta>12).sum(axis=0)*9 + (delta < -12).sum(axis=0)
-        patterns.extend(hist(band,81) for band in np.split(codes,2))
+        if mask is not None:
+            # All nine sampled points must be inside the retained region.
+            valid = np.logical_and.reduce([mask[y:y+edge,x:x+edge]
+                         for y in (0,radius,2*radius) for x in (0,radius,2*radius)])
+            patterns.extend(hist(band[keep],81) for band,keep in
+                            zip(np.split(codes,2),np.split(valid,2),strict=True))
+        else:
+            patterns.extend(hist(band,81) for band in np.split(codes,2))
     def unit(values):
         flat = np.concatenate(values).ravel()
         return flat/np.linalg.norm(flat)

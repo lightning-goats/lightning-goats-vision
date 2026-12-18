@@ -77,7 +77,7 @@ def changes(rows, usable, original, modified, days):
     return dict(counts=counts,changes=examples)
 
 
-def run(store, folder, check):
+def run(store, folder, check, *, trim=False):
     started = time.monotonic()
     manifest,audit,prior,visibility,marking = [json.loads((folder/(f+".json")).read_text())
         for f in ("manifest","similarity","coat-probe","visibility","marking-probe")]
@@ -98,7 +98,7 @@ def run(store, folder, check):
         raise ValueError("Provenance changed")
     marks = flags(metadata)
     vectors, available, contexts = [], set(), []
-    variants = {"corners":[],"center":[]}
+    variants = {"trim":[]} if trim else {"corners":[],"center":[]}
     for i,(row,meta) in enumerate(zip(rows,metadata,strict=True)):
         if i%12==0:
             check()
@@ -108,6 +108,10 @@ def run(store, folder, check):
             raise ValueError("Crop changed")
         rgb,_ = pixels(raw)
         vectors.append(coat_features(rgb)["combined"])
+        if trim:
+            available.add(key)
+            variants["trim"].append(coat_features(rgb,omit_corners=True)["combined"])
+            continue
         context = store.crops.image(key,context=True)
         contexts.append(sha256(context).hexdigest() if context else None)
         tiles = patches(context,meta)
@@ -127,14 +131,17 @@ def run(store, folder, check):
         raise ValueError("Baseline decisions changed")
     results = {}
     for mode,queries in variants.items():
-        modified = calls(queries)
+        modified = (decisions(rows,queries,marks,[0]*len(rows),check) if trim else calls(queries))
         results[mode] = {str(d):changes(rows,available,original,modified,d) for d in (1,2)}
     verify()
     report = dict(version=version,selection=digest(rows),contexts=digest(contexts),
                   included=digest(sorted(available)),support=Counter(s["label"] for s in rows if s["id"] in available),
                   results=results,timestamp=datetime.now(UTC).isoformat(),elapsed_s=round(time.monotonic()-started,3),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
-    save(folder/"border-probe.json",report)
+    if trim:
+        report["trimmed_features"] = sha256(b"".join(v.tobytes() for v in variants["trim"])).hexdigest()
+        report["calls"] = modified
+    save(folder/("trim-probe.json" if trim else "border-probe.json"),report)
     for mode,trial in results.items():
         for d,row in trial.items():
             print(mode,d,row["counts"])
@@ -144,7 +151,8 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--trim",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.folder,check)
+        run(Store(ROOT/config["database"],config),args.folder,check,trim=args.trim)

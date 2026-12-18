@@ -41,3 +41,18 @@ class BorderProbeTests(TestCase):
         meta["crop_box"][0] = -1
         with self.assertRaises(ValueError):
             patches(data.getvalue(),meta)
+
+    @skipUnless(find_spec("numpy"),"Array dependency needed")
+    def test_corner_exclusion_also_removes_neighbor_contamination(self):
+        import numpy as np
+        from coat_probe import coat_features
+        rgb = np.random.default_rng(2).integers(0,256,(48,48,3)).astype(float)
+        tiles = [np.zeros((8,8,3)) for _ in range(4)]
+        corners = replace(rgb,tiles,center=False)
+        center = replace(rgb,tiles,center=True)
+        for key in ("color","texture","combined"):
+            def features(values):
+                return coat_features(values,omit_corners=True)[key]
+            np.testing.assert_array_equal(features(rgb),features(corners))
+            self.assertFalse(np.allclose(features(rgb),features(center)))
+            self.assertAlmostEqual(np.linalg.norm(features(rgb)),1.)
