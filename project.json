@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-18T20:36:10+00:00",
+  "updated": "2026-12-18T20:38:45+00:00",
   "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
     "M2 · 20 retained training scenes with 69 boxes on one day. One possible omission blocks fitting. No validation or empty scenes reviewed. Five hourly samples available.",
     "M3 · Two supporting days named 13/33 correctly on validation. One wrong Dexter → Rowan claim. Cosmo and Rowan had no correct names. Precision 92.9%. No public labels.",
-    "M4 · Three offline scale checks caught the flagged crossing at 0.40. Synthetic approach and merge controls exposed unsafe names and long false holds. No live change.",
+    "M4 · A second view flagged both potential composites missed by overlap on 73 training stills. Only two added warnings, both on one day. Scale checks failed synthetic controls. No live change.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Check the possible training omission and review hourly validation scenes. Seek confirmed empty frames and independent crossings. Keep public labels disabled."
+  "next": "Review the flagged training omission and hourly validation stills. Test the upper-left view on independent training days and measure latency before considering a change to the reader."
 }

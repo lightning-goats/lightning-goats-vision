@@ -7613,5 +7613,17 @@
     "result": "At 5 Hz area retained 31/63 approach and 21/63 retreat names. Perspective restored both to 63/63 but showed 5.8 s of unsafe names on the identical gradual merge. All vetoes withheld frame 858 at 0.40, preserving five clear matches. Both platform variants retained 15/15.",
     "decision": "Keep the three rules offline. Geometry and constant classifier scores alone cannot distinguish the matched pairs.",
     "next": "Measure whether competing proposals provide independent evidence of a second animal."
+  },
+  {
+    "id": "m4-competing-views-20261218",
+    "timestamp": "2026-12-18T20:38:18Z",
+    "revision": "574f1b0",
+    "title": "Can a second view reveal a composite missed by overlap?",
+    "status": "Private replay · 298 tests passed",
+    "recipe": "Run competing_views.py and view_evidence.py --suppression. Require two distinct boxes in one alternate view. Score with separately reviewed crop names.",
+    "input": "73 verified training receipts. Version d0d0af0aba5c. Crop reviews are incomplete. No validation or holdout input.",
+    "result": "3/49 full-frame boxes covered differently named crops. Overlap held one and the upper-left tile flagged the other two with 29 extra passes, archived median 97.96 ms. Overlap already held all three in pooled results. 29 weaker candidates added no warnings.",
+    "decision": "Keep live inference unchanged. Both added warnings were on the same day. Import timings cannot establish streaming cost.",
+    "next": "Test the fixed conditional upper-left pass on later training days without retuning. Compare with complete scene annotations."
   }
 ]
