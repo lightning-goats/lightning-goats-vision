@@ -6302,5 +6302,17 @@
     "result": "Full 8/18, wide 7/18 at 0.40. At 0.20 both reached 8/18 with one different hit each. No unmatched detections.",
     "decision": "Retain current layout. Edge gains cost interior detections.",
     "next": "Diagnose shared misses. Test operator-reported identity differences separately."
+  },
+  {
+    "id": "m3-dexter-rowan-75a5602e",
+    "timestamp": "2026-12-18T19:59:06Z",
+    "revision": "124521c",
+    "title": "Which views show Dexter and Rowan’s distinguishing features?",
+    "status": "Review guide updated · automatic cues inconclusive",
+    "recipe": "Run pair_traits.py --guarded on 75a5602e under the M3 service limits. Inspect both crops from each matched frame.",
+    "input": "16 Dexter and 21 Rowan training views. Ten paired snapshots over two days, nine on December 15.",
+    "result": "Dexter had more mid-grey pixels in four pairs. Rowan had more pale lower pixels in five, two tied. In the clear December 16 pair Dexter had 82% mid-grey vs 54% for Rowan, whose white foot was visible. All 265 tests passed.",
+    "decision": "Keep operator cues in the review guide. Occlusion and distance make simple pixel counts and box sizes unreliable for naming.",
+    "next": "Measure torso and lower-leg visibility separately before testing any automatic rule."
   }
 ]
