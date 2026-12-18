@@ -11,11 +11,9 @@ import subprocess
 import time
 
 from dashboard import ROOT, Store
-from fit_guard import FitGuard
-from host_pressure import obs_running
+from fit_guard import diagnostic
 from recognition import NAMES, digest, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
-from vision_control import OverlayGate
 
 
 def describe(png):
@@ -192,33 +190,25 @@ def main():
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
     args = parser.parse_args()
-    gate = OverlayGate()
-    guard = FitGuard() if args.guarded else None
-    def check():
-        if not gate.allows_output():
-            raise SystemExit("Vision disabled")
-        reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
-        if reason:
-            raise SystemExit(reason)
-    check()
-    started = time.monotonic()
-    config = json.loads((ROOT/"config.json").read_text())
-    store = Store(ROOT/config["database"],config)
-    days = json.loads((store.path.parent/"recording-days.json").read_text())
-    manifest = json.loads((args.folder/"manifest.json").read_text())
-    def verify():
-        check()
-        if snapshot(store,days,"America/Denver") != manifest:
-            raise ValueError("Reviews changed")
-    verify()
-    report = probe(store,manifest,json.loads((args.folder/"similarity.json").read_text()),check)
-    verify()
-    report.update(timestamp=datetime.now(UTC).isoformat(), elapsed_s=round(time.monotonic()-started,3),
-                  revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
-    save(args.folder/"coat-probe.json",report)
-    publish_comparison(store, report)
-    for key,method in report["scores"].items():
-        print(key,[(t["margin"],t["correct"],t["wrong"]) for t in method["trials"]])
+    with diagnostic(args.guarded) as check:
+        started = time.monotonic()
+        config = json.loads((ROOT/"config.json").read_text())
+        store = Store(ROOT/config["database"],config)
+        days = json.loads((store.path.parent/"recording-days.json").read_text())
+        manifest = json.loads((args.folder/"manifest.json").read_text())
+        def verify():
+            check()
+            if snapshot(store,days,"America/Denver") != manifest:
+                raise ValueError("Reviews changed")
+        verify()
+        report = probe(store,manifest,json.loads((args.folder/"similarity.json").read_text()),check)
+        verify()
+        report.update(timestamp=datetime.now(UTC).isoformat(), elapsed_s=round(time.monotonic()-started,3),
+                      revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
+        save(args.folder/"coat-probe.json",report)
+        publish_comparison(store, report)
+        for key,method in report["scores"].items():
+            print(key,[(t["margin"],t["correct"],t["wrong"]) for t in method["trials"]])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 """Dell admission checks for a small, CPU-only identity fit during a broadcast."""
 
+from contextlib import contextmanager
+import fcntl
 from datetime import datetime, UTC
 import os
 from pathlib import Path
@@ -7,7 +9,7 @@ import subprocess
 import time
 
 from broadcast_window import public_stats
-from host_pressure import cpu_state
+from host_pressure import cpu_state, obs_running
 from vision_control import OverlayGate
 
 
@@ -74,3 +76,39 @@ class FitGuard:
             if attempt < 16:
                 time.sleep(.5)
         return "Persistent CPU heat"
+
+
+@contextmanager
+def reserve_reader(folder):
+    """Share reader_trial's nonblocking exclusive lock across guarded work."""
+    try:
+        lock = (folder / "reader.lock").open("a")
+    except OSError:
+        yield False
+        return
+    with lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        yield True
+
+
+@contextmanager
+def diagnostic(guarded):
+    gate = OverlayGate()
+    guard = FitGuard() if guarded else None
+
+    def check():
+        if not gate.allows_output():
+            raise SystemExit("Vision disabled")
+        reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
+        if reason:
+            raise SystemExit(reason)
+
+    with reserve_reader(Path(__file__).resolve().parent / "local") as acquired:
+        if not acquired:
+            raise SystemExit("Reader or fit lock unavailable")
+        check()
+        yield check

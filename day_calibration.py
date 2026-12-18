@@ -8,11 +8,9 @@ from pathlib import Path
 import subprocess
 import time
 
-from fit_guard import FitGuard
-from host_pressure import obs_running
+from fit_guard import diagnostic
 from recognition import NAMES, digest, normalize, split_membership, train
 from reviewed_dataset import FEATURE_VERSION, save
-from vision_control import OverlayGate
 
 MARGINS = (.10, .075, .05, .035, .025, .015, .01, .005, 0.)
 
@@ -83,26 +81,17 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("--guarded", action="store_true")
     args = parser.parse_args()
-    gate = OverlayGate()
-    guard = FitGuard() if args.guarded else None
-    def check():
-        if not gate.allows_output():
-            raise SystemExit("Vision disabled")
-        reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
-        if reason:
-            raise SystemExit(reason)
-
-    check()
-    start = time.monotonic()
-    inputs = [json.loads((args.folder/name).read_text()) for name in
-              ("manifest.json", "embeddings.json", "similarity.json")]
-    report = screen(*inputs, check)
-    report.update(revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
-                  elapsed_s=round(time.monotonic()-start,3))
-    save(args.folder/"day-calibration.json",report)
-    print(report["support"], report["elapsed_s"], report["diagnostic_margin"])
-    for row in report["results"]:
-        print(row["margin"],row["correct"],row["wrong"],row["rejected"])
+    with diagnostic(args.guarded) as check:
+        start = time.monotonic()
+        inputs = [json.loads((args.folder/name).read_text()) for name in
+                  ("manifest.json", "embeddings.json", "similarity.json")]
+        report = screen(*inputs, check)
+        report.update(revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
+                      elapsed_s=round(time.monotonic()-start,3))
+        save(args.folder/"day-calibration.json",report)
+        print(report["support"], report["elapsed_s"], report["diagnostic_margin"])
+        for row in report["results"]:
+            print(row["margin"],row["correct"],row["wrong"],row["rejected"])
 
 
 if __name__ == "__main__":

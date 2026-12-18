@@ -51,3 +51,30 @@ class FitTest(unittest.TestCase):
         self.sleep.assert_called_with(.5)
         self.cpu.side_effect = [None]
         self.assertIn("unavailable", fit.reason())
+
+    def test_reader_fit_exclusion_and_exception_release(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as folder:
+            base = Path(folder)
+            with patch.object(guard, "__file__", str(base / "fit_guard.py")):
+                with self.assertRaisesRegex(SystemExit, "lock unavailable"):
+                    with guard.diagnostic(True):
+                        self.fail()
+                local = base / "local"
+                local.mkdir()
+                with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                    with guard.diagnostic(True) as check:
+                        check()
+                        with guard.reserve_reader(local) as second:
+                            self.assertFalse(second)
+                        raise RuntimeError("interrupted")
+                with guard.reserve_reader(local) as reader:
+                    self.assertTrue(reader)
+                    with self.assertRaisesRegex(SystemExit, "lock unavailable"):
+                        with guard.diagnostic(True):
+                            self.fail()
+                with patch.object(guard, "obs_running", return_value=True):
+                    with self.assertRaisesRegex(SystemExit, "OBS open"):
+                        with guard.diagnostic(False):
+                            self.fail()

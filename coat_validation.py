@@ -10,12 +10,10 @@ import time
 
 from coat_probe import describe
 from dashboard import ROOT, Store
-from fit_guard import FitGuard
-from host_pressure import obs_running
+from fit_guard import diagnostic
 from recognition import NAMES, digest, fraction, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
 from visibility_audit import flags
-from vision_control import OverlayGate
 
 
 def partition(manifest, audit):
@@ -178,14 +176,6 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
     args = parser.parse_args()
-    gate = OverlayGate()
-    guard = FitGuard() if args.guarded else None
-    def checkpoint():
-        if not gate.allows_output():
-            raise SystemExit("Vision disabled")
-        reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
-        if reason:
-            raise SystemExit(reason)
-    checkpoint()
-    config=json.loads((ROOT/"config.json").read_text())
-    run(Store(ROOT/config["database"],config),args.folder,checkpoint)
+    with diagnostic(args.guarded) as checkpoint:
+        config=json.loads((ROOT/"config.json").read_text())
+        run(Store(ROOT/config["database"],config),args.folder,checkpoint)

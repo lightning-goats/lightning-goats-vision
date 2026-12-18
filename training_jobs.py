@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from dashboard import ROOT, Store, utc_now
 from host_pressure import obs_running
-from fit_guard import FitGuard
+from fit_guard import FitGuard, reserve_reader
 from recognition import NAMES, digest, run, split_membership
 from reviewed_dataset import extract, save, snapshot
 from vision_control import collection_allowed
@@ -118,7 +118,10 @@ class Jobs:
             return self.update(job, target, "operator")
 
     def execute(self, key, revision, *, guarded=False):
-        with self.lock("worker", fcntl.LOCK_EX | fcntl.LOCK_NB):
+        with (self.lock("worker", fcntl.LOCK_EX | fcntl.LOCK_NB),
+              reserve_reader(self.root.parent) as acquired):
+            if not acquired:
+                return "deferred"
             guard = FitGuard() if guarded else None
             if guard and guard.reason():
                 return "deferred"

@@ -237,7 +237,7 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise SystemExit("Reader already active") from None
+            raise SystemExit("Reader or fit already active") from None
         try:
             report = attempts(lambda index: measure(args, group, index), args.retries,
                               heartbeat=lambda: publish(phase="reconnect wait"))

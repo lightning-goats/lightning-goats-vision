@@ -9,12 +9,10 @@ import subprocess
 
 from coat_probe import probe
 from dashboard import ROOT, Store
-from fit_guard import FitGuard
-from host_pressure import obs_running
+from fit_guard import diagnostic
 from recognition import NAMES, digest, split_membership
 from reviewed_dataset import save, snapshot
 from tracking import covers, overlapping
-from vision_control import OverlayGate
 
 
 def flags(records):
@@ -98,34 +96,24 @@ def main():
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
     args = parser.parse_args()
-    gate = OverlayGate()
-    guard = FitGuard() if args.guarded else None
-
-    def check():
-        if not gate.allows_output():
-            raise SystemExit("Vision disabled")
-        reason = guard.reason() if guard else ("OBS open" if obs_running() else None)
-        if reason:
-            raise SystemExit(reason)
-
-    check()
-    config = json.loads((ROOT/"config.json").read_text())
-    store = Store(ROOT/config["database"],config)
-    days = json.loads((store.path.parent/"recording-days.json").read_text())
-    manifest, audit, report = [json.loads((args.folder/name).read_text()) for name in
-                               ("manifest.json","similarity.json","coat-probe.json")]
-    def verify():
-        check()
-        if snapshot(store,days,"America/Denver") != manifest:
-            raise ValueError("Reviews changed")
-    verify()
-    result = replay(store,manifest,audit,report,check)
-    verify()
-    result.update(timestamp=datetime.now(UTC).isoformat(),
-                  revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
-    save(args.folder/"visibility.json",result)
-    for method,rows in result["methods"].items():
-        print(method, {k:(r["blocked"],r["lost"],r["avoided"]) for k,r in rows.items()})
+    with diagnostic(args.guarded) as check:
+        config = json.loads((ROOT/"config.json").read_text())
+        store = Store(ROOT/config["database"],config)
+        days = json.loads((store.path.parent/"recording-days.json").read_text())
+        manifest, audit, report = [json.loads((args.folder/name).read_text()) for name in
+                                   ("manifest.json","similarity.json","coat-probe.json")]
+        def verify():
+            check()
+            if snapshot(store,days,"America/Denver") != manifest:
+                raise ValueError("Reviews changed")
+        verify()
+        result = replay(store,manifest,audit,report,check)
+        verify()
+        result.update(timestamp=datetime.now(UTC).isoformat(),
+                      revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
+        save(args.folder/"visibility.json",result)
+        for method,rows in result["methods"].items():
+            print(method, {k:(r["blocked"],r["lost"],r["avoided"]) for k,r in rows.items()})
 
 
 if __name__=="__main__":
