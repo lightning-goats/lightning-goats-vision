@@ -7901,5 +7901,17 @@
     "result": "4 position-only hits, 18 gradient hits, 21 combined. At 0.8 the combined fit accepted 17 correct, 25 misplaced and 22 unclear. Extra negatives gave 10 correct, 12 misplaced and 5 unclear. 336 tests passed. Rolling OBS losses zero.",
     "decision": "Keep automatic regions out of identity decisions. All 47 targets had reachable windows. Ranking remains unreliable.",
     "next": "Pair head and rump annotations and check facing direction in shade."
+  },
+  {
+    "id": "m3-head-pair-20261218",
+    "timestamp": "2026-12-18T21:49:51Z",
+    "revision": "59676ec",
+    "title": "Head direction was more reliable than exact location",
+    "status": "Training images only",
+    "recipe": "Run head_pair.py with the guarded M3 unit. Compare local and opposite-half penalties against a second detector fit only on other recording days.",
+    "input": "83 crops in cd1145c7 with 47 marked heads, 60 rumps and 36 profiles. Rump digest 215716624a9b.",
+    "result": "All baseline scores reproduced. 32/36 correct sides and 21/47 head hits. Local penalty lost three hits, opposite-half penalty gained none. Two thermal pauses. Rolling OBS losses zero.",
+    "decision": "Retain the original head rule only for private tests. No broadcast changes.",
+    "next": "Check wider regions for identity using the predicted head side."
   }
 ]
