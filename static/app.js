@@ -1209,6 +1209,21 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showBorderCases(cases) {
+  append("experiment","h4","Changed names after excluding corners");
+  append("experiment","p","Each link opens the original training crop. The saved review stays unchanged.");
+  const list = append("experiment","ul","");
+  for (const item of cases) {
+    const row = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = "/api/crops/" + encodeURIComponent(item.id) + "/image";
+    link.textContent = "Reviewed as " + item.actual;
+    row.append(link, " · Original " + (item.before ?? "unnamed") +
+      " → Corners excluded " + (item.after ?? "unnamed"));
+    list.append(row);
+  }
+}
+
 async function showExperiment() {
   byId("experiment").replaceChildren();
   if (!location.hash.startsWith("#run=")) return;
@@ -1221,6 +1236,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.border_cases?.length) showBorderCases(run.border_cases);
     if (run.merge_cases?.length) showMergeCases(run.merge_cases);
     if (run.motion_cases?.length) showMotionCases(run.motion_cases);
     if (run.identity_cases?.length) showIdentityCases(run.identity_cases);

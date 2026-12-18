@@ -56,3 +56,23 @@ class BorderProbeTests(TestCase):
             np.testing.assert_array_equal(features(rgb),features(corners))
             self.assertFalse(np.allclose(features(rgb),features(center)))
             self.assertAlmostEqual(np.linalg.norm(features(rgb)),1.)
+
+    def test_private_comparison_rechecks_changes_and_matches_by_id(self):
+        from border_review import comparison
+        rows = [dict(id=str(i),label="Nova",day=str(i),session=str(i),split="train") for i in range(4)]
+        def claim(i,label):
+            return dict(id=str(i),actual="Nova",shown=label,days=2)
+        a = dict(version="v",revision="a",calls=[claim(0,"Nova"),claim(1,"Cosmo")])
+        b = dict(version="v",revision="b",timestamp="now",calls=[claim(3,"Newton"),claim(1,"Cosmo")])
+        delta = changes(rows,set("0123"),a["calls"],b["calls"],2)
+        b["results"] = {"trim":{"2":delta}}
+        left,right = comparison(rows,a,b,2)
+        self.assertEqual(left["recognition"]["evaluation_set"],right["recognition"]["evaluation_set"])
+        self.assertEqual(right["recognition"]["failures"][0]["crop_id"],"3")
+        self.assertEqual(len(right["border_cases"]),2)
+        b["calls"][0]["shown"] = "Nova"
+        with self.assertRaises(ValueError):
+            comparison(rows,a,b,2)
+        rows[0]["split"] = "holdout"
+        with self.assertRaises(ValueError):
+            comparison(rows,a,b,2)

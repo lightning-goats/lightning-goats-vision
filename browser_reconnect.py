@@ -209,6 +209,16 @@ def check(folder):
                 wait_for(lambda: js("return !window.testPair.querySelector('img')"),
                          "Closed comparison retained images")
                 print("Compared marked context with a crop-only reference and released both.")
+                if not js("const crop="+json.dumps(crop)+";"+"""
+                    const panel=el("experiment");
+                    panel.replaceChildren();
+                    showBorderCases([{id:crop,actual:"Cosmo",before:null,after:"Dexter"}]);
+                    const ok=panel.textContent.includes("Original unnamed → Corners excluded Dexter") &&
+                      panel.querySelector("a").pathname==="/api/crops/"+crop+"/image";
+                    panel.replaceChildren();
+                    return ok;
+                """):
+                    raise RuntimeError("Paired crop change link missing")
                 from identity_replay import comparison
                 js("showIdentityCases("+json.dumps(comparison())+")")
                 summary = js("""
