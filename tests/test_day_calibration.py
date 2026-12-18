@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from day_calibration import screen
+from day_calibration import screen, diagnostic_margin
 from recognition import NAMES, digest, train
 from reviewed_dataset import FEATURE_VERSION
 
@@ -21,6 +21,16 @@ class DayTest(TestCase):
         self.m = m | {"dataset_version":digest(m)}
         self.audit = dict(dataset_version=digest(m),embedding_digest=digest(self.vectors),
                           final=False,counts={"cross_split":0})
+
+    def test_clean_gain_precedes_f1_and_ties_use_stricter_margin(self):
+        def row(margin, correct, wrong):
+            return dict(margin=margin, correct=5*correct, wrong=5*wrong,
+                        by_name={n:dict(correct=correct,false_claims=wrong) for n in NAMES})
+        support = dict.fromkeys(NAMES,10)
+        rows = [row(.1,1,0), row(.05,9,1), row(.01,9,1)]
+        self.assertEqual(diagnostic_margin(rows,support),.05)
+        rows.append(row(.005,2,0))
+        self.assertEqual(diagnostic_margin(rows,support),.005)
 
     def test_disjoint_days_and_negative_claims(self):
         with patch("day_calibration.train",wraps=train) as fit:

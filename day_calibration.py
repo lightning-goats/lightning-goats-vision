@@ -17,6 +17,24 @@ from vision_control import OverlayGate
 MARGINS = (.10, .075, .05, .035, .025, .015, .01, .005, 0.)
 
 
+def diagnostic_margin(results, support):
+    """Prefer more correct calls with no errors. Otherwise expose the coverage trade-off."""
+    baseline = results[0]
+    clean = [r for r in results if r["wrong"] == 0 and r["correct"] > baseline["correct"]]
+    if clean:
+        return max(clean, key=lambda r:(r["correct"],r["margin"]))["margin"]
+
+    def score(row):
+        terms = []
+        for name in NAMES:
+            item = row["by_name"][name]
+            tp = item["correct"]
+            terms.append(2*tp / (support[name]+tp+item["false_claims"]))
+        return sum(terms)/len(terms), row["margin"]
+
+    return max(results[1:], key=score)["margin"]
+
+
 def screen(manifest, embeddings, audit, check):
     version = digest({k:v for k,v in manifest.items() if k != "dataset_version"})
     if (manifest["dataset_version"] != version or manifest["embedding_revision"] != FEATURE_VERSION
@@ -56,7 +74,8 @@ def screen(manifest, embeddings, audit, check):
                             rejected=len(scores)-len(claims), by_name={
                                 name:dict(correct=correct[name],false_claims=wrong[name]) for name in NAMES}))
     check()
-    return dict(version=version, minimum_similarity=.90, support=dict(support), folds=folds, results=results)
+    return dict(version=version, minimum_similarity=.90, support=dict(support), folds=folds,
+                diagnostic_margin=diagnostic_margin(results, support), results=results)
 
 
 def main():
@@ -81,7 +100,7 @@ def main():
     report.update(revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                   elapsed_s=round(time.monotonic()-start,3))
     save(args.folder/"day-calibration.json",report)
-    print(report["support"], report["elapsed_s"])
+    print(report["support"], report["elapsed_s"], report["diagnostic_margin"])
     for row in report["results"]:
         print(row["margin"],row["correct"],row["wrong"],row["rejected"])
 
