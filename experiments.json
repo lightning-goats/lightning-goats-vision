@@ -7841,5 +7841,29 @@
     "result": "13 correct, one wrong and five unnamed. Nova obscured the intended Newton target. Zero correct Rowan. An optional training-only hint left dataset d3cbecdc unchanged. The backup and cross-split screen passed for 187 training and 34 validation crops. 327 tests passed.",
     "decision": "Do not count visual guesses as verified training labels. Keep the correct original labels and use context for overlap.",
     "next": "Verify the pending suggestion independently. Measure new cross-day performance on reviewed crops only."
+  },
+  {
+    "id": "m3-proposal-identity-20261218",
+    "timestamp": "2026-12-18T21:34:46Z",
+    "revision": "65d8c8b",
+    "title": "Duplicate boxes prevented two correct Newton identifications",
+    "status": "Private validation · before temporal confirmation",
+    "recipe": "Refresh the non-final export, run coat_probe.py and proposal_identity.py with the M3 guards. Keep all saved detector boxes, including duplicates. Count each target at most once.",
+    "input": "cd1145c7 after a stale review stop on d3cbecdc. 187 screened training crops, 29 validation receipts, 36 proposals. Two duplicate boxes and eight receipts with no detections.",
+    "result": "13/33 correct on retained crops, 11/33 on all proposals. Zero wrong or duplicate claims. Two Newton pairs triggered overlap holds. No additional loss at the first tracking step. Rolling OBS losses zero.",
+    "decision": "Report 11/33 as the proposal replay result. Detector misses and sustained tracking remain unmeasured. No public names.",
+    "next": "Investigate nested tile-edge boxes on independent training receipts."
+  },
+  {
+    "id": "m2-nested-20261218",
+    "timestamp": "2026-12-18T21:36:20Z",
+    "revision": "5f03a39",
+    "title": "One isolated tile-edge pair in 100 training receipts",
+    "status": "Read-only training check",
+    "recipe": "Run python3 tile_audit.py --nested. Require the existing clipping rule, one stronger enclosing box and no third overlapping box.",
+    "input": "Selection 7e392b88bc15 with 141 scheduled boxes on 100 training receipts.",
+    "result": "One pair. Both boxes had the same identity review. 331 tests passed.",
+    "decision": "Insufficient evidence to remove overlapping boxes. Preserve current holds.",
+    "next": "Check independent scenes with two animals overlapping at a tile boundary."
   }
 ]
