@@ -16,7 +16,7 @@ from recognition import NAMES, digest, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
 
 
-def describe(png):
+def pixels(png):
     import numpy as np
     from PIL import Image
     with Image.open(BytesIO(png), formats=["PNG"]) as image:
@@ -24,6 +24,19 @@ def describe(png):
         inner = image.crop((w//8,h//8,w-w//8,h-h//8)).convert("RGB")
         rgb = np.asarray(inner.resize((48,48), Image.Resampling.BOX),dtype=float)
         grid = np.asarray(inner.resize((8,8), Image.Resampling.BOX),dtype=float)
+    return rgb, grid
+
+
+def describe(png):
+    rgb,grid = pixels(png)
+    result = coat_features(rgb)
+    import numpy as np
+    flat = np.concatenate([grid,255-grid]).ravel()
+    return dict(grid=flat/np.linalg.norm(flat), **result)
+
+
+def coat_features(rgb):
+    import numpy as np
     light = rgb.mean(axis=2)
     def hist(values, bins):
         counts = np.bincount(values.astype(int).ravel(), minlength=bins)
@@ -46,7 +59,7 @@ def describe(png):
         flat = np.concatenate(values).ravel()
         return flat/np.linalg.norm(flat)
     color, texture = unit(colors), unit(patterns)
-    return dict(grid=unit([grid,255-grid]), color=color, texture=texture,
+    return dict(color=color, texture=texture,
                 combined=unit([color,texture]))
 
 

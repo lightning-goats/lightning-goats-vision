@@ -44,7 +44,7 @@ def spaced(stamps, gap):
     return count
 
 
-def decisions(rows, vectors, marks, detail, check):
+def decisions(rows, vectors, marks, detail, check, *, queries=None):
     import numpy as np
     labels = np.array([s["label"] for s in rows])
     days = np.array([s["day"] for s in rows])
@@ -52,7 +52,10 @@ def decisions(rows, vectors, marks, detail, check):
     times = [datetime.fromisoformat(s["captured_utc"]).timestamp() for s in rows]
     x = np.stack(vectors)
     check()
-    similarities = x @ x.T
+    q = x if queries is None else np.stack(queries)
+    if q.shape!=x.shape or not np.isfinite(q).all() or not np.isfinite(x).all():
+        raise ValueError("Invalid retrieval vectors")
+    similarities = q @ x.T
     similarities[days[:,None] == days[None,:]] = -np.inf
     scores = np.stack([similarities[:,labels==name].max(axis=1,initial=-np.inf)
                        for name in NAMES],axis=1)
