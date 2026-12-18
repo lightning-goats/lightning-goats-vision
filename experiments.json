@@ -7673,5 +7673,41 @@
     "result": "At one supporting day 32 correct and two wrong changed to 30 and three. At two days 19 correct and zero wrong changed to 17 and zero. Service 32.703 s. All 11 changed source images accessible on the LAN.",
     "decision": "Keep the original private descriptor. No change to inference or public output.",
     "next": "Investigate the repeated Cosmo → Nova mistakes on different recording days."
+  },
+  {
+    "id": "m3-reference-groups-20261218",
+    "timestamp": "2026-12-18T20:52:35Z",
+    "revision": "fdc9546",
+    "title": "Do repeated views count as independent support?",
+    "status": "Private training audit · 309 tests passed",
+    "recipe": "Run reference_groups.py --guarded on the screened training export with the M3.md CPU limits. Group same-goat observations with gaps up to 30 minutes and at least 0.75 IoU to both first and prior boxes.",
+    "input": "157 named training crops in 135 view groups plus seven negative or Unknown references. Export 75a5602e.",
+    "result": "Both Cosmo → Nova errors relied on four views in one group spanning 41 minutes. Two groups retained 23 correct and zero incorrect vs 32 correct and two incorrect before. Nine correct Nova names were withheld.",
+    "decision": "Position can withhold support only. Repeated stills cannot establish independent encounters.",
+    "next": "Compare two and three groups on the previously scored validation day."
+  },
+  {
+    "id": "m3-group-validation-interrupted-20261218",
+    "timestamp": "2026-12-18T20:53:37Z",
+    "revision": "8cc993c",
+    "title": "Interrupted group validation attempt",
+    "status": "Failed · no results published",
+    "recipe": "Guarded coat_validation.py --grouped with systemd-run --pipe, 10% CPU quota, 256 MiB memory and a 90 s deadline.",
+    "input": "Screened export 75a5602e and training reference groups.",
+    "result": "Output client exited 143. Worker briefly remained active then exited 120 after 29.719 seconds. Neither a results file nor new comparison rows existed.",
+    "decision": "No scores counted. Output loss prevented diagnosis of the worker exception.",
+    "next": "Retry in the next timer gap with private durable output and verify the worker status."
+  },
+  {
+    "id": "m3-validate-groups-20261218",
+    "timestamp": "2026-12-18T20:56:15Z",
+    "revision": "005e3ba",
+    "title": "Grouping repeated references did not improve validation",
+    "status": "Completed retry · private validation only",
+    "recipe": "After the scheduled camera import, run coat_validation.py --guarded --grouped under the M3.md resource limits with durable logging. Check both reports against the prior cohort.",
+    "input": "Previously scored validation day, 33 named crops and one negative. Evaluation set cad44543f442 and geometry 4bca63f7 unchanged. No holdout inputs.",
+    "result": "Two and three groups both yielded 13 correct, two wrong, 19 unnamed. Precision 86.7% vs 92.9% for two dates with the same coverage. Both kept Dexter → Rowan and Rowan → Nova. The guard logged two thermal pauses. Rolling OBS losses zero.",
+    "decision": "Retain the two-date rule for private comparison only. Training gains did not carry over.",
+    "next": "Gather independent views, especially Cosmo and Rowan. Keep public output disabled."
   }
 ]
