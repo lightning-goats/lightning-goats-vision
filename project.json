@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T21:39:31+00:00",
+  "updated": "2026-12-18T21:43:58+00:00",
   "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",

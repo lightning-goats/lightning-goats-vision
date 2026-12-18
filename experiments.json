@@ -7877,5 +7877,17 @@
     "result": "25/34 Cosmo and 7/23 Rowan correct. One Rowan mistaken for Cosmo, 24 withheld. Five-way retrieval withheld 56 and called one Cosmo Nova. A separate optional Nova hint left the reviewed dataset unchanged.",
     "decision": "Keep guesses separate from verified training data. The two-choice exercise cannot estimate five-goat performance.",
     "next": "Test ear and face cues against all five goats, especially Dexter and Nova."
+  },
+  {
+    "id": "m3-head-regions-20261218",
+    "timestamp": "2026-12-18T21:43:21Z",
+    "revision": "f674a35",
+    "title": "Head and body features improved first choices, especially for Cosmo",
+    "status": "Training only · manual head regions",
+    "recipe": "Use head_region_probe.py under the M3 guard. Exclude all same-day references. Compare whole crops, manually located heads and equal-weight combination.",
+    "input": "Dataset cd1145c7. Region digest 31fc257e16e4. 47 visible heads in 83 crops, all five goats. Closed set.",
+    "result": "24, 28 and 33 correct first choices respectively. Cosmo improved from 1 to 8 of 12. With three receipts and margin above 0.02 the combined method got 13 right, one wrong, 33 withheld. Newton in shade matched Dexter behind mesh. Two runs agreed. 334 tests passed.",
+    "decision": "Keep the baseline. Manual localization and the wrong Dexter claim prevent promotion. OBS showed no losses in the rolling samples.",
+    "next": "Measure automatic head localization across days and include obscured heads as negatives."
   }
 ]
