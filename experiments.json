@@ -6242,5 +6242,17 @@
     "result": "Three hour-separated supports left 15 correct and zero wrong. Two supporting dates left 19 correct, all Newton or Nova, and zero wrong. Pale details retained both errors and removed three correct Nova names.",
     "decision": "Discard the pale-detail veto. Freeze the original and two-date rules for a paired validation diagnostic. Sparse training support prevents any release claim.",
     "next": "Check the same validation crop IDs, wrong names, coverage and leave-one-goat-out rejection on all five goats."
+  },
+  {
+    "id": "m3-validate-75a5602e",
+    "timestamp": "2026-12-18T19:42:39Z",
+    "revision": "7848bdc",
+    "title": "Does a second supporting day improve validation precision?",
+    "status": "Independent-day comparison · below release targets",
+    "recipe": "Run guarded coat_validation.py on 75a5602e. Use the two validation reports in Compare recognition runs. See M3.md for frozen rules.",
+    "input": "Same 33 named validation crops and one negative for both variants. Three matches required, from at least one or two training days.",
+    "result": "Two days prevented Rowan → Nova and kept 13 correct. Dexter → Rowan remained. Precision 13/14. Coverage 13/33. Both omission challenges rejected 29/33. Matched OBS windows recorded zero misses, skips and drops. Throttle intervals rose from 6/12 to 11/12.",
+    "decision": "Keep public labels disabled. One validation day, no ambiguous Unknown, zero correct Cosmo or Rowan, and persistent false naming.",
+    "next": "Examine end-on views and background sensitivity in training. Seek more independent recording days."
   }
 ]
