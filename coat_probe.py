@@ -100,7 +100,12 @@ def review_cases(samples, guesses, margins, eligible, similarities):
     return result
 
 
-def publish_comparison(store, report):
+def publish_comparison(store, report, *, method_id="coat"):
+    label,recipe = {
+        "coat": ("","coat_probe.py on the screened export, combined color and texture"),
+        "backbone": ("Frozen detector · ","backbone_probe.py on the screened export, stages 4, 6 and 8"),
+        "fusion": ("Coat + detector · ","backbone_probe.py --fuse on the screened export, equal weights"),
+    }[method_id]
     method = report["scores"]["combined"]
     records = []
     for k,title in (("0","Nearest example"),("3","Three matching receipts")):
@@ -110,10 +115,10 @@ def publish_comparison(store, report):
         if (row["margin"] != .02 or row["correct"] != sum(r["correct"] for r in metrics["per_goat"].values())
                 or row["wrong"] != sum(r["named"]-r["correct"] for r in metrics["per_goat"].values())):
             raise ValueError("Review counts differ from retrieval trial")
-        key = "coat-" + digest([report["version"],report["revision"],k,metrics])[:20]
-        record = dict(id=key,title="Training days · "+title+" · margin 0.02 · "+report["version"][:8],
+        key = method_id + "-" + digest([report["version"],report["revision"],k,metrics])[:20]
+        record = dict(id=key,title="Training days · "+label+title+" · margin 0.02 · "+report["version"][:8],
             status="Training diagnostic",timestamp=report["timestamp"],revision=report["revision"],
-            recipe="coat_probe.py on the screened export, combined color and texture, margin 0.02",
+            recipe=recipe+", margin 0.02",
             input="Training crops only · "+report["version"][:8],
             result=f'{row["correct"]} correct, {row["wrong"]} wrong, {row["abstained"]} abstained',
             decision="Private comparison only. No validation or final evaluation.",

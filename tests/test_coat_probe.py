@@ -47,6 +47,11 @@ class CoatTest(TestCase):
             publish_comparison(store,report)
             publish_comparison(store,report)
             self.assertEqual(len(store.experiments()),before+2)
+            for method in ("backbone","fusion"):
+                publish_comparison(store,report,method_id=method)
+                runs = [r for r in store.experiments() if r["id"].startswith(method+"-") and r["revision"]=="test"]
+                self.assertEqual(len(runs),2)
+                self.assertTrue(all("backbone_probe.py" in r["recipe"] for r in runs))
             scores["combined"]["trials"][3]["wrong"] += 1
             with self.assertRaises(ValueError):
                 publish_comparison(store,report)
