@@ -6314,5 +6314,53 @@
     "result": "Dexter had more mid-grey pixels in four pairs. Rowan had more pale lower pixels in five, two tied. In the clear December 16 pair Dexter had 82% mid-grey vs 54% for Rowan, whose white foot was visible. All 265 tests passed.",
     "decision": "Keep operator cues in the review guide. Occlusion and distance make simple pixel counts and box sizes unreliable for naming.",
     "next": "Measure torso and lower-leg visibility separately before testing any automatic rule."
+  },
+  {
+    "id": "m3-localized-traits-75a5602e",
+    "timestamp": "2026-12-18T20:02:50Z",
+    "revision": "fc22709",
+    "title": "Can we isolate the torso and white foot?",
+    "status": "Training diagnostic · no promotion",
+    "recipe": "Run localized_traits.py under the M3.md guarded service on 75a5602e. See private localized-traits.json.",
+    "input": "37 reviewed training crops with manual regions on 75a5602e.",
+    "result": "28 torso patches, nine foot regions. One visible Dexter foot and no shared foot pair. Dexter had higher torso texture in four of five shared views.",
+    "decision": "Leave missing parts unknown. No foot rule.",
+    "next": "Check apparent size and automatic crop selection."
+  },
+  {
+    "id": "m3-coat-scale-75a5602e",
+    "timestamp": "2026-12-18T20:04:04Z",
+    "revision": "e91cee6",
+    "title": "Does coat texture survive size controls?",
+    "status": "Training diagnostic · no promotion",
+    "recipe": "Run coat_scale.py under the M3.md guarded service on 75a5602e. See private coat-scale.json.",
+    "input": "28 visible torsos and all 37 automatic centers.",
+    "result": "At similar box and patch areas, native torso texture ranked Dexter higher in 19/21 pairings, center texture in 15/21. Images are reused.",
+    "decision": "Manual selection limits generalization.",
+    "next": "Test automatic masking against the same comparisons."
+  },
+  {
+    "id": "m3-coat-mask-75a5602e",
+    "timestamp": "2026-12-18T20:05:21Z",
+    "revision": "a6bbc39",
+    "title": "Can a neutral coat mask replace manual patches?",
+    "status": "Training diagnostic · no promotion",
+    "recipe": "Run coat_mask.py under the M3.md guarded service on 75a5602e. See private coat-mask.json.",
+    "input": "12 Dexter and 10 Rowan on Dec 15, four and ten on Dec 16. No paired comparison on Dec 18.",
+    "result": "20/21 ordered on the selected size comparisons. Across all pairs, 72/120 on Dec 15 and 40/40 on Dec 16. A smaller box alone gave 77/120 and 35/40.",
+    "decision": "Texture is sensitive to view selection. Keep it out of public naming.",
+    "next": "Check interference from mesh."
+  },
+  {
+    "id": "m3-fence-probe-75a5602e",
+    "timestamp": "2026-12-18T20:06:30Z",
+    "revision": "82e8ec3",
+    "title": "Can we reject obscured coat views automatically?",
+    "status": "Training diagnostic · no promotion",
+    "recipe": "Run fence_probe.py under the M3.md guarded service on 75a5602e. See private fence-probe.json.",
+    "input": "Nine missing and 28 visible torso patches. Same training queries as the mask audit.",
+    "result": "Periodic edges flagged two obscured and zero visible. A 64 px minimum side rejected six obscured and three visible, losing 76/160 pairings. All 274 tests passed.",
+    "decision": "Keep both filters experimental. No model or stream changes.",
+    "next": "Collect independent mesh and clear examples. Check texture against training-day identity errors."
   }
 ]
