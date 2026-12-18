@@ -93,7 +93,11 @@ If you can’t tell, choose Unknown or defer the crop for another look.</p>
 <div id="scene-guides" hidden>
 <p>Dashed pink outlines show named crops outside the saved boxes. Overlapping outlines may show the same goat. Inspect the image and draw one box per visible goat. Check the crop labels if the scene is already correct.</p>
 <div class="actions" id="guide-links"></div></div>
-<canvas id="still-canvas" aria-label="Drag to select an animal from the saved camera image" hidden></canvas>
+<label>Still size <select id="still-zoom" disabled>
+<option value="1">Fit image</option><option value="2">2×</option><option value="3">3×</option>
+</select></label>
+<div id="still-window" tabindex="0" role="region" aria-label="Saved image. Use arrow keys to scroll when enlarged.">
+<canvas id="still-canvas" aria-label="Drag to select an animal from the saved camera image" hidden></canvas></div>
 <fieldset id="still-conditions"><legend>Conditions in this crop (optional)</legend></fieldset>
 <div class="actions"><button id="still-add" disabled>Open crop for review</button>
 <button id="still-reset" disabled>Clear selection</button></div>

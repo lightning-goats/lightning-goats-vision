@@ -72,7 +72,9 @@ details { margin-top:12px; }
 #still-browser { margin:0; }
 #still-browser summary { font-size:1.2rem; font-weight:600; }
 #still-choice { flex:1 1 270px; }
-#still-canvas { width:100%; margin:auto; touch-action:none; cursor:crosshair; }
+#still-window { overflow:auto; margin-top:8px; }
+#still-window.enlarged { max-height:65vh; }
+#still-canvas { width:100%; max-width:none; margin:auto; touch-action:none; cursor:crosshair; }
 #still-conditions { margin:16px 0; padding:10px; border:1px solid #587163; border-radius:8px; display:flex; flex-wrap:wrap; gap:8px 16px; }
 #still-message { color:#eed8a7; }
 #duplicate-alert, #conflicts { color:#ffdf95; }

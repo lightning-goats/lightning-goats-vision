@@ -8,6 +8,22 @@
   const message = byId("still-message");
   const canvas = byId("still-canvas");
   const ctx = canvas.getContext("2d");
+  const viewport = byId("still-window");
+  const zoom = byId("still-zoom");
+
+  // Enlarge only the display. Box coordinates always refer to the entire bitmap.
+  function magnify(scale, x = .5, y = .5) {
+    zoom.value = String(scale);
+    viewport.classList.toggle("enlarged", scale > 1);
+    canvas.style.width = (scale * 100) + "%";
+    viewport.scrollLeft = x * canvas.clientWidth - viewport.clientWidth / 2;
+    viewport.scrollTop = y * canvas.clientHeight - viewport.clientHeight / 2;
+  }
+  zoom.onchange = () => {
+    const x = (viewport.scrollLeft + viewport.clientWidth/2) / canvas.clientWidth;
+    const y = (viewport.scrollTop + viewport.clientHeight/2) / canvas.clientHeight;
+    magnify(Number(zoom.value), x, y);
+  };
   const conditions = byId("still-conditions");
   let previous = 0;
   let next = 0;
@@ -36,6 +52,7 @@
 
   function buttons() {
     const locked = busy || !scene || !source || !!drag;
+    zoom.disabled = busy || !source || !!drag;
     const batch = filter.value === "drafts";
     const issues = errors();
     byId("error-guide").hidden = !issues;
@@ -50,7 +67,18 @@
       inspect.textContent = "Inspect crop " + (i+1);
       inspect.disabled = locked || dirty || !!box || saving || loadingQueue;
       inspect.onclick = () => openForReview(guide.id);
-      links.append(inspect);
+      const focus = document.createElement("button");
+      focus.textContent = "Zoom to outline " + (i+1);
+      focus.disabled = locked;
+      focus.onclick = () => {
+        const [x,y,r,b] = guide.box;
+        const [w,h] = scene.frame_size;
+        const height = viewport.clientWidth * canvas.height / canvas.width;
+        const scale = [3,2].find(n => n*(r-x)/w <= .92 && n*height*(b-y)/h <= innerHeight*.6);
+        magnify(scale || 1, (x+r)/(2*w), (y+b)/(2*h));
+        viewport.focus({preventScroll:true});
+      };
+      links.append(inspect, focus);
     }
     byId("draft-tools").hidden = !batch;
     byId("scene-suggestion").hidden = batch || !scene?.draft || dirty;
@@ -180,6 +208,7 @@
     if (busy) return;
     busy = true;
     canvas.hidden = true;
+    magnify(1);
     source = scene = undefined;
     dirty = false;
     reset();

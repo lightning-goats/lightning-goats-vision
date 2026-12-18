@@ -80,7 +80,12 @@ def check(folder):
                 raise RuntimeError("Skipped scene leaked into export")
             js("""
               el('draft-load').click();
+              const zoom=el('still-zoom');
+              zoom.value='2';
+              zoom.dispatchEvent(new Event('change'));
               const c=el('still-canvas'), r=c.getBoundingClientRect();
+              if (el('still-window').scrollLeft < 1 || r.width < 1.9*el('still-window').clientWidth)
+                throw Error("Zoom failed");
               c.setPointerCapture=()=>{};
               for (const [type,d] of [['pointerdown',.25],['pointerup',.75]])
                 c.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:r.x+d*r.width,clientY:r.y+d*r.height}));
@@ -274,7 +279,7 @@ def check(folder):
             wait_for(lambda:js("return el('still-message').textContent.includes('No unreviewed validation')"),
                      "Saved validation scene remained in queue")
             print("Validation review exported separately and left the queue.")
-            pending = review_image(store,last,{"box":[2000,1000,5800,7800]})["id"]
+            pending = review_image(store,last,{"box":[3500,3200,4500,4200]})["id"]
             request(base+"/url","POST",{"url":app+"/#priority"})
             wait_for(lambda:js(f"""return el('queue-filter').value==='priority' &&
                 el('queue-split').value==='train' && el('queue-item').value==='{pending}' &&
@@ -299,6 +304,24 @@ def check(folder):
             if js("return el('still-choice').value")!=last or store.crops.review(pending)["revision"]!=2:
                 raise RuntimeError("Omission warning changed the selection or crop")
             print("Conflicting draft stayed open after save with the named crop outlined.")
+            js("""
+              const port=el('still-window'), c=el('still-canvas');
+              if (el('still-zoom').value!=='1') throw Error('Previous zoom carried over');
+              el('guide-links').lastChild.click();
+              if (document.activeElement!==port || el('still-zoom').value!=='3')
+                throw Error('Outline button did not magnify the still');
+              const center=c.clientWidth*.4-port.scrollLeft;
+              if (Math.abs(center-port.clientWidth/2)>2) throw Error('Outline not centered');
+              const zoom=el('still-zoom');
+              zoom.value='3';
+              zoom.dispatchEvent(new Event('change'));
+              if (port.scrollLeft<1 || c.clientWidth<2.9*port.clientWidth) throw Error('No zoom');
+              zoom.value='1';
+              zoom.dispatchEvent(new Event('change'));
+              if (port.scrollLeft || port.scrollTop || c.clientWidth!==port.clientWidth)
+                throw Error('Failed to restore full still');
+            """)
+            print("Zoomed correction exported in source coordinates. Fit restored the complete still.")
         finally:
             request(base,"DELETE")
 
