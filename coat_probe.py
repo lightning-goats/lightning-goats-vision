@@ -125,7 +125,7 @@ def publish_comparison(store, report):
         db.executemany("INSERT OR IGNORE INTO experiments VALUES (?,?)",records)
 
 
-def evaluate(samples, vectors, check):
+def evaluate(samples, vectors, check, *, claims=None):
     import numpy as np
     if len(samples) != len(vectors) or not samples or any(s["split"]!="train" for s in samples):
         raise ValueError("Expected matching training inputs")
@@ -153,10 +153,14 @@ def evaluate(samples, vectors, check):
         agreements = {}
         reviews = {}
         if key == "combined":
+            if claims is not None:
+                claims["0"] = np.where(margins>.02, guesses, "Abstain").tolist()
             reviews["0"] = review_cases(samples,guesses,margins,np.ones(len(samples),bool),similarities)
         for k in (1,3,5):
             eligible = consensus(similarities,labels,sessions,guesses,k)
             if key == "combined" and k == 3:
+                if claims is not None:
+                    claims["3"] = np.where(eligible & (margins>.02), guesses, "Abstain").tolist()
                 reviews["3"] = review_cases(samples,guesses,margins,eligible,similarities)
             agreements[str(k)] = trials(labels,guesses,margins,eligible)
         reports[key] = dict(trials=trials(labels,guesses,margins,True), agreement=agreements, reviews=reviews,
@@ -164,7 +168,7 @@ def evaluate(samples, vectors, check):
     return reports
 
 
-def probe(store, manifest, audit, check):
+def probe(store, manifest, audit, check, *, claims=None):
     if (audit["dataset_version"]!=manifest["dataset_version"] or audit["final"] is not False
             or audit["counts"]["cross_split"] or manifest["embedding_revision"]!=FEATURE_VERSION):
         raise ValueError("Invalid split audit")
@@ -180,7 +184,7 @@ def probe(store, manifest, audit, check):
             raise ValueError("Crop changed")
         vectors.append(describe(raw))
     return dict(version=manifest["dataset_version"], support=dict(Counter(s["label"] for s in samples)),
-                days=len(set(s["day"] for s in samples)), scores=evaluate(samples,vectors,check))
+                days=len(set(s["day"] for s in samples)), scores=evaluate(samples,vectors,check,claims=claims))
 
 
 def main():
