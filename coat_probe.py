@@ -51,10 +51,35 @@ def describe(png):
                 combined=unit([color,texture]))
 
 
+def consensus(similarities, labels, sessions, guesses, k):
+    """Require k different receipts ahead of the nearest contrary example."""
+    import numpy as np
+    votes = []
+    for scores, name in zip(similarities,guesses,strict=True):
+        contrary = scores[labels != name].max(initial=-np.inf)
+        support = (labels == name) & (scores > contrary) & np.isfinite(scores)
+        votes.append(len(set(sessions[support])) >= k)
+    return np.asarray(votes)
+
+
+def trials(labels, guesses, margins, eligible):
+    results = []
+    for threshold in (0,.005,.01,.02,.04,.08):
+        claimed = eligible & (margins > threshold)
+        correct = claimed & (guesses == labels)
+        results.append(dict(margin=threshold, correct=int(correct.sum()),
+            wrong=int(claimed.sum()-correct.sum()), abstained=int((~claimed).sum()),
+            per_goat={name:dict(correct=int((correct & (labels==name)).sum()),
+                                false_claims=int((claimed & ~correct & (guesses==name)).sum()))
+                      for name in NAMES}))
+    return results
+
+
 def evaluate(samples, vectors, check):
     import numpy as np
     if len(samples) != len(vectors) or not samples or any(s["split"]!="train" for s in samples):
         raise ValueError("Expected matching training inputs")
+    sessions = np.array([s["session"] for s in samples])
     labels = np.array([s["label"] for s in samples])
     days = np.array([s["day"] for s in samples])
     if len(set(days)) < 2:
@@ -75,16 +100,12 @@ def evaluate(samples, vectors, check):
         order = scores.argsort(axis=1)
         margins = np.diff(np.sort(scores,axis=1)[:,-2:],axis=1).ravel()
         guesses = np.array(NAMES)[order[:,-1]]
-        trials = []
-        for threshold in (0,.005,.01,.02,.04,.08):
-            claimed = margins > threshold
-            correct = claimed & (guesses == labels)
-            trials.append(dict(margin=threshold, correct=int(correct.sum()),
-                wrong=int(claimed.sum()-correct.sum()), abstained=int((~claimed).sum()),
-                per_goat={name:dict(correct=int((correct & (labels==name)).sum()),
-                                    false_claims=int((claimed & ~correct & (guesses==name)).sum()))
-                          for name in NAMES}))
-        reports[key] = dict(trials=trials, feature_sha256=sha256(x.tobytes()).hexdigest())
+        agreements = {}
+        for k in (1,3,5):
+            eligible = consensus(similarities,labels,sessions,guesses,k)
+            agreements[str(k)] = trials(labels,guesses,margins,eligible)
+        reports[key] = dict(trials=trials(labels,guesses,margins,True), agreement=agreements,
+                            feature_sha256=sha256(x.tobytes()).hexdigest())
     return reports
 
 

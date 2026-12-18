@@ -3,12 +3,26 @@ from io import BytesIO
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock
 
-from coat_probe import describe, evaluate
+from coat_probe import consensus, describe, evaluate
 from recognition import NAMES
 
 
 @skipUnless(find_spec("numpy") and find_spec("PIL"),"Requires numerical image libraries")
 class CoatTest(TestCase):
+    def test_agreement_uses_unique_receipts_and_negative_veto(self):
+        import numpy as np
+        scores = np.array([[.9,.8,.7,.6,.5,-np.inf]])
+        labels = np.array(["Nova"]*3 + ["Unknown","Newton","Nova"])
+        sessions = np.array(list("aabcde"))
+        def check(k):
+            return consensus(scores,labels,sessions,["Nova"],k)[0]
+        self.assertTrue(check(2))
+        self.assertFalse(check(3))
+        scores[0,3] = .7
+        self.assertFalse(check(2))
+        scores[0,3] = .91
+        self.assertFalse(check(1))
+
     def test_mirror_and_normalization(self):
         import numpy as np
         from PIL import Image
@@ -25,7 +39,7 @@ class CoatTest(TestCase):
 
     def test_excludes_same_day_and_counts_false_claims(self):
         import numpy as np
-        rows = [dict(day=d,split="train",label=n) for d in (1,2) for n in NAMES]
+        rows = [dict(day=d,session=str(d),split="train",label=n) for d in (1,2) for n in NAMES]
         vectors = [dict(grid=np.eye(5)[(i+d)%5]) for d in (0,1) for i in range(5)]
         result = evaluate(rows,vectors,Mock())["grid"]["trials"][0]
         self.assertEqual((result["correct"],result["wrong"]), (0,10))
