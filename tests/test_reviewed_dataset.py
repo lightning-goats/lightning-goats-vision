@@ -57,6 +57,32 @@ class ReviewedDatasetTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "identity"):
                 jobs.execute(key, "fixture", guarded=True)
 
+    @patch("reviewed_dataset.features", side_effect=fixture_features)
+    def test_guarded_export_digest(self, _):
+        from training_jobs import exported_features
+        from reviewed_dataset import save
+        import json
+        self.add(4,1,"Nova")
+        self.add(5,2,"Cosmo")
+        self.add(6,3,"Newton")
+        manifest = snapshot(self.store, self.days, self.timezone)
+        folder = self.store.path.parent
+        save(folder/"manifest.json", manifest)
+        report = folder/"similarity.json"
+        vectors = extract(self.store, manifest, audit_path=report)
+        save(folder/"embeddings.json", vectors)
+        def read():
+            return exported_features(folder, manifest, folder/"audit.json", lambda: None)
+        self.assertEqual(read(), vectors)
+        self.assertEqual(len(vectors), 2)
+        save(folder/"embeddings.json", {})
+        with self.assertRaisesRegex(ValueError, "features changed"):
+            read()
+        save(folder/"embeddings.json", vectors)
+        save(report, json.loads(report.read_text()) | {"final":True})
+        with self.assertRaisesRegex(ValueError, "Invalid export"):
+            read()
+
     def test_versioned_membership_across_edits_and_restart(self):
         self.add(1, 1, "Cosmo", source="synthetic")
         self.add(4, 1, "Defer")

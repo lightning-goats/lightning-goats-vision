@@ -129,7 +129,8 @@ def extract(store, manifest, final=False, checkpoint=None, audit_path=None):
         audit.add(sample, fingerprint, checkpoint)
         embeddings[sample["id"]] = None if sample["id"] in audit.repeated else vector
     if audit_path is not None:
-        save(audit_path, audit.report() | {"dataset_version":manifest["dataset_version"], "final":final})
+        save(audit_path, audit.report() | {"dataset_version":manifest["dataset_version"], "final":final,
+                                           "embedding_digest":digest(embeddings)})
     if audit.counts["cross_split"]:
         raise ValueError("Possible repeated crops across splits. Inspect the local similarity report")
     return embeddings

@@ -12,13 +12,32 @@ from uuid import uuid4
 from dashboard import ROOT, Store, utc_now
 from host_pressure import obs_running
 from fit_guard import FitGuard
-from recognition import NAMES, run, split_membership
+from recognition import NAMES, digest, run, split_membership
 from reviewed_dataset import extract, save, snapshot
 from vision_control import collection_allowed
 
 
 class Interrupted(Exception):
     pass
+
+
+def exported_features(folder, manifest, audit_path, checkpoint):
+    """Use a matching, screened non-final export with a verified digest."""
+    if not (folder/"similarity.json").exists() or not (folder/"embeddings.json").exists():
+        return None
+    audit = json.loads((folder/"similarity.json").read_text())
+    if "embedding_digest" not in audit:
+        return None
+    if (audit["dataset_version"] != manifest["dataset_version"] or audit["final"] is not False
+            or audit["counts"]["cross_split"] != 0 or
+            json.loads((folder/"manifest.json").read_text()) != manifest):
+        raise ValueError("Invalid export audit")
+    embeddings = json.loads((folder/"embeddings.json").read_text())
+    if digest(embeddings) != audit["embedding_digest"]:
+        raise ValueError("Exported features changed")
+    checkpoint()
+    save(audit_path, audit)
+    return embeddings
 
 
 class Jobs:
@@ -152,8 +171,14 @@ class Jobs:
                         job["model"] = result["model"]
                         job["validation"] = result["validation"]
                         return self.update(job,"completed")
-                features = extract(self.store, manifest, checkpoint=checkpoint,
-                                   audit_path=self.root / "similarity" / (key+".json"))
+                audit_path = self.root / "similarity" / (key+".json")
+                features = None
+                if guarded:
+                    folder = self.root.parent / "datasets" / manifest["dataset_version"]
+                    features = exported_features(folder, manifest, audit_path, checkpoint)
+                job["reused_export"] = features is not None
+                if features is None:
+                    features = extract(self.store, manifest, checkpoint=checkpoint, audit_path=audit_path)
                 checkpoint()
                 result = run(manifest, features, job["config"], revision, final=False, checkpoint=checkpoint)
                 verify()
