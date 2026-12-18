@@ -28,6 +28,14 @@ CREATE TABLE IF NOT EXISTS crop_events (
     crop_id TEXT NOT NULL, revision INTEGER NOT NULL, label TEXT, updated TEXT NOT NULL,
     PRIMARY KEY (crop_id, revision)
 );
+CREATE TABLE IF NOT EXISTS visual_suggestions (
+    crop_id TEXT PRIMARY KEY REFERENCES crops(id) ON DELETE CASCADE,
+    name TEXT NOT NULL, cue TEXT NOT NULL, updated TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS remove_visual_suggestion AFTER DELETE ON crops
+BEGIN
+    DELETE FROM visual_suggestions WHERE crop_id=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS crop_context (
     crop_id TEXT PRIMARY KEY REFERENCES crops(id), image BLOB NOT NULL
 );
@@ -411,6 +419,20 @@ class CropQueue:
                 " ORDER BY json_extract(provenance, '$.source'), label IS NOT NULL, rowid LIMIT 50 OFFSET ?",
                 [*values, offset])]
 
+    def suggest(self, crop_id, name, cue):
+        """Local assistant notes only. Never update label events or the dataset."""
+        from recognition import NAMES
+        if name not in NAMES or not isinstance(cue,str) or not 1<=len(cue.strip())<=240:
+            raise ValueError("Expected a name and short visual cue")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT id, provenance FROM crops WHERE id=? AND revision=0 AND label IS NULL",
+                             (crop_id,)).fetchone()
+            if not row or recording_role(review_fields(row),assignments(db))[0]!="train":
+                raise ValueError("Need a fresh training crop")
+            db.execute("INSERT OR REPLACE INTO visual_suggestions VALUES (?,?,?,?)",
+                       (crop_id,name,cue.strip(),datetime.now(UTC).isoformat()))
+
     def review(self, crop_id):
         with self.connect() as db:
             db.execute("BEGIN")
@@ -429,6 +451,11 @@ class CropQueue:
                 options = self.frame_choices(db,crop_id)
                 item["confirmed_pair"] = next((p for p in options if p["chosen"] and crop_id in p["ids"]),None)
             role,day = recording_role(item,assignments(db))
+            if role=="train" and item["revision"]==0 and item["label"] is None:
+                hint = db.execute("SELECT name,cue,updated FROM visual_suggestions WHERE crop_id=?",
+                                  (crop_id,)).fetchone()
+                if hint:
+                    item["visual_suggestion"] = dict(hint)
             return item | {"history": history, "split": role, "recording_day": day}
 
     def image(self, crop_id, *, context=False):

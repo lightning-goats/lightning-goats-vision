@@ -103,6 +103,11 @@ let segmentRequest = 0;
 let thumbnailsReady = false;
 
 function controls() {
+  const hint = review?.visual_suggestion;
+  const panel = byId("visual-suggestion");
+  panel.hidden = !hint || !imageReady || disconnected || loadingQueue || saving;
+  if (panel.hidden) panel.open = false;
+  byId("suggestion-cue").textContent = panel.hidden ? "" : hint.name + " · " + hint.cue;
   const busy = saving || loadingQueue;
   const canEdit = !busy && !disconnected && review && imageReady;
   for (const id of filters) byId(id).disabled = busy;

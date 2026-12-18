@@ -62,6 +62,39 @@ class StillArchiveTest(TestCase):
         self.assertIsNotNone(self.store.crops.image(saved["id"], context=True))
         self.assertEqual(len(self.store.crops.page()), 1)
 
+    def test_assistant_suggestion_never_labels_or_survives_a_review(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        key = review_image(self.store,self.path.name,self.selection,proposed=True)["id"]
+        queue = self.store.crops
+        before = queue.export()
+        with self.assertRaises(ValueError):
+            queue.suggest(key,"Nova","White ears")
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"train"},zone,sha256(self.data).hexdigest(),self.now.isoformat())
+        queue.suggest(key,"Nova","White ears")
+        self.assertEqual(queue.review(key)["visual_suggestion"]["name"],"Nova")
+        self.assertIsNone(queue.review(key)["label"])
+        self.assertEqual(queue.export(),before)
+        for split in ("validation","holdout"):
+            with self.store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split=?",(split,))
+            self.assertNotIn("visual_suggestion",queue.review(key))
+            with self.assertRaises(ValueError):
+                queue.suggest(key,"Cosmo","Dark coat")
+        with self.store.connect() as db:
+            db.execute("UPDATE dataset_roles SET split='train'")
+        queue.edit(key,"Rowan",0,self.now.isoformat())
+        self.assertNotIn("visual_suggestion",queue.review(key))
+        self.assertEqual(queue.export()["samples"][0]["label"],"Rowan")
+        with self.assertRaises(ValueError):
+            queue.suggest(key,"Nova","White ears")
+        queue.edit(key,None,1,self.now.isoformat(),undo=True)
+        self.assertNotIn("visual_suggestion",queue.review(key))
+
     def test_visual_proposal_is_expirable_and_has_no_identity(self):
         result = review_image(self.store, self.path.name, self.selection, proposed=True)
         entry = self.store.crops.review(result["id"])

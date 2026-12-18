@@ -280,16 +280,24 @@ def check(folder):
                      "Saved validation scene remained in queue")
             print("Validation review exported separately and left the queue.")
             pending = review_image(store,last,{"box":[3500,3200,4500,4200]})["id"]
+            store.crops.suggest(pending,"Nova","White ears")
             request(base+"/url","POST",{"url":app+"/#priority"})
             wait_for(lambda:js(f"""return el('queue-filter').value==='priority' &&
                 el('queue-split').value==='train' && el('queue-item').value==='{pending}' &&
                 el('queue-item').textContent.includes('stills reviewed that day') &&
                 !el('priority-refresh').disabled && !el('priority-refresh').hidden"""),
                 "Training priority link did not open the expected crop")
+            wait_for(lambda:js("return !el('visual-suggestion').hidden && !el('visual-suggestion').open"),
+                     "Assistant hint missing or automatically revealed")
+            js("el('visual-suggestion').open=true")
+            if not js("return el('suggestion-cue').textContent.includes('Nova')") or store.crops.review(pending)["label"]:
+                raise RuntimeError("Hint missing or changed the review")
             store.crops.edit(pending,"Unknown",0,datetime.now(UTC).isoformat())
             js("el('priority-refresh').click()")
             wait_for(lambda:js("return !el('priority-refresh').disabled && !el('queue-item').length"),
                      "Training refresh left reviewed crops in the queue")
+            if not js("return el('visual-suggestion').hidden && !el('suggestion-cue').textContent"):
+                raise RuntimeError("Hint remained after review")
             print("Priority link opened training only. Refresh removed the externally reviewed crop.")
             store.crops.edit(pending,"Newton",1,datetime.now(UTC).isoformat())
             key = store.crops.review(pending)["provenance"]["session"]
