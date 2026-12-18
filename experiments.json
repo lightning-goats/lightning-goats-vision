@@ -7733,5 +7733,17 @@
     "result": "All variants matched 13/26 overall and 4/7 lower, with one unmatched prediction and one possible merge. At 0.20 the brightened supplement added one unmatched prediction and no hits. OBS reported zero losses over 62.7 s.",
     "decision": "No extra live inference. The draft improvement did not recur in this sample.",
     "next": "Review independent training days and retain the current detector for comparison."
+  },
+  {
+    "id": "m2-zoom-omission-20261218",
+    "timestamp": "2026-12-18T21:07:02Z",
+    "revision": "9ed000d",
+    "title": "Saved drafts now show missing-goat warnings immediately",
+    "status": "Verified · disposable Firefox and LAN readback",
+    "recipe": "Run the still tests and browser_drafts.py on an isolated database. Save a zoomed correction, reload, then save a draft that excludes a named crop.",
+    "input": "Synthetic scenes and labels. Read-only LAN check of queue counts after dashboard restart.",
+    "result": "Reproduced missing guides on save before the fix. Firefox kept a conflicting draft open, centered the outline at 3× and restored the full frame. A correction at 2× exported exact coordinates twice. 313 tests passed. LAN showed 12 drafts, one flagged scene with two guides and five hourly validation samples.",
+    "decision": "Preserve operator control over all corrections. Overlapping guides may represent one animal. No live labels changed.",
+    "next": "Review the flagged scene before its seven-day browser deadline. Gather complete validation reviews independently."
   }
 ]
