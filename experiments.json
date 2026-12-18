@@ -7745,5 +7745,29 @@
     "result": "Reproduced missing guides on save before the fix. Firefox kept a conflicting draft open, centered the outline at 3× and restored the full frame. A correction at 2× exported exact coordinates twice. 313 tests passed. LAN showed 12 drafts, one flagged scene with two guides and five hourly validation samples.",
     "decision": "Preserve operator control over all corrections. Overlapping guides may represent one animal. No live labels changed.",
     "next": "Review the flagged scene before its seven-day browser deadline. Gather complete validation reviews independently."
+  },
+  {
+    "id": "m2-head-budget-20261218",
+    "timestamp": "2026-12-18T21:08:23Z",
+    "revision": "63c5954",
+    "title": "Detector optimizer completed a guarded synthetic rehearsal during OBS",
+    "status": "Synthetic features · numeric stage only",
+    "recipe": "Run head_budget.py as described in M2.md. NumPy 2.5.5 with single-thread BLAS and OpenMP. Fixed seed 1729. CPU quota 10%, 256 MiB.",
+    "input": "20 synthetic scenes, 128 features, 320 positive and 960 negative rows at each of three levels. Zero initial weights. No images or inference.",
+    "result": "160 Adam steps per level. All three synthetic signals recovered. 7.802 s inside the timed section including guard waits. Longest interval between numeric checks 194.6 ms. OBS reported 0/1866 losses per counter.",
+    "decision": "The numeric stage fits this guarded window. No real detector training, model change or paired thermal measurement.",
+    "next": "Check the number of eligible rows and sampled memory on reviewed training images."
+  },
+  {
+    "id": "m2-head-sample-20261218",
+    "timestamp": "2026-12-18T21:09:29Z",
+    "revision": "6a68bbb",
+    "title": "Two detector scales supplied positive examples",
+    "status": "Private CUDA sampling only · no model fit",
+    "recipe": "Run head_sample_probe.py with the guarded CUDA replay limits and graph-tools in M2.md. Use the same selection as the shadow comparison.",
+    "input": "Six complete training scenes, 26 marked goats on December 15. Cohort 84878461ade0. Graph 3e5e961295b1. Seed 1729.",
+    "result": "110, 39 and zero positives across the three scales, 288 negatives each. Samples occupied 526760 bytes. All 230 traced convolutions on CUDA. 36.838 s wall time, 5.651 CPU seconds and 648.2 MiB peak. OBS 0/1851 per loss counter. 317 tests passed.",
+    "decision": "Keep the coarsest pretrained classifier if no positives are available. No features saved. The two stages have only been tested separately during OBS.",
+    "next": "Include independent close views. Resolve the scene discrepancy and collect validation boxes before detector fitting."
   }
 ]
