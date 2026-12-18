@@ -51,3 +51,30 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result["details"][0]["risky"],[1])
         with self.assertRaises(ValueError):
             score([],samples)
+
+
+class ScaleVetoTest(unittest.TestCase):
+    def test_hold_until_original_size_and_reset_on_discontinuity(self):
+        from scale_replay import ScaleVeto
+        gate = ScaleVeto()
+        def step(i,width):
+            return gate.step(i,[dict(track=3,box=[0,0,width,60],blocked=False)])
+        self.assertFalse(step(1,60))
+        self.assertFalse(step(2,95))
+        self.assertFalse(gate.step(3,[]))
+        for i in range(4,11):
+            self.assertEqual(step(i,120),{3})
+        self.assertFalse(step(11,65))
+        self.assertEqual(step(12,20),{3})
+        self.assertFalse(step(14,20))
+
+    def test_scale_replay_withholds_merged_box_without_changing_original(self):
+        from scale_replay import evaluate
+        rows = example()["detections"][:2]
+        row = rows[1]
+        row["geometry"]["proposals"][0] = dict(box=[10,10,70,50],score=.8,warned=False)
+        reference = [dict(frame=60, boxes=[[10,10,40,50],[40,10,70,50]])]
+        result = evaluate(rows,reference,.4)
+        self.assertEqual(result["before"]["unblocked_merges"],1)
+        self.assertEqual(result["after"]["unblocked_merges"],0)
+        self.assertFalse(row["tracks"][0]["blocked"])
