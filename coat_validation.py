@@ -30,7 +30,7 @@ def partition(manifest, audit):
     return gallery, queries
 
 
-def decide(gallery, scores, excluded, omitted=None):
+def decide(gallery, scores, excluded, omitted=None, *, groups=None):
     """Rank training references without consulting the query label."""
     if excluded & {"shape","covered"}:
         return None
@@ -43,7 +43,8 @@ def decide(gallery, scores, excluded, omitted=None):
     peers = [s for v,s in ranked if v>contrary and s["label"]==name]
     if best-runner<=.02 or len({s["session"] for s in peers})<3:
         return None
-    return dict(name=name, days=len({s["day"] for s in peers}), margin=best-runner,
+    return dict(name=name, days=len({s["day"] for s in peers}),
+                groups=len({groups[s["id"]] for s in peers}) if groups is not None else None, margin=best-runner,
                 reference_id=nearest["id"])
 
 
@@ -76,14 +77,15 @@ def support_summary(predictions, choices, gallery):
     return summary
 
 
-def score(gallery, queries, similarities, geometry, check):
+def score(gallery, queries, similarities, geometry, check, *, groups=None):
     reports = {}
     for omitted in (None,*NAMES):
         check()
-        choices = [decide(gallery,values,marks,omitted) for values,marks in
+        choices = [decide(gallery,values,marks,omitted,groups=groups) for values,marks in
                    zip(similarities,geometry,strict=True)]
-        for days in (1,2):
-            predictions = [(s,c["name"] if c and c["days"]>=days else "Abstain",True)
+        field = "groups" if groups is not None else "days"
+        for minimum in ((2,3) if groups is not None else (1,2)):
+            predictions = [(s,c["name"] if c and c[field]>=minimum else "Abstain",True)
                            for s,c in zip(queries,choices,strict=True)]
             if omitted is None:
                 evidence = support_summary(predictions,choices,gallery)
@@ -99,13 +101,13 @@ def score(gallery, queries, similarities, geometry, check):
                     row["detection_recall"] = None
                 result.update(split="validation", synthetic=False, omitted_identity={}, evidence=evidence,
                               evaluation_set=digest(sorted((s["id"],s["label"]) for s in queries)))
-                reports[days] = result
+                reports[minimum] = result
             else:
                 targets = [(s,n) for s,n,_ in predictions if s["label"]==omitted]
                 known = [(s,n) for s,n,_ in predictions if s["label"] in NAMES and s["label"]!=omitted]
                 guesses = Counter(n for s,n in targets)
                 correct = sum(s["label"]==n for s,n in known)
-                reports[days]["omitted_identity"][omitted] = dict(
+                reports[minimum]["omitted_identity"][omitted] = dict(
                     support=len(targets),usable=len(targets),skipped=None if targets else "No validation support",
                     training_names=sorted(set(NAMES)-{omitted}),guesses=dict(guesses),
                     days=len({s["day"] for s,n in targets}),sessions=len({s["session"] for s,n in targets}),
@@ -115,7 +117,7 @@ def score(gallery, queries, similarities, geometry, check):
     return reports
 
 
-def run(store, folder, check):
+def run(store, folder, check, *, grouped=False):
     start = time.monotonic()
     days = json.loads((store.path.parent/"recording-days.json").read_text())
     manifest, audit, probe = [json.loads((folder/file).read_text()) for file in
@@ -144,13 +146,27 @@ def run(store, folder, check):
     similarities = np.stack(vectors[len(gallery):]) @ train.T
     if not np.isfinite(similarities).all():
         raise ValueError("Nonfinite similarities")
-    results = score(gallery,queries,similarities,flags(records),check)
+    groups = None
+    if grouped:
+        from reference_groups import group_views
+        with store.connect() as db:
+            training_meta = [json.loads(db.execute("SELECT provenance FROM crops WHERE id=?",(s["id"],)).fetchone()[0])
+                             for s in gallery]
+        groups = group_views(gallery,training_meta)
+        prior = json.loads((folder/"reference-groups.json").read_text())
+        if (prior["version"]!=manifest["dataset_version"] or prior["selection"]!=digest(gallery)
+                or groups!=prior["groups"]):
+            raise ValueError("Training reference groups changed")
+    results = score(gallery,queries,similarities,flags(records),check,groups=groups)
     verify()
     stamp = datetime.now(UTC).isoformat()
     revision = subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
     entries = []
     for minimum,metrics in results.items():
-        model = digest([revision,minimum,train.tolist(),gallery])
+        settings = [revision,minimum,train.tolist(),gallery]
+        if grouped:
+            settings.append(groups)
+        model = digest(settings)
         key = "coat-validation-"+digest([model,metrics])[:18]
         metrics["model_sha256"] = model
         correct = sum(r["correct"] for r in metrics["per_goat"].values())
@@ -162,10 +178,15 @@ def run(store, folder, check):
                       result=f"{correct} correct, {wrong} wrong, {len(queries)-correct-wrong} abstained",
                       decision="No public promotion. Geometry uses reviewed crops.",
                       next="Inspect errors and support by goat.",recognition=metrics)
+        if grouped:
+            record.update(title=f"Validation · coat retrieval · {minimum} supporting groups",
+                          recipe="Guarded coat_validation.py --grouped on the screened export",
+                          decision="Exploratory replay of a previously scored validation day. No public promotion.")
         entries.append((key,json.dumps(record,allow_nan=False)))
         print(key,record["result"])
     check()
-    save(folder/"coat-validation.json",dict(version=manifest["dataset_version"],revision=revision,
+    filename = "group-validation.json" if grouped else "coat-validation.json"
+    save(folder/filename,dict(version=manifest["dataset_version"],revision=revision,
         timestamp=stamp,elapsed_s=round(time.monotonic()-start,3),geometry=digest(records),results=results))
     with store.connect() as db:
         db.executemany("INSERT OR IGNORE INTO experiments VALUES (?,?)",entries)
@@ -175,7 +196,8 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--grouped",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as checkpoint:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.folder,checkpoint)
+        run(Store(ROOT/config["database"],config),args.folder,checkpoint,grouped=args.grouped)

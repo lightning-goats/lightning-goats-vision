@@ -63,3 +63,16 @@ class ValidationTest(TestCase):
         self.assertTrue(all(s["split"]=="train" for s in gallery))
         with self.assertRaises(ValueError):
             partition(manifest,audit|{"final":True})
+
+    def test_group_counts_use_only_winning_references(self):
+        query = dict(label="Nova",id=digest("q"),day="2026-12-17",session="query")
+        groups = {s["id"]:s["id"] for s in self.gallery}
+        def replay():
+            return score(self.gallery,[query],[self.scores],[set()],Mock(),groups=groups)
+        self.assertEqual(replay()[3]["per_goat"]["Nova"]["correct"],1)
+        groups[digest(5)] = digest(1)
+        result = replay()
+        self.assertEqual(result[2]["per_goat"]["Nova"]["correct"],1)
+        self.assertEqual(result[3]["per_goat"]["Nova"]["correct"],0)
+        groups[digest(6)] = digest(1)
+        self.assertEqual(replay()[2]["per_goat"]["Nova"]["correct"],0)
