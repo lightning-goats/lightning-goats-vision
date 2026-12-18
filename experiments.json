@@ -7805,5 +7805,29 @@
     "result": "Identical input, parameter and ONNX hashes. Parent 55.808 s and 646.8 MiB peak. All three OBS counters showed zero loss over 45.033 s per arm and the 60.033 s bracket. CPU throttle counts rose in 6/9 baseline and 7/9 initial intervals, 10/12 overall during the rehearsal. Peak CPU 98 °C, sampled additional GPU memory 228 MiB.",
     "decision": "Do not enable routine detector training during broadcasts. No accuracy measurement or evidence of sustained thermal margin. All 321 tests passed.",
     "next": "Resolve conflicting review and collect independent validation boxes. Keep the synthetic worker separate from the model registry."
+  },
+  {
+    "id": "m3-expanded-gallery-20261218",
+    "timestamp": "2026-12-18T21:24:13Z",
+    "revision": "9d5b940",
+    "title": "21 new reviews removed the Dexter → Rowan claim",
+    "status": "Private validation replay · one day",
+    "recipe": "After the stale-manifest stop, verify a fresh backup and non-final similarity audit. Run guarded coat_probe.py and coat_validation.py with no threshold changes.",
+    "input": "f905d63d, 186 training crops and 34 validation crops. Zero cross-split matches. One repeated training view excluded. Same validation set cad44543f442.",
+    "result": "Two-date support preserved all 13 correct names. Dexter → Rowan became unnamed. Precision 13/13 and coverage 13/33 on selected goat crops. Still no correct Cosmo or Rowan. Rejected 29/33 omitted-goat examples.",
+    "decision": "Keep private. One validation day, one negative and no ambiguous Unknown examples are insufficient release evidence.",
+    "next": "Collect different lighting, side views and close views of Cosmo and Rowan."
+  },
+  {
+    "id": "m3-ridge-20261218",
+    "timestamp": "2026-12-18T21:24:58Z",
+    "revision": "eefe5fa",
+    "title": "Coat classifier improved coverage but mistook tires for Nova",
+    "status": "Rejected · private validation replay",
+    "recipe": "Run coat_ridge.py --guarded on f905d63d then repeat with --validation. Fixed kernel ridge settings in M3.md. Compare three-receipt retrieval and joint agreement. Omit each identity in turn.",
+    "input": "185 screened training examples and 34 validation crops. Same validation annotations and geometry. No final holdout.",
+    "result": "Cross-day training folds yielded 68 correct and nine wrong. Validation reached 17/33 correct with six wrong names, including one non-goat, and rejected only 14/33 omitted-goat examples. Agreement kept 13 correct and one wrong. 326 tests passed.",
+    "decision": "Retain the two-date comparison. Five of the six wrong validation claims were Nova. No public change.",
+    "next": "Study recognition under striped lighting and sample independent negative crops. Inspect examples in the dashboard."
   }
 ]
