@@ -6290,5 +6290,17 @@
     "result": "Zero rendering misses, encoding skips and network drops in 109800 frames each. Five snapshot pairs and three CUDA pairs had zero lag change. CPU 100 °C peak, throttle increases in 545/732 intervals, 468/638 with both services inactive. GPU 75 °C peak.",
     "decision": "Continue bounded CPU identity fitting between camera jobs. Leave GPU detection enabled. Larger training and continuous tracking remain unverified.",
     "next": "Check edge losses in the preselected training set under the existing guards. Measure sustained tracking separately."
+  },
+  {
+    "id": "m2-edge-20261218",
+    "timestamp": "2026-12-18T19:57:03Z",
+    "revision": "500304a",
+    "title": "Does a wider pen crop recover edge detections?",
+    "status": "One gain and two losses at 0.40",
+    "recipe": "Run proposal_probe.py --bands then --wide-pen at cd8ae1a. Replay with edge_compare.py as documented in M2.md.",
+    "input": "Five reviewed training scenes selected for edge cases. 18 targets. Both first calls traced 230 CUDA convolutions.",
+    "result": "Full 8/18, wide 7/18 at 0.40. At 0.20 both reached 8/18 with one different hit each. No unmatched detections.",
+    "decision": "Retain current layout. Edge gains cost interior detections.",
+    "next": "Diagnose shared misses. Test operator-reported identity differences separately."
   }
 ]
