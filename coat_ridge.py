@@ -9,7 +9,7 @@ import subprocess
 import time
 
 from coat_probe import describe
-from coat_validation import decide, partition
+from coat_validation import decide, partition, support_summary
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
 from recognition import NAMES, digest, fraction, score_predictions
@@ -66,7 +66,6 @@ def predict(gallery, train, queries, marks):
 
 
 def folds(samples, vectors, marks, check, omitted=None):
-    import numpy as np
     if (not 1<=len(samples)<=256 or len(samples)!=len(vectors) or len(samples)!=len(marks)
             or any(s["split"]!="train" for s in samples)):
         raise ValueError("Training crops only")
@@ -93,6 +92,9 @@ def evaluate(samples, vectors, marks, check):
         rows.sort(key=lambda row: -decisions[row[0]["id"]][2]
                   if row[1] not in ("Abstain",row[0]["label"]) else 0)
         metrics = score_predictions(rows)
+        choices = [dict(reference_id=decisions[s["id"]][1]) if decisions[s["id"]] else None
+                   for s,_,_ in rows]
+        metrics["evidence"] = support_summary(rows,choices,samples)
         for error in metrics["failures"]:
             choice = decisions[error["crop_id"]]
             if choice:

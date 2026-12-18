@@ -130,7 +130,7 @@ function showComparison(runs, inspect = false) {
     if (metrics.omitted_identity) {
       const panel = make("details", "");
       panel.open = true;
-      make("summary", "Leave one goat out · validation", panel);
+      make("summary", "Leave one goat out · " + (metrics.split ?? "holdout"), panel);
       make("p", "Each trial omits one goat from training. A correct rejection leaves that goat unnamed. Counts exclude missing features.", panel);
       for (const [name, fold] of Object.entries(metrics.omitted_identity)) {
         if (fold.skipped) {
