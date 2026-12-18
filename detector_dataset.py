@@ -66,10 +66,7 @@ def check_annotations(store, manifest):
                 raise ValueError("Named crop outside reviewed boxes. Check scene "+session[:8])
 
 
-def snapshot(store, days, timezone="America/Denver"):
-    if not isinstance(days, dict) or not days or any(v not in SPLITS for v in days.values()):
-        raise ValueError("Expected fixed day assignments")
-    zone = ZoneInfo(timezone)
+def retained_paths(store):
     root = store.path.parent
     oldest, extended, keep = deadlines(store)
     paths = {}
@@ -79,6 +76,57 @@ def snapshot(store, days, timezone="America/Denver"):
         info = describe(path, extended if keep is not None else oldest)
         if info:
             paths[info["session"], info["received"]] = path.name
+    return paths
+
+
+def reviewed_day(scene, session, days, split, zone):
+    day = datetime.fromisoformat(scene["received"]).astimezone(zone).date().isoformat()
+    if (days.get(day) != split or scene["source"] != session or
+            scene["kind"] != "operator scene review" or
+            scene["state"] != ("complete" if scene["targets"] else "empty")):
+        raise ValueError("Inconsistent review or day assignment")
+    return day
+
+
+def scene_support(store):
+    """Count retained reviews under already frozen roles without reading any pixels."""
+    zone = ZoneInfo("America/Denver")
+    days = json.loads((store.path.parent / "recording-days.json").read_text())
+    paths = retained_paths(store)
+    counts = {split: dict(frames=0, targets=0, empty=0, unavailable=0, omissions=0)
+              for split in ("train", "validation")}
+    dates = {split: set() for split in counts}
+    with store.connect() as db:
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if {"dataset_roles", "scene_reviews"} <= tables:
+            frozen = dict(db.execute("SELECT identifier,split FROM dataset_roles WHERE kind='day'"))
+            for session, raw, split in latest(db):
+                scene = json.loads(raw)
+                if scene["state"] == "unreviewed":
+                    continue
+                day = reviewed_day(scene, session, days, split, zone)
+                if frozen.get(day) != split:
+                    raise ValueError("Inconsistent frozen day")
+                row = counts[split]
+                if (session, scene["received"]) not in paths:
+                    row["unavailable"] += 1
+                    continue
+                n = len(labels(scene["targets"], scene["frame_size"]))
+                row["frames"] += 1
+                row["targets"] += n
+                row["empty"] += int(n == 0)
+                row["omissions"] += int(bool(outside_targets(db, scene)))
+                dates[split].add(day)
+    return {split: row | {"days": len(dates[split])} for split, row in counts.items()}
+
+
+def snapshot(store, days, timezone="America/Denver"):
+    if not isinstance(days, dict) or not days or any(v not in SPLITS for v in days.values()):
+        raise ValueError("Expected fixed day assignments")
+    zone = ZoneInfo(timezone)
+    paths = retained_paths(store)
     samples = []
     unavailable = 0
     with store.connect() as db:
@@ -89,11 +137,7 @@ def snapshot(store, days, timezone="America/Denver"):
                 scene = json.loads(raw)
                 if scene["state"] == "unreviewed":
                     continue
-                day = datetime.fromisoformat(scene["received"]).astimezone(zone).date().isoformat()
-                if (days.get(day) != split or scene["source"] != session or
-                        scene["kind"] != "operator scene review" or
-                        scene["state"] != ("complete" if scene["targets"] else "empty")):
-                    raise ValueError("Inconsistent review or day assignment")
+                day = reviewed_day(scene, session, days, split, zone)
                 name = paths.get((session, scene["received"]))
                 if not name:
                     unavailable += 1

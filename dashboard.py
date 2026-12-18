@@ -410,6 +410,12 @@ def dispatch(store, method, target, body=b"", tick=0):
             except OSError:
                 pass
         return json_response(404, {"error": "Fresh snapshot unavailable"})
+    if method == "GET" and path == "/api/detector-support":
+        from detector_dataset import scene_support
+        try:
+            return json_response(200, scene_support(store))
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+            return json_response(503, {"error": "Scene counts unavailable. Check recording roles and retention."})
     if method == "GET" and path == "/api/dataset":
         return json_response(200, store.crops.summary(
             NAMES, store.config.get("crop_quota_bytes", DEFAULT_QUOTA),

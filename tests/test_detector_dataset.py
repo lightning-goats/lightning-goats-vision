@@ -92,6 +92,29 @@ class DetectorDatasetTest(TestCase):
             self.assertEqual(plan(None,{"version":"a"})["sessions"],["0","1","2"])
             compare.assert_not_called()
 
+    def test_support_uses_only_retained_frozen_roles_and_latest_reviews(self):
+        from dashboard import dispatch
+        a = self.review("train", "red", [[0,0,5000,5000]])
+        b = self.review("validation", "green", [])
+        self.review("holdout", "blue", [[0,0,5000,5000]])
+        days = self.root/"recording-days.json"
+        days.write_text(json.dumps(self.days))
+        def counts():
+            status, _, body = dispatch(self.store, "GET", "/api/detector-support")
+            self.assertEqual(status, 200)
+            return json.loads(body)
+        blank = dict(frames=0, days=0, targets=0, empty=0, unavailable=0, omissions=0)
+        self.assertEqual(counts(), dict(train=blank, validation=blank))
+        snapshot(self.store, self.days)
+        with patch.object(Path, "read_bytes", side_effect=AssertionError("read pixels")):
+            self.assertEqual(counts(), dict(train=blank | dict(frames=1, days=1, targets=1),
+                                           validation=blank | dict(frames=1, days=1, empty=1)))
+        scene(self.store, a.name, dict(state="unreviewed", boxes=[], revision=1))
+        b.unlink()
+        self.assertEqual(counts(), dict(train=blank, validation=blank | dict(unavailable=1)))
+        days.write_text("{}")
+        self.assertEqual(dispatch(self.store, "GET", "/api/detector-support")[0], 503)
+
     def test_split_empty_retention_and_withdrawal(self):
         a = self.review("train", "red", [[0,2500,10000,7500]])
         b = self.review("validation", "green", [])
@@ -241,11 +264,16 @@ class DetectorDatasetTest(TestCase):
         key = review_image(self.store,path.name,dict(box=[6000,6000,9000,9000]))["id"]
         check_annotations(self.store,snapshot(self.store,self.days))
         self.store.crops.edit(key,"Nova",0,"2026-01-01T00:00:00Z")
+        from detector_dataset import scene_support
+        (self.root/"recording-days.json").write_text(json.dumps(self.days))
+        self.assertEqual(scene_support(self.store)["train"]["omissions"], 1)
         with self.assertRaisesRegex(ValueError,"outside reviewed boxes"):
             Jobs(self.store).enqueue_detector(self.days)
         scene(self.store,path.name,dict(state="complete",revision=1,
               boxes=[[0,0,3000,3000],[6000,6000,9000,9000]]))
         check_annotations(self.store,snapshot(self.store,self.days))
+
+        self.assertEqual(scene_support(self.store)["train"]["omissions"], 0)
 
     def test_detector_job_eligibility_obs_and_stale_reviews(self):
         from training_jobs import Jobs

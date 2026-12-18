@@ -72,6 +72,7 @@ def check(folder):
     app = f"http://127.0.0.1:{server_port}"
     config = folder/"config.json"
     config.write_text(json.dumps({"database": str(store.path), "port": server_port}))
+    (folder/"recording-days.json").write_text('{"2025-01-01":"train"}')
     args = ["--config", str(config)]
     with process([sys.executable, "-c", FAULT, *args]) as server:
         wait_for(lambda: request(app+"/api/crops"), "Temporary dashboard unavailable")
@@ -95,6 +96,14 @@ def check(folder):
                 request(base+"/url", "POST", {"url":app+"/"})
                 ready = f"el('queue-item').value === '{crop}' && !el('labels').children[1].disabled"
                 wait_for(lambda: js("return "+ready), "Synthetic crop not ready")
+                js("location.hash='detector-validation'")
+                wait_for(lambda: js("return el('scene-support').textContent.includes('Validation · 0 scenes')"),
+                         "Missing validation gap")
+                (folder/"recording-days.json").unlink()
+                js("loadSceneSupport()")
+                wait_for(lambda: js("return el('scene-support').textContent.includes('counts unavailable')"),
+                         "Stale detector counts")
+                js("el('detector-validation').open=false")
                 if not js("""
                   const status = el("shadow-state");
                   const frame = {mode:"sampling", samples:1, proposals:3, frame_age_ms:300};

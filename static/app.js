@@ -728,7 +728,34 @@ function showSplits(data) {
   row("Pending", item => item.pending);
 }
 
+let supportRequest = 0;
+async function loadSceneSupport() {
+  const request = ++supportRequest;
+  if (!byId("detector-validation").open) return;
+  const list = byId("scene-support");
+  list.textContent = "Checking retained scenes…";
+  try {
+    const {data} = await get("/api/detector-support", {signal: AbortSignal.timeout(3000)});
+    if (request !== supportRequest) return;
+    list.replaceChildren();
+    for (const [key, name] of [["train","Training"], ["validation","Validation"]]) {
+      const row = data[key];
+      const line = append("scene-support", "li", name + " · " + row.frames + " scenes · " +
+        row.days + " recording " + (row.days === 1 ? "day" : "days") + " · " +
+        row.targets + " goat boxes · " + row.empty + " confirmed empty");
+      if (row.unavailable) line.append(" · unavailable images excluded (" + row.unavailable + ")");
+      if (row.omissions) line.append(" · fitting blocked by possible omissions (" + row.omissions + ")");
+      if (!row.targets) line.append(" · fitting needs reviewed goat boxes");
+      if (key === "train" && row.frames > 256) line.append(" · exceeds the 256 scene training limit");
+    }
+  } catch {
+    if (request === supportRequest) list.textContent = "Scene counts unavailable. Check recording roles and retention.";
+  }
+}
+byId("detector-validation").addEventListener("toggle", loadSceneSupport);
+
 async function loadSummary() {
+  loadSceneSupport();
   try {
     const {data} = await get("/api/dataset", {signal: AbortSignal.timeout(3000)});
     showConflicts(data);
@@ -1203,6 +1230,11 @@ async function showExperiment() {
   }
 }
 
+function openDetectorPanel() {
+  if (location.hash === "#detector-validation") byId("detector-validation").open = true;
+}
+window.addEventListener("hashchange", openDetectorPanel);
+openDetectorPanel();
 window.addEventListener("hashchange", showExperiment);
 loadProject().catch(() => { byId("summary").textContent = "Project record unavailable"; });
 loadSummary();
