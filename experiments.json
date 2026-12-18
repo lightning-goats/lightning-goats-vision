@@ -6206,5 +6206,17 @@
     "result": "Three-receipt precision rose from 83.9% to 86.7% while correct coverage fell from 33.1% to 24.8%. All four wrong calls on Cosmo remained. A partial Unknown was assigned Nova and a slatted object was assigned Dexter. All 16 wrong query and reference pairs loaded.",
     "decision": "Reject for public use. Agreement lost both correct Cosmo calls and did not reject the highest-margin mistake.",
     "next": "Evaluate shape checks before resizing, then investigate head visibility and overlap."
+  },
+  {
+    "id": "m3-shape-75a5602e",
+    "title": "Would a 3:1 crop limit reject the slatted object?",
+    "revision": "4777601",
+    "timestamp": "2026-12-18T19:24:16Z",
+    "status": "Retrospective training check · no deployment",
+    "recipe": "Run crop_shape.py on the 75a5602e export and its paired training reports. Keep the reference gallery fixed. Abstain when the longer side exceeds three times the shorter side.",
+    "input": "164 training queries with one Unknown, six negatives and 157 named crops. The threshold was proposed after inspecting an error.",
+    "result": "Only the 320 × 47 negative failed. Each method would avoid one wrong name with zero named crops excluded. The three-receipt result would be 39 correct and five wrong, 88.6% precision.",
+    "decision": "Keep the detector unchanged. The rule has no independent confirmation and leaves the other five errors.",
+    "next": "Test independently on extreme poses and empty scenes. Examine partial and overlapping views."
   }
 ]
