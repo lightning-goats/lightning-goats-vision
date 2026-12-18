@@ -41,6 +41,7 @@ class RegionTest(TestCase):
         report = compare(rows, boxes, images.__getitem__, Mock())
         self.assertEqual(report["support"], dict.fromkeys(NAMES, 2))
         self.assertEqual(set(report["scores"]), {"whole","head","fused"})
+        self.assertIn("confusion", report["scores"]["fused"]["reviews"]["3"])
         for method in report["scores"].values():
             self.assertEqual(method["trials"][0]["correct"], 10)
         for bad in ([1,1,21,19], [1,1,1,19], [True,1,18,19]):

@@ -62,9 +62,14 @@ def compare(gallery, boxes, read, check):
             raise ValueError("Changed training image")
         samples.append(row)
         vectors.append(features(raw, boxes[key]))
+    # Reuse the standard paired failure report for the fused descriptor.
+    for vector in vectors:
+        vector["combined"] = vector.pop("fused")
+    scores = evaluate(samples, vectors, check)
+    scores["fused"] = scores.pop("combined")
     return dict(selection=digest(boxes), selected=dict(Counter(r["label"] for r in rows)),
                 support=dict(Counter(r["label"] for r in samples)),
-                scores=evaluate(samples, vectors, check))
+                scores=scores)
 
 
 def main():
