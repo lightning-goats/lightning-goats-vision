@@ -7541,5 +7541,41 @@
     "result": "At 0.40, 7/30 matched. Two possible merges, one unblocked. The scale veto caught it while retaining five clear matches. At 0.20, 11/30 matched and one unblocked merge remained. No extra holds on 15 matched platform samples in either variant.",
     "decision": "Do not promote a veto developed on this same encounter. Large genuine size changes could also trigger it.",
     "next": "Verify on independent encounters. Improve detection under fence shadows."
+  },
+  {
+    "id": "m2-tile-warning-20261218",
+    "timestamp": "2026-12-18T20:20:42Z",
+    "revision": "dbe50e6",
+    "title": "Whole-tile warnings in private review",
+    "status": "Advisory only · Firefox checked",
+    "recipe": "Run python3 whole_tile.py against the frozen training archive. Check all four edges within two pixels.",
+    "input": "71 frames with 98 detections. Inventory cfdef94b11ab.",
+    "result": "All five flagged boxes had exact Not a goat reviews. Simulated removal restored zero detections.",
+    "decision": "Show an advisory on automatic training proposals. Keep close goats eligible.",
+    "next": "Collect independent reviewed examples."
+  },
+  {
+    "id": "m2-shadow-scores-20261218",
+    "timestamp": "2026-12-18T20:22:10Z",
+    "revision": "3ea75a8",
+    "title": "Where did the two foreground detections disappear?",
+    "status": "Training diagnostic · CUDA verified",
+    "recipe": "Run raw_proposals.run for each receipt as in M2.md. Compare eligible boxes at IoU ≥ 0.50 across five views.",
+    "input": "Five provisional targets on three selected training stills. Runs ended at 20:20:52, 20:21:29 and 20:22:10 UTC.",
+    "result": "Both misses had well aligned boxes with best IoU 0.949 and 0.946. Peak eligible scores 0.0248 and 0.1224 fell below the internal 0.20 cutoff. Three hits peaked above 0.80. All archived outputs reproduced.",
+    "decision": "Lowering the review threshold cannot recover these misses.",
+    "next": "Test a lower foreground crop and its reflection."
+  },
+  {
+    "id": "m2-shadow-views-20261218",
+    "timestamp": "2026-12-18T20:24:58Z",
+    "revision": "0e1923d",
+    "title": "Can a closer view recover shadowed partial goats?",
+    "status": "Private CUDA replay · 289 tests passed",
+    "recipe": "Run foreground_probe.py with guarded limits in M2.md. Map lower 960 × 576 crops and reflections to source coordinates.",
+    "input": "Five provisional training targets selected after viewing proposals. Annotation digest fed4df0c530d.",
+    "result": "At 0.40 full frame matched 2/5, tiles 3/5, lower crop 3/5 and reflection 3/5. Neither added a match at 0.20. First call 2988 ms, then 85–101 ms. Rolling OBS losses zero.",
+    "decision": "Keep capture and inference unchanged. Both misses queued for anonymous review.",
+    "next": "Seek complete scenes with partial goats and shadows for detector training."
   }
 ]
