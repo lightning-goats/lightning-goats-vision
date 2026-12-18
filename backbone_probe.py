@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
-from coat_probe import evaluate
+from coat_probe import describe, evaluate
 from dashboard import ROOT, Store
 from fit_guard import healthy, public_stats, reserve_reader, timer_gap
 from gpu_trace import trace_summary
@@ -121,7 +121,35 @@ def extract(rows, read, check):
                         forward_ms=timings,dimensions=[v.shape[1] for v in maps])
 
 
-def run(folder):
+def fusion(rows, vectors, read, health):
+    """Compare equal-weight cosine fusion with a strict agreement rule."""
+    import numpy as np
+    from recognition import score_predictions
+    coat, joint = [], []
+    for i,(row,vector) in enumerate(zip(rows,vectors,strict=True)):
+        if i%16==0:
+            health()
+        raw = read(row["id"])
+        if sha256(raw).hexdigest()!=row["id"]:
+            raise ValueError("Crop changed during fusion")
+        color = describe(raw)["combined"]
+        coat.append(dict(combined=color))
+        joint.append(dict(combined=np.concatenate((color,vector["combined"]))/np.sqrt(2)))
+    claims = [{},{}]
+    components = [evaluate(rows,values,health,claims=output)["combined"]
+                  for values,output in zip((coat,vectors),claims,strict=True)]
+    consensus = {}
+    for key in ("0","3"):
+        predictions = [(row,a if a==b else "Abstain",True)
+                       for row,a,b in zip(rows,claims[0][key],claims[1][key],strict=True)]
+        result = score_predictions(predictions)
+        consensus[key] = result["confusion"]
+    return dict(scores=evaluate(rows,joint,health),agreement=consensus,
+                components=[dict(sha256=c["feature_sha256"],nearest=c["trials"],
+                                 three=c["agreement"]["3"]) for c in components])
+
+
+def run(folder, fuse=False):
     from profile_trial import available
     from snapshot_review import SnapshotGuard
     guard = SnapshotGuard()
@@ -149,23 +177,24 @@ def run(folder):
             raise ValueError("Reviewed manifest changed")
     verify()
     vectors, info = extract(rows,store.crops.image,check)
-    scores = evaluate(rows,vectors,health)
+    result = fusion(rows,vectors,store.crops.image,health) if fuse else dict(scores=evaluate(rows,vectors,health))
     verify()
     health()
     report = dict(info,version=manifest["dataset_version"],selection=digest(rows),
-                  audit=digest(audit),count=len(rows),batch=BATCH,edge=EDGE,scores=scores,
+                  audit=digest(audit),count=len(rows),batch=BATCH,edge=EDGE,**result,
                   sampled_vram_mib=guard.initial["free_mib"]-guard.minimum_free,
                   timestamp=datetime.now(UTC).isoformat(),elapsed_s=round(time.monotonic()-started,3),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
-    save(folder/"backbone-probe.json",report)
-    print(json.dumps({k:v for k,v in report.items() if k!="scores"}))
+    save(folder/("backbone-fusion.json" if fuse else "backbone-probe.json"),report)
+    print(json.dumps({k:v for k,v in report.items() if k not in ("scores","agreement","components")}))
 
 
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
+    parser.add_argument("--fuse",action="store_true")
     args = parser.parse_args()
     with reserve_reader(ROOT/"local") as acquired:
         if not acquired:
             raise RuntimeError("Camera work already in progress")
-        run(args.folder)
+        run(args.folder,args.fuse)
