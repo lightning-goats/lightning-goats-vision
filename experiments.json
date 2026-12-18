@@ -7517,5 +7517,29 @@
         ]
       }
     ]
+  },
+  {
+    "id": "m4-private-crossing-20261218",
+    "timestamp": "2026-12-18T20:15:29Z",
+    "revision": "6ad0176",
+    "title": "Private CUDA tracking during a foreground crossing",
+    "status": "Measured · high thermal pressure",
+    "recipe": "Use the M1.md 30-second private trial at 1 Hz with --track --training-geometry. Replay with trial_summary.py and shadow_replay.py at fa75fcb.",
+    "input": "Training day Dec 18. One 720p channel, 30 fresh samples. Private reader trace 2016e445.",
+    "result": "Zero OBS losses in both windows. Median age 156 ms and p95 398 ms. 26 boxes on 23 frames at 0.40. Four motion IDs and 17 consecutive reuses. CPU throttle intervals rose from 5/15 to 15/15.",
+    "decision": "Keep public names off. Do not increase inference rate. No image archive retained.",
+    "next": "Score sparse manual foreground boxes and inspect reuse across the crossing."
+  },
+  {
+    "id": "m4-foreground-scale-20261218",
+    "timestamp": "2026-12-18T20:17:44Z",
+    "revision": "b71c031",
+    "title": "Would a change in box area catch the crossing at frame 858?",
+    "status": "Offline diagnostic · 285 tests passed",
+    "recipe": "Run shadow_replay.py --foreground and scale_replay.py as documented in M4.md. Compare two archived platform variants.",
+    "input": "Ten sampled frames with three provisional foreground boxes each. No verified identities. Reference 3f5b328a.",
+    "result": "At 0.40, 7/30 matched. Two possible merges, one unblocked. The scale veto caught it while retaining five clear matches. At 0.20, 11/30 matched and one unblocked merge remained. No extra holds on 15 matched platform samples in either variant.",
+    "decision": "Do not promote a veto developed on this same encounter. Large genuine size changes could also trigger it.",
+    "next": "Verify on independent encounters. Improve detection under fence shadows."
   }
 ]

@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-18T20:11:35+00:00",
+  "updated": "2026-12-18T20:18:34+00:00",
   "summary": "December 18 · OBS streaming at 30 fps · camera and CUDA imports verified after restart · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
-    "M1 · Verified 61 minutes of mixed workloads. No OBS frame losses. Frequent CPU throttling. Sustained private tracking and wall power remain unverified.",
+    "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
     "M2 · Wide pen gained one edge goat and lost two interior goats at 0.40. No layout change. Empty-scene evidence still needed.",
     "M3 · Two supporting days named 13/33 correctly on validation. One wrong Dexter → Rowan claim. Cosmo and Rowan had no correct names. Precision 92.9%. No public labels.",
-    "M4 · Overlapping entry replay reduced unsafe naming from 1 s to zero. A single merged box from the first frame still allows 1.6 s. Recorded crossings pending.",
+    "M4 · Real foreground crossing matched 7/30 provisional targets. An offline area check caught one unblocked merge at 0.40 and retained five clear matches. Needs independent evidence.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Verify tracking on a recorded sequence with overlapping arrivals and genuine departures. Keep public names disabled."
+  "next": "Investigate missed foreground detections under fence shadows. Check the scale veto against independent crossings and genuine changes of distance."
 }
