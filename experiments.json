@@ -6182,5 +6182,17 @@
     "result": "Training folds improved from 8 to 16 correct names without errors. Validation improved from 2 to 5 correct names out of 33, all Newton. No wrong claims. All 33 omitted-goat probes abstained. The second matched OBS comparison had zero lag or drops, with throttle rises in 9/12 intervals on each side.",
     "decision": "Keep public labels off. More permissive margins produced wrong names on training days. Sorted RGB weakened Cosmo and Rowan rankings.",
     "next": "Test richer visual cues across poses and collect more independent views, especially Dexter in different positions and Cosmo on validation days."
+  },
+  {
+    "id": "m3-coat-61d8c3b0",
+    "title": "Can color and texture match goats across training days?",
+    "revision": "6eeaecc",
+    "timestamp": "2026-12-18T19:15:23Z",
+    "status": "Training only · high false naming rate",
+    "recipe": "Run the guarded coat_probe.py command in M3.md. Use the nearest crop from other training days for each name. Compare against the same rule on the 8 × 8 grid.",
+    "input": "61d8c3b0, 156 named training crops, six negatives and one Unknown. No validation or holdout crops.",
+    "result": "Combined color and texture improved correct matches from 80 to 101 at zero margin. Gains were Nova +13, Dexter +6 and Newton +2. Margin 0.02 retained 51 correct with ten wrong. The service used 2.404 CPU seconds, memory peak 31.1 MiB.",
+    "decision": "No public use. The combined method made three wrong Dexter claims against one correct at margin 0.02.",
+    "next": "Require multiple matching receipts ahead of contradictory matches and compare losses in correct and wrong names."
   }
 ]
