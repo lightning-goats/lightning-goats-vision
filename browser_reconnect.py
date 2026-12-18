@@ -212,6 +212,13 @@ def check(folder):
                 if not js("const crop="+json.dumps(crop)+";"+"""
                     const panel=el("experiment");
                     panel.replaceChildren();
+                    const sample={id:crop,label:"Nova",captured:"2025-01-01T12:00:00Z"};
+                    showReferences([{query:sample,shown:"Cosmo",receipts:3,groups:1,
+                      examples:Array(3).fill({...sample,label:"Cosmo",group:1})}]);
+                    if (!panel.textContent.includes("Nova → Cosmo · 3 receipts · 1 group") ||
+                        panel.querySelectorAll(".reference-strip a img").length!==4 ||
+                        !panel.textContent.includes("Group 1 · Cosmo")) return false;
+                    panel.replaceChildren();
                     showBorderCases([{id:crop,actual:"Cosmo",before:null,after:"Dexter"}]);
                     const ok=panel.textContent.includes("Original unnamed → Corners excluded Dexter") &&
                       panel.querySelector("a").pathname==="/api/crops/"+crop+"/image";

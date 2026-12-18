@@ -1209,6 +1209,29 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showReferences(cases) {
+  append("experiment","h4","What supported each wrong name");
+  append("experiment","p","The first image is the reviewed query. Supporting crops follow in similarity order. Times use your browser’s time zone.");
+  for (const row of cases) {
+    append("experiment","h5",row.query.label + " → " + row.shown + " · " + row.receipts +
+      " receipts · " + row.groups + (row.groups === 1 ? " group" : " groups"));
+    const strip = append("experiment","div","");
+    strip.className = "reference-strip";
+    for (const item of [row.query,...row.examples]) {
+      const link = document.createElement("a");
+      link.href = "/api/crops/" + encodeURIComponent(item.id) + "/image";
+      const image = document.createElement("img");
+      image.alt = item.label + " training crop";
+      image.loading = "lazy";
+      image.src = link.href;
+      const role = item.group ? "Group " + item.group : "Query";
+      link.append(image,role + " · " + item.label,document.createElement("br"),
+        new Date(item.captured).toLocaleString());
+      strip.append(link);
+    }
+  }
+}
+
 function showBorderCases(cases) {
   append("experiment","h4","Changed names after excluding corners");
   append("experiment","p","Each link opens the original training crop. The saved review stays unchanged.");
@@ -1236,6 +1259,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.reference_cases?.length) showReferences(run.reference_cases);
     if (run.border_cases?.length) showBorderCases(run.border_cases);
     if (run.merge_cases?.length) showMergeCases(run.merge_cases);
     if (run.motion_cases?.length) showMotionCases(run.motion_cases);

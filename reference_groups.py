@@ -67,6 +67,47 @@ def measure(rows, groups, calls, refs):
                 totals={key:totals(v) for key,v in policies.items()},calls=evidence)
 
 
+def publish(store, folder):
+    manifest,audit,report = [json.loads((folder/(f+".json")).read_text())
+        for f in ("manifest","similarity","reference-groups")]
+    rows = samples_for(manifest,audit)
+    if report["version"]!=manifest["dataset_version"] or report["selection"]!=digest(rows):
+        raise ValueError("Mismatched reference membership")
+    index = {s["id"]:s for s in rows}
+    calls = report["calls"]
+    refs = {c["id"]:c["references"] for c in calls}
+    replay = measure(rows,report["groups"],calls,refs)
+    if replay["calls"]!=calls or replay["totals"]!=report["totals"]:
+        raise ValueError("Reference evidence changed")
+    def item(key):
+        row = index[key]
+        return dict(id=key,label=row["label"],captured=row["captured_utc"])
+    cases = []
+    for c in calls:
+        if c["shown"]==c["actual"]:
+            continue
+        group_ids = {}
+        examples = []
+        for key in c["references"][:8]:
+            group = report["groups"][key]
+            examples.append(dict(item(key),group=group_ids.setdefault(group,len(group_ids)+1)))
+        cases.append(dict(query=item(c["id"]),shown=c["shown"],groups=c["groups"],
+                          receipts=c["receipts"],examples=examples))
+        if len(cases)==5:
+            break
+    key = "support-"+digest(report)[:20]
+    record = dict(id=key,title="Repeated reference views · "+report["version"][:8],
+                  timestamp=report["timestamp"],revision=report["revision"],status="Private training review",
+                  recipe="Run reference_groups.py on the screened export. Review up to five errors and eight examples each.",
+                  input=f"{len(rows)} training crops. Same-day references excluded from each query.",
+                  result=f"{len(calls)} claims, {sum(c['actual']!=c['shown'] for c in calls)} incorrect.",
+                  decision="Grouped crops can show a repeated pose. They cannot confirm a continuous encounter.",
+                  next="Compare the query to its supporting views in similarity order.",reference_cases=cases)
+    with store.connect() as db:
+        db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",(key,json.dumps(record,allow_nan=False)))
+    return key
+
+
 def run(store,folder,check):
     manifest,audit,coat,visibility,marking = [json.loads((folder/(f+".json")).read_text())
         for f in ("manifest","similarity","coat-probe","visibility","marking-probe")]
@@ -105,6 +146,7 @@ def run(store,folder,check):
                   support=Counter(s["label"] for s in rows),timestamp=datetime.now(UTC).isoformat(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     save(folder/"reference-groups.json",report)
+    print(publish(store,folder))
     print(report["group_counts"])
     for key,counts in report["totals"].items():
         print(key,sum(r["correct"] for r in counts.values()),sum(r["wrong"] for r in counts.values()))

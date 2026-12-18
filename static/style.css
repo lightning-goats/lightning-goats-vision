@@ -91,3 +91,7 @@ details { margin-top:12px; }
 #run-grid .comparison-context div { position:relative; width:fit-content; max-width:100%; }
 #run-grid .comparison-context img { margin:0; height:auto; }
 #run-grid .comparison-context div span { position:absolute; border:2px solid #ffdf71; box-sizing:border-box; box-shadow:0 0 0 1px #12241b; pointer-events:none; }
+.reference-strip { display:flex; flex-wrap:wrap; gap:14px; }
+.reference-strip a { width:148px; max-width:100%; font-size:.83rem; }
+.reference-strip img { display:block; width:100%; height:110px; object-fit:contain; margin-bottom:6px; }
+.reference-strip a:first-child img { outline:2px solid #ffdf71; }
