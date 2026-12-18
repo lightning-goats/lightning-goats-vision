@@ -3,7 +3,7 @@ from io import BytesIO
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock
 
-from coat_probe import consensus, describe, evaluate
+from coat_probe import consensus, describe, evaluate, publish_comparison
 from recognition import NAMES
 
 
@@ -22,6 +22,34 @@ class CoatTest(TestCase):
         self.assertFalse(check(2))
         scores[0,3] = .91
         self.assertFalse(check(1))
+
+    def test_reports_include_wrong_reference_and_never_claim_detection_recall(self):
+        import numpy as np
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from dashboard import Store
+        rows = [dict(day=d,session=str(d),split="train",label=n,id=str(d)+n)
+                for d in (1,2) for n in NAMES]
+        vectors = [dict(combined=np.eye(5)[(i+d)%5]) for d in (0,1) for i in range(5)]
+        scores = evaluate(rows,vectors,Mock())
+        pair = scores["combined"]["reviews"]
+        self.assertEqual(pair["0"]["evaluation_set"],pair["3"]["evaluation_set"])
+        self.assertEqual(pair["0"]["failure_count"],10)
+        for row in pair["0"]["failures"]:
+            self.assertNotEqual(row["crop_id"][0],row["reference_id"][0])
+            self.assertEqual(row["reference_id"][1:],row["shown"])
+        self.assertTrue(all(f["shown"]=="Abstain" for f in pair["3"]["failures"]))
+        self.assertIsNone(pair["0"]["per_goat"]["Nova"]["detection_recall"])
+        with TemporaryDirectory() as folder:
+            store = Store(Path(folder)/"db")
+            report = dict(scores=scores,revision="test",version="dataset",timestamp="test")
+            before = len(store.experiments())
+            publish_comparison(store,report)
+            publish_comparison(store,report)
+            self.assertEqual(len(store.experiments()),before+2)
+            scores["combined"]["trials"][3]["wrong"] += 1
+            with self.assertRaises(ValueError):
+                publish_comparison(store,report)
 
     def test_mirror_and_normalization(self):
         import numpy as np

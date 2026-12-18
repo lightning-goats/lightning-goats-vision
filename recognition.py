@@ -154,19 +154,24 @@ def omitted_identity(train_rows, validation_rows, config, checkpoint=None):
 
 
 def evaluate(rows, model, config):
+    return score_predictions((sample, predict(model, vector, config), vector is not None)
+                             for sample, vector in rows)
+
+
+def score_predictions(predictions):
+    """Score ordered (reviewed sample, displayed name, usable crop) records."""
     labels = NAMES + UNKNOWN
     predicted = NAMES + ("Abstain",)
     matrix = {actual: dict.fromkeys(predicted, 0) for actual in labels}
     detected = Counter()
     failures = []
-    for sample, vector in rows:
+    for sample, name, usable in predictions:
         actual = sample["label"]
-        name = predict(model, vector, config)
         matrix[actual][name] += 1
-        detected[actual] += vector is not None
+        detected[actual] += usable
         if (actual in NAMES and name != actual) or (actual in UNKNOWN and name != "Abstain"):
             failures.append({"crop_id": sample["id"], "actual": actual, "shown": name,
-                             "session": sample["session"], "detected": vector is not None})
+                             "session": sample["session"], "detected": usable})
     metrics = {}
     for name in NAMES:
         support = sum(matrix[name].values())

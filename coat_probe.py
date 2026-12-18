@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -12,7 +13,7 @@ import time
 from dashboard import ROOT, Store
 from fit_guard import FitGuard
 from host_pressure import obs_running
-from recognition import NAMES, digest, split_membership
+from recognition import NAMES, digest, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
 from vision_control import OverlayGate
 
@@ -75,6 +76,55 @@ def trials(labels, guesses, margins, eligible):
     return results
 
 
+def review_cases(samples, guesses, margins, eligible, similarities):
+    """Preserve wrong claims first and include the nearest reference for inspection."""
+    import numpy as np
+    rows = []
+    matches = {}
+    for i,sample in enumerate(samples):
+        shown = str(guesses[i]) if eligible[i] and margins[i] > .02 else "Abstain"
+        rows.append((sample,shown,True))
+        if shown != "Abstain" and shown != sample["label"]:
+            candidates = [j for j,s in enumerate(samples) if s["label"]==shown
+                          and s["day"]!=sample["day"] and np.isfinite(similarities[i,j])]
+            nearest = max(candidates,key=lambda j:similarities[i,j])
+            matches[sample["id"]] = (samples[nearest]["id"],float(margins[i]))
+    rows.sort(key=lambda row: -matches.get(row[0]["id"],(None,-1))[1])
+    result = score_predictions(rows)
+    for failure in result["failures"]:
+        if failure["crop_id"] in matches:
+            ref,gap = matches[failure["crop_id"]]
+            failure.update(reference_id=ref, margin=round(gap,5))
+    for entry in result["per_goat"].values():
+        entry["detection_recall"] = None
+    result.update(split="training-day retrieval",synthetic=False,
+                  evaluation_set=digest(sorted((s["id"],s["label"],s["day"]) for s in samples)))
+    return result
+
+
+def publish_comparison(store, report):
+    method = report["scores"]["combined"]
+    records = []
+    for k,title in (("0","Nearest example"),("3","Three matching receipts")):
+        options = method["trials"] if k=="0" else method["agreement"][k]
+        row, = (trial for trial in options if trial["margin"] == .02)
+        metrics = method["reviews"][k]
+        if (row["margin"] != .02 or row["correct"] != sum(r["correct"] for r in metrics["per_goat"].values())
+                or row["wrong"] != sum(r["named"]-r["correct"] for r in metrics["per_goat"].values())):
+            raise ValueError("Review counts differ from retrieval trial")
+        key = "coat-" + digest([report["version"],report["revision"],k,metrics])[:20]
+        record = dict(id=key,title="Training days · "+title+" · margin 0.02 · "+report["version"][:8],
+            status="Training diagnostic",timestamp=report["timestamp"],revision=report["revision"],
+            recipe="coat_probe.py on the screened export, combined color and texture, margin 0.02",
+            input="Training crops only · "+report["version"][:8],
+            result=f'{row["correct"]} correct, {row["wrong"]} wrong, {row["abstained"]} abstained',
+            decision="Private comparison only. No validation or final evaluation.",
+            next="Inspect high-margin errors and compare the nearest reference crop.",recognition=metrics)
+        records.append((key,json.dumps(record,allow_nan=False)))
+    with store.connect() as db:
+        db.executemany("INSERT OR IGNORE INTO experiments VALUES (?,?)",records)
+
+
 def evaluate(samples, vectors, check):
     import numpy as np
     if len(samples) != len(vectors) or not samples or any(s["split"]!="train" for s in samples):
@@ -101,10 +151,15 @@ def evaluate(samples, vectors, check):
         margins = np.diff(np.sort(scores,axis=1)[:,-2:],axis=1).ravel()
         guesses = np.array(NAMES)[order[:,-1]]
         agreements = {}
+        reviews = {}
+        if key == "combined":
+            reviews["0"] = review_cases(samples,guesses,margins,np.ones(len(samples),bool),similarities)
         for k in (1,3,5):
             eligible = consensus(similarities,labels,sessions,guesses,k)
+            if key == "combined" and k == 3:
+                reviews["3"] = review_cases(samples,guesses,margins,eligible,similarities)
             agreements[str(k)] = trials(labels,guesses,margins,eligible)
-        reports[key] = dict(trials=trials(labels,guesses,margins,True), agreement=agreements,
+        reports[key] = dict(trials=trials(labels,guesses,margins,True), agreement=agreements, reviews=reviews,
                             feature_sha256=sha256(x.tobytes()).hexdigest())
     return reports
 
@@ -154,9 +209,10 @@ def main():
     verify()
     report = probe(store,manifest,json.loads((args.folder/"similarity.json").read_text()),check)
     verify()
-    report.update(elapsed_s=round(time.monotonic()-started,3),
+    report.update(timestamp=datetime.now(UTC).isoformat(), elapsed_s=round(time.monotonic()-started,3),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
     save(args.folder/"coat-probe.json",report)
+    publish_comparison(store, report)
     for key,method in report["scores"].items():
         print(key,[(t["margin"],t["correct"],t["wrong"]) for t in method["trials"]])
 

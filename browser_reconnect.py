@@ -143,6 +143,25 @@ def check(folder):
                 if not js("return el('appearance-audit').hidden && !el('appearance-results').children.length"):
                     raise RuntimeError("Stale appearance counts remained visible")
                 print("Appearance comparison distinguished zero from missing and cleared on edit.")
+                if not js("""
+                  const data = {split:"training-day retrieval", synthetic:false,
+                    evaluation_set:"fixture",unknown_rejection:null,unknown_support:0,
+                    per_goat:{},confusion:{Nova:{Dexter:1}},failure_count:1,
+                    failures:[{actual:"Nova",shown:"Dexter",crop_id:"query",
+                      reference_id:"other",margin:.0381}]};
+                  const runs = ["run-left","run-right"].map(id=>{
+                    el(id).replaceChildren(new Option(id,id));
+                    return {id,title:id,recognition:data};
+                  });
+                  showComparison(runs);
+                  const row = el("run-grid").querySelector("details:last-child p");
+                  return row.textContent.includes("Nova → Dexter") &&
+                    row.textContent.includes("margin 0.038") &&
+                    row.children[0].pathname==="/api/crops/query/image" &&
+                    row.children[1].pathname==="/api/crops/other/image";
+                """):
+                    raise RuntimeError("Incorrect nearest example links")
+                print("Wrong-name comparison kept query and reference links separate.")
                 from identity_replay import comparison
                 js("showIdentityCases("+json.dumps(comparison())+")")
                 summary = js("""

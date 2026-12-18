@@ -74,6 +74,12 @@ function showComparison(runs, inspect = false) {
       const row = make("p", `${failure.actual} → ${failure.shown} · `, failures);
       const link = make("a", "Open crop", row);
       link.href = "/api/crops/" + encodeURIComponent(failure.crop_id) + "/image";
+      if (failure.reference_id) {
+        row.append(" · ");
+        const ref = make("a", "Closest " + failure.shown + " example", row);
+        ref.href = "/api/crops/" + encodeURIComponent(failure.reference_id) + "/image";
+        row.append(" · margin " + failure.margin.toFixed(3));
+      }
       if (inspect) {
         const image = make("img", "", row);
         image.alt = failure.actual + " source crop";
