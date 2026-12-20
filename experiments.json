@@ -7973,5 +7973,17 @@
     "result": "Daily wins on training days gave 99 correct and 12 wrong. On validation, three receipts gave 15 correct and zero wrong. Daily wins gave 18 correct and three wrong, including two Newton and one Rowan called Nova. Omitted identity rejection fell from 30/33 to 15/33. All 353 tests passed.",
     "decision": "Keep the conservative baseline. Leave live names disabled and require confirmation for suggested labels.",
     "next": "Audit training views that favor Nova over Newton or Rowan for background and occlusion."
+  },
+  {
+    "id": "m3-nova-patches-20261220",
+    "timestamp": "2026-12-20T15:45:26Z",
+    "revision": "4684161",
+    "title": "White patches kept every false Nova call",
+    "status": "Training only · rejected",
+    "recipe": "Run daily_markings.py <export> --guarded at 3c1c52a. Same script as marking_probe.py at 4684161. See M3.md.",
+    "input": "a49abf5c, 271 training views and daily training predictions from 7dd3559. Reviewed six cross-day error pairs visually.",
+    "result": "The test retained 33/39 correct Nova calls and all six mistakes (four Cosmo, one Rowan, one Dexter). Three of seven negatives also had bright patches. OBS sampled at 30 fps with zero losses.",
+    "decision": "Discard the whole-crop marking check. Keep public identification off.",
+    "next": "Check whether the head and ears are visible before interpreting a white patch."
   }
 ]
