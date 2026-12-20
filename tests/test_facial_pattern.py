@@ -52,3 +52,16 @@ class PatternTests(unittest.TestCase):
         del report["trials"]["spatial"]["scores"]["Rowan"]
         with self.assertRaises(ValueError):
             validation_cases(base,loc,report)
+
+    def test_posthoc_geometry_is_bound_to_scores(self):
+        from pattern_review import add_audit
+        from recognition import digest
+        cases=[dict(id="q",auto=[0,0,8,8],scores=dict(spatial=-.2))]
+        audit=dict(source=digest(cases),role="post-hoc validation only",reviewer="assistant",
+                   items=[dict(id="q",auto=[0,0,8,8],manual=[0,0,4,8],iou=.5)])
+        result=add_audit(cases,audit)
+        self.assertEqual(result[0]["scores"],cases[0]["scores"])
+        self.assertNotIn("manual",cases[0])
+        audit["items"][0]["iou"]=1
+        with self.assertRaises(ValueError):
+            add_audit(cases,audit)

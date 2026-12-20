@@ -9,6 +9,7 @@ from facial_pattern import CONFIG
 from paired_head_review import compare
 from proposal_identity import receipts
 from recognition import digest
+from regions import iou
 
 
 def validation_cases(prior,location,score):
@@ -25,7 +26,20 @@ def validation_cases(prior,location,score):
     return sorted(cases,key=lambda c:(c["name"]=="Nova",c["scores"]["spatial"]))
 
 
-def publish(source,annotations,locator,head_path,control,absence,pattern,baseline,location,score):
+def add_audit(cases,audit):
+    if (audit["source"]!=digest(cases) or audit["role"]!="post-hoc validation only"
+            or audit["reviewer"]!="assistant"):
+        raise ValueError("Different post-hoc evidence")
+    result=[]
+    for case,item in zip(cases,audit["items"],strict=True):
+        if (case["id"]!=item["id"] or case["auto"]!=item["auto"]
+                or iou(item["manual"],item["auto"])!=item["iou"]):
+            raise ValueError("Mismatched head review")
+        result.append(case|dict(manual=item["manual"],iou=item["iou"]))
+    return result
+
+
+def publish(source,annotations,locator,head_path,control,absence,pattern,baseline,location,score,audit_path=None):
     base,tags,loc,heads,whole,loss,training,prior,vl,vs=map(checked,(
         source,annotations,locator,head_path,control,absence,pattern,baseline,location,score))
     gallery,queries=partition(*[json.loads((source.parent/n).read_text()) for n in ("manifest.json","similarity.json")])
@@ -47,7 +61,12 @@ def publish(source,annotations,locator,head_path,control,absence,pattern,baselin
             for field,v in s.items():
                 lookup[k]["scores"][method+"_"+field]=v
     validation=validation_cases(prior,vl,vs)
-    key="markings-"+digest([training,vs,whole,loss])[:18]
+    sources=[training,vs,whole,loss]
+    if audit_path:
+        audit=checked(audit_path)
+        validation=add_audit(validation,audit)
+        sources.append(audit)
+    key="markings-"+digest(sources)[:18]
     record=dict(id=key,title="Can light markings distinguish Cosmo from Nova?",
                 status="Private diagnostic",timestamp=vs["timestamp"],revision=vs["revision"],
                 recipe="Train on simultaneous pairs. Compare the amount of local contrast with its placement in a grid.",
@@ -56,6 +75,10 @@ def publish(source,annotations,locator,head_path,control,absence,pattern,baselin
                 decision="Do not promote. This validation sample contains one false Nova call.",
                 next="Compare the two withheld photos, then inspect the three training removal errors.",
                 pattern_cases=dict(training=cases,validation=validation))
+    if audit_path:
+        record["title"]="Where did the model look on validation photos?"
+        record["input"]+=" Solid validation outlines were estimated by the assistant after scoring. Only dashed automated boxes were used for these decisions."
+        record["result"]+=f' The automatic region reached half overlap on {sum(c["iou"]>=.5 for c in validation)} of {len(validation)} reviewed calls.'
     with store.connect() as db:
         db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",(key,json.dumps(record)))
     print(key,len(cases),len(validation))
