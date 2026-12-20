@@ -65,7 +65,7 @@ def rank(data,w):
     return np.linalg.solve(gram,d.mean(0))
 
 
-def compare(rows,boxes,data,check):
+def compare(rows,boxes,data,check,export=None):
     import numpy as np
     models={}
     out=[]
@@ -76,6 +76,8 @@ def compare(rows,boxes,data,check):
         w,b=balanced(examples)
         v=rank(examples,w)
         models[day]=digest(dict(train=[rows[i]["id"] for i in train],w=w.tolist(),b=b,v=v.tolist()))
+        if export is not None:
+            export[day]=dict(train=[rows[i]["id"] for i in train],w=w.tolist(),b=b,v=v.tolist())
         for i in test:
             key=rows[i]["id"]
             candidates,x,y=data[i]
