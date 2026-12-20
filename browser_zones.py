@@ -186,11 +186,12 @@ def motion_frames(report, anchors):
     results = compare(report,anchors)["observed"]["motion"]
     allowed = results["scripted_gate"]["0"]["eligible_at_ms"]
 
+    width,height=report.get("frame_size",(1920,1080))
     def normalize(box):
         x,y,r,b = box
-        if not 0 <= x < r <= 1920 or not 0 <= y < b <= 1080:
+        if not 0 <= x < r <= width or not 0 <= y < b <= height:
             raise ValueError("Invalid recorded detection")
-        return [x/1920,y/1080,(r-x)/1920,(b-y)/1080]
+        return [x/width,y/height,(r-x)/width,(b-y)/height]
 
     output = []
     for frame,target,track in zip(report["frames"],anchors["boxes"],results["sequence"],strict=True):

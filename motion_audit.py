@@ -110,6 +110,9 @@ def compare(report, anchors):
     if report["status"] != "measured" or report["source"] != anchors["source"] or report["hz"] != 5:
         raise ValueError("Expected the completed matching 5 Hz report")
     frames = report["frames"]
+    width,height=report.get("frame_size",(1920,1080))
+    if (width,height) not in ((1920,1080),(1280,720)):
+        raise ValueError("Unexpected frame dimensions")
     boxes = anchors["boxes"]
     if not 12 <= len(frames) == len(boxes) <= 30:
         raise ValueError("Expected a complete annotated sequence")
@@ -117,7 +120,11 @@ def compare(report, anchors):
         if not -.001 <= frame["timestamp"]-(index+.5)/5 <= .04:
             raise ValueError("Misaligned timestamp")
         a,b,c,d = box
-        if not 0 <= a < c <= 1920 or not 0 <= b < d <= 1080:
+        for item in frame["items"]+frame.get("weak",[]):
+            x,y,r,v=item["box"]
+            if not (0<=x<r<=width and 0<=y<v<=height):
+                raise ValueError("Invalid recorded proposal")
+        if not 0 <= a < c <= width or not 0 <= b < d <= height:
             raise ValueError("Invalid reference rectangle")
     mid = len(frames)//2
     cases = {"observed":{}, "one_hz":{"stride":5}, "two_misses":{"dropped":(mid-1,mid)},

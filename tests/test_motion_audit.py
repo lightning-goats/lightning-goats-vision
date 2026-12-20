@@ -22,6 +22,19 @@ class MotionAuditTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             motion_frames(self.report,self.reference | {"source":"other"})
 
+    def test_training_clip_bounds_and_projection(self):
+        from browser_zones import motion_frames
+        self.report["frame_size"]=[1280,720]
+        self.assertEqual(motion_frames(self.report,self.reference)[2]["box"],
+                         [10/1280,10/720,50/1280,50/720])
+        self.report["frames"][2]["weak"]=[dict(box=[600,400,1400,610],score=.3)]
+        with self.assertRaises(ValueError):
+            compare(self.report,self.reference)
+        self.report["frames"][2]["weak"]=[]
+        self.reference["boxes"][2]=[0,0,500,800]
+        with self.assertRaises(ValueError):
+            compare(self.report,self.reference)
+
     def test_gap_and_epoch_distinction(self):
         result = compare(self.report, self.reference)
         self.assertEqual(result["observed"]["motion"]["matches"],18)

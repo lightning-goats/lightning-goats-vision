@@ -23,12 +23,19 @@ def capture(path, anchors, db, report):
     from detection import Detector
     from snapshot_review import SnapshotGuard
 
-    if path.parent.resolve() != (LOCAL / "recordings").resolve() or path.suffix != ".mkv":
+    from clip_store import PATTERN,LIMIT
+    recordings=(LOCAL/"recordings").resolve()
+    managed=path.parent.resolve()==recordings/"sequences"
+    if path.suffix!=".mkv" or (not managed and path.parent.resolve()!=recordings):
         raise ValueError("Expected an approved local MKV")
+    if managed and (path.is_symlink() or not PATTERN.fullmatch(path.name) or path.stat().st_size>LIMIT):
+        raise ValueError("Invalid managed clip")
     if not 1 <= len(anchors["boxes"]) <= 30:
         raise ValueError("Select at most six seconds")
     with path.open("rb") as f:
         session = file_digest(f, "sha256").hexdigest()
+    if managed and path.stem[-64:]!=session:
+        raise ValueError("Changed clip")
     check_sample(db, session, anchors)
     gate = OverlayGate()
     guard = SnapshotGuard()
@@ -45,8 +52,9 @@ def capture(path, anchors, db, report):
     with av.open(str(path), format="matroska", options={"protocol_whitelist":"file"},
                  hwaccel=HWAccel("cuda", allow_software_fallback=False)) as video:
         stream = video.streams.video[0]
-        if (stream.width, stream.height) != (1920,1080):
+        if (stream.width, stream.height) != ((1280,720) if managed else (1920,1080)):
             raise ValueError("Unexpected recording size")
+        report["frame_size"]=[stream.width,stream.height]
         stream.codec_context.thread_count = 1
         for frame in video.decode(video=0):
             if not gate.allows_output() or time.monotonic()-start > 130:
