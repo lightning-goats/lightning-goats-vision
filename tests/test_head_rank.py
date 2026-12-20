@@ -42,3 +42,23 @@ class RankTests(unittest.TestCase):
         rank["cases"]*=2
         with self.assertRaises(ValueError):
             locations(tags,loc,rank,"balanced")
+
+    def test_comparison_checks_measured_overlap(self):
+        from rank_review import compare
+        from recognition import digest
+        box=[0,0,20,20]
+        tags=dict(boxes={"a":box})
+        p=dict(id="a",box=box,iou=1.)
+        loc=dict(location=dict(selection=digest(tags["boxes"]),
+                                predictions=[p|dict(method=m) for m in ("combined","mined")]))
+        rank=dict(source=digest(loc),cases=[dict(id="a",balanced=p,rank=p)])
+        prior=dict(ids=["a"],trials={k:dict(scores=[dict(auto=.5)]) for k in ("pooled","spatial")})
+        rows=[dict(id="a",label="Nova",day="d",split="train")]
+        def checked():
+            parts=[dict(method=m,source=digest([rank,prior]),trials=dict(pooled=[.5],spatial=[.5]))
+                   for m in ("combined","balanced","rank")]
+            return compare(rows,tags,loc,rank,prior,parts,set())
+        self.assertEqual(checked()[0]["choices"]["rank"]["scale"],1)
+        rank["cases"][0]["rank"]=p|dict(iou=.6)
+        with self.assertRaises(ValueError):
+            checked()

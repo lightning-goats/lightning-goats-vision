@@ -2036,6 +2036,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.rank_cases) showRankCases(run.rank_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
     if (run.paired_coat) showPairedCoat(run.paired_coat);
@@ -2166,4 +2167,76 @@ function showPairedHeads(rows,validation) {
   choice.onchange=draw;
   filter.onchange=update;
   update();
+}
+
+function showRankCases(rows) {
+  const methods={mined:"Original",combined:"Without mining",balanced:"Equal weights",rank:"Photo ranking"};
+  const method=append("experiment","select","");
+  method.setAttribute("aria-label","Head locator to compare");
+  for (const k of ["balanced","combined","rank"]) method.add(new Option(methods[k],k));
+  const feature=append("experiment","select","");
+  feature.setAttribute("aria-label","Marking feature");
+  feature.add(new Option("Pooled contrast","pooled"));
+  feature.add(new Option("Contrast grid","grid"));
+  const stats=append("experiment","div","");
+  const filter=append("experiment","select","");
+  filter.setAttribute("aria-label","Head comparison subset");
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Locator comparison photo");
+  const strip=append("experiment","div","");
+  strip.className="ear-pair";
+  const detail=append("experiment","p","");
+  detail.setAttribute("aria-live","polite");
+  const hit=(r,k)=>r.choices[k].iou>=.5;
+  const right=(r,k)=>(r.choices[k][feature.value]>0)===(r.name==="Nova");
+  const subsets=[
+    ["Removal errors",r=>r.failed],
+    ["Gained head",r=>hit(r,method.value)&&!hit(r,"mined")],
+    ["Lost head",r=>!hit(r,method.value)&&hit(r,"mined")],
+    ["Original oversized",r=>r.choices.mined.scale>=2],
+    ["Correct name on missed head",r=>r.manual&&!hit(r,method.value)&&right(r,method.value)],
+    ["All marked",r=>r.manual],
+    ["Unclear",r=>!r.manual]
+  ];
+  function photo(){
+    strip.replaceChildren();
+    detail.textContent="";
+    if (!choice.length) return;
+    const r=rows[Number(choice.value)];
+    const lines=[];
+    for (const k of ["mined",method.value]){
+      const c=r.choices[k];
+      headImage(strip,r.id,methods[k]+(r.manual?" · IoU "+(100*c.iou).toFixed(1)+"%":""),r.manual,c.box);
+      lines.push(methods[k]+" · "+c[feature.value].toFixed(3)+" · "+(c[feature.value]>0?"Nova":"Cosmo"));
+    }
+    detail.textContent=lines.join(" / ");
+  }
+  function list(){
+    choice.replaceChildren();
+    rows.forEach((r,i)=>{
+      if (subsets[filter.selectedIndex][1](r)) choice.add(new Option((i+1)+" · "+r.day+" · "+r.name,i));
+    });
+    choice.disabled=!choice.length;
+    photo();
+  }
+  function refresh(){
+    const selected=filter.selectedIndex;
+    stats.replaceChildren();
+    filter.replaceChildren();
+    const marked=rows.filter(r=>r.manual);
+    for (const k of ["mined",method.value]){
+      const p=document.createElement("p");
+      p.textContent=methods[k]+" · "+marked.length+" marked · "+marked.filter(r=>hit(r,k)).length+
+        " head hits · "+marked.filter(r=>right(r,k)).length+" correct names · "+
+        marked.filter(r=>hit(r,k)&&right(r,k)).length+" joint hits";
+      stats.append(p);
+    }
+    for (const [label,keep] of subsets) filter.add(new Option(label+" · "+rows.filter(keep).length));
+    filter.selectedIndex=Math.max(0,selected);
+    list();
+  }
+  choice.onchange=photo;
+  filter.onchange=list;
+  method.onchange=feature.onchange=refresh;
+  refresh();
 }
