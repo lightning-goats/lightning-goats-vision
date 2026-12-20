@@ -8393,5 +8393,17 @@
     "result": "467 tests passed in 60.705 s. Initial originless script edit rejected with HTTP 403. Firefox label buttons then verified a hidden choice, disagreement and corrected agreement. LAN counts all zero with no pending training crops. OBS process unchanged, 30 fps with zero reported losses in latest 62 s.",
     "decision": "Keep choices separate from verified labels. Report prospective evidence only once fresh images receive independent reviews.",
     "next": "Use the first eligible new training receipts. No holdout submissions."
+  },
+  {
+    "id": "m4-visible-coverage-20261220",
+    "timestamp": "2026-12-20T18:33:59Z",
+    "revision": "80166d4",
+    "title": "Platform coverage including obscured rear goats",
+    "status": "measured",
+    "recipe": "Run clip_sensitivity.py against the private provisional platform annotations. Run browser_clips.py with an isolated synthetic database. See M4.md.",
+    "input": "18 indexed training frames with frozen decisions. Assistant knew earlier results and compared one versus two unresolved rear goats.",
+    "result": "Newton 11 correct, three missed and four detected without a name. Rear hits zero. All-visible coverage 11/36 or 11/54. Name returned 600 ms after loss. Firefox jumped to the synthetic miss. 468 tests passed.",
+    "decision": "No operator edits. Treat the visibility counts as scenarios for one short clip. No release finding.",
+    "next": "Measure rear mesh misses on additional independent scenes. Await direct clip reviews and real crossings."
   }
 ]
