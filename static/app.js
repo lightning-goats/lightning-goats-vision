@@ -2038,6 +2038,7 @@ async function showExperiment() {
     if (run.view_cases?.length) showViews(run.view_cases);
     if (run.rank_cases) showRankCases(run.rank_cases);
     if (run.herd_cases) showTransferCases(run.herd_cases,true);
+    if (run.vertical_cases) showVerticalCases(run.vertical_cases);
     if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
@@ -2288,4 +2289,70 @@ function showTransferCases(rows,herd=false) {
   goat.onchange=refresh;
   photo.onchange=draw;
   refresh();
+}
+
+function showVerticalCases(rows) {
+  const controls=append("experiment","div","");
+  controls.className="guide-filters";
+  function select(label,options) {
+    const field=document.createElement("label");
+    const input=document.createElement("select");
+    for (const [value,text] of Object.entries(options)) input.add(new Option(text,value));
+    field.append(label,input);
+    controls.append(field);
+    input.onchange=draw;
+    return input;
+  }
+  const method=select("Rule",{agreement:"Agreement",ridge:"Ridge",daily:"Daily support"});
+  const region=select("Added region",{middle:"Middle",lower:"Lower",both:"Both"});
+  const group=select("Head",{all:"All",miss:"Missed",hit:"Found",unclear:"Unclear",unmarked:"Outside head study"});
+  const names=[...new Set(rows.map(r=>r.label))].sort();
+  const goat=select("Reviewed as",{all:"All",...Object.fromEntries(names.map(n=>[n,n]))});
+  const change=select("Photos",{changed:"Changed calls",wrong:"Wrong after change",lost:"Lost correct names",
+    gain:"New correct names",all:"All"});
+  const summary=append("experiment","div","");
+  summary.setAttribute("aria-live","polite");
+  const photo=select("Example",{});
+  const strip=append("experiment","div","");
+  strip.className="reference-strip validation-views";
+  const call=(r,arm)=>r.calls[arm][method.value];
+  function preview() {
+    strip.replaceChildren();
+    if (!photo.value) return;
+    const r=rows[Number(photo.value)];
+    const link=document.createElement("a"),image=document.createElement("img");
+    link.href="/api/crops/"+encodeURIComponent(r.id)+"/image";
+    image.alt="Reviewed as "+r.label;
+    image.src=link.href;
+    link.append(image,image.alt,document.createElement("br"),r.day);
+    strip.append(link);
+    for (const [k,label] of Object.entries({original:"Original",middle:"Middle",lower:"Lower",both:"Both"})) {
+      link.append(document.createElement("br"),label+" · "+(call(r,k)||"Withheld"));
+    }
+  }
+  function draw() {
+    const subset=rows.filter(r=>(goat.value==="all" || goat.value===r.label) &&
+      (group.value==="all" || group.value===r.part));
+    summary.replaceChildren();
+    for (const arm of ["original",region.value]) {
+      const correct=subset.filter(r=>call(r,arm)===r.label).length;
+      const withheld=subset.filter(r=>!call(r,arm)).length;
+      const p=document.createElement("p");
+      p.textContent=(arm==="original"?"Original":region.selectedOptions[0].text)+" · "+correct+
+        " correct · "+(subset.length-correct-withheld)+" wrong · "+withheld+" withheld";
+      summary.append(p);
+    }
+    photo.replaceChildren();
+    for (const r of subset) {
+      const a=call(r,"original"),b=call(r,region.value);
+      if (!({changed:a!==b,wrong:b && b!==r.label,lost:a===r.label && a!==b,
+          gain:b===r.label && a!==b,all:true})[change.value]) continue;
+      photo.add(new Option((photo.length+1)+" · "+r.label+" · "+(a||"—")+" → "+(b||"—"),String(rows.indexOf(r))));
+    }
+    photo.disabled=!photo.length;
+    if (photo.disabled) photo.add(new Option("No matching photos",""));
+    preview();
+  }
+  photo.onchange=preview;
+  draw();
 }

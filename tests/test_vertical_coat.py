@@ -39,3 +39,22 @@ class VerticalTests(unittest.TestCase):
         self.assertEqual(out["ridge"]["miss"]["wrong"],1)
         self.assertEqual(out["agreement"]["miss"]["wrong"],0)
         self.assertEqual(out["daily"]["miss"]["correct"],1)
+
+    def test_review_rejects_mismatched_summary_and_source(self):
+        from vertical_review import join
+        from vertical_coat import CONFIG
+        from recognition import digest
+        rows=[dict(id=1,label="Dexter",split="train",day=2)]
+        herd=dict(cases=[])
+        trial=dict(predictions=[dict(ridge=["Dexter"],agreement=None,daily=None)])
+        base=dict(selection=digest(rows),results=dict(none=trial))
+        summary=summarize(rows,["unmarked"],trial["predictions"])
+        keys=("original","middle","lower","both")
+        report=dict(config=CONFIG,source=digest([base,herd]),results=dict.fromkeys(keys,trial),
+                    summary=dict.fromkeys(keys,summary))
+        self.assertEqual(join(rows,base,herd,report)[0]["calls"]["middle"]["ridge"],"Dexter")
+        with self.assertRaises(ValueError):
+            join(rows,base,herd,dict(report,source="stale"))
+        report["summary"]["middle"]={}
+        with self.assertRaises(ValueError):
+            join(rows,base,herd,report)
