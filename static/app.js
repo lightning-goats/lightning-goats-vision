@@ -1198,6 +1198,11 @@ function showIdentityCases(cases) {
     note.textContent = "Wrong-name time " + before.wrong_ms + " → " + after.wrong_ms +
       " ms · correct observations " + before.correct + " → " + after.correct + " of " + rows.length +
       " · displayed name changes " + before.switches + " → " + after.switches;
+    if ("reacquire_ms" in before && "reacquire_ms" in after) {
+      const delay = value=>value==null?"No recovery":value+" ms";
+      note.textContent += " · First correct name after return "+delay(before.reacquire_ms)+" → "+delay(after.reacquire_ms)+
+        " · Unnamed "+before.unnamed_ms+" → "+after.unnamed_ms+" ms · Duplicate frames "+before.duplicates+" → "+after.duplicates;
+    }
     const table = document.createElement("table");
     table.className = "motion-table";
     const header = table.insertRow();
