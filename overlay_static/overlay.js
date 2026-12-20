@@ -213,6 +213,9 @@ function renderFrame(timestamp) {
     }
     positions = occupied;
     if (preview) {
+      // Permit local measurement of the packet actually painted, including empty frames.
+      if (active) canvas.dataset.sample = JSON.stringify([active.epoch,active.seq,active.frame_ms]);
+      else delete canvas.dataset.sample;
       ctx.fillStyle = "#172019";
       ctx.fillRect(6, 6, 175, 26);
       ctx.fillStyle = "#fff0a6";

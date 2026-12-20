@@ -102,12 +102,18 @@ def main():
     parser.add_argument("--port", type=int, default=8793)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--demo", action="store_true", help="Enable only the private synthetic preview")
+    modes.add_argument("--training-replay",type=Path,help="Private simulated playback of a registered training sequence")
     modes.add_argument("--snapshot-file", type=Path, help="Read an atomically replaced real snapshot")
     parser.add_argument("--demo-scores", action="store_true", help="Add synthetic totals to --demo")
     parser.add_argument("--geometry", type=Path, help="Local crop, scene transform and reserved rectangles")
     args = parser.parse_args()
     if args.demo_scores and not args.demo:
         parser.error("--demo-scores requires --demo")
+    rows = None
+    if args.training_replay:
+        import sequence_preview
+        rows = sequence_preview.load(args.training_replay,ROOT)
+        args.demo = True
     gate = OverlayGate()
     epoch = uuid.uuid4().hex
     epoch_ms = time.time_ns() // 1_000_000
@@ -131,8 +137,11 @@ def main():
             body = read_snapshot(args.snapshot_file) if gate.allows_output() else b""
         elif path == "/preview-snapshot" and args.demo:
             elapsed = time.monotonic() - started
-            body = (json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed, scores=args.demo_scores)).encode()
-                    if gate.allows_output() else b"")
+            body = b""
+            if gate.allows_output():
+                value = (sequence_preview.packet(rows,epoch,epoch_ms,int(elapsed*1000)) if rows else
+                         synthetic_snapshot(epoch,epoch_ms,int(elapsed*10),elapsed,scores=args.demo_scores))
+                body = json.dumps(value).encode()
         else:
             return 404, {}, b""
         return (200 if body else 204), {
