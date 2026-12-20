@@ -15,6 +15,7 @@ from recognition import digest,NAMES
 from recurring_views import unchanged
 from replay_inputs import read_crops
 from reviewed_dataset import save,snapshot
+from vision_control import OverlayGate
 
 
 def measure(im):
@@ -47,29 +48,39 @@ def summary(rows):
         "all":counts(rows),"correct":counts([r for r in rows if r["correct"]])}
 
 
-def run(store,path,check):
+def run(store,path):
     from PIL import Image
     start=time.monotonic()
     source=checked(path)
     folder=path.parent
     manifest=json.loads((folder/"manifest.json").read_text())
     gallery,_=partition(manifest,json.loads((folder/"similarity.json").read_text()))
-    def verify():
+    session=OverlayGate()
+    def verify(check):
+        if not session.allows_output():
+            raise SystemExit("Vision control changed between batches")
         check()
         days=json.loads((store.path.parent/"recording-days.json").read_text())
         if (not unchanged(manifest,snapshot(store,days,"America/Denver")) or source["omitted"] is not None
                 or source["version"]!=manifest["dataset_version"] or source["selection"]!=digest(gallery)):
             raise ValueError("Changed training selection")
-    verify()
+    predictions=source["results"]["none"]["predictions"]
+    if len(predictions)!=len(gallery):
+        raise ValueError("Incomplete predictions")
     rows=[]
-    for (sample,raw),p in zip(read_crops(store,gallery,check),source["results"]["none"]["predictions"],strict=True):
-        if sample["label"] not in NAMES:
-            continue
-        with Image.open(BytesIO(raw),formats=["PNG"]) as image:
-            cases=measure(image.convert("RGB"))
-        rows.append(dict(id=sample["id"],label=sample["label"],cases=cases,
-                         correct=bool(p["ridge"] and p["ridge"][0]==sample["label"])))
-    verify()
+    for offset in range(0,len(gallery),96):
+        with diagnostic(True) as check:
+            verify(check)
+            subset=gallery[offset:offset+96]
+            for (sample,raw),p in zip(read_crops(store,subset,check),predictions[offset:offset+96],strict=True):
+                if sample["label"] not in NAMES:
+                    continue
+                with Image.open(BytesIO(raw),formats=["PNG"]) as image:
+                    cases=measure(image.convert("RGB"))
+                rows.append(dict(id=sample["id"],label=sample["label"],cases=cases,
+                                 correct=bool(p["ridge"] and p["ridge"][0]==sample["label"])))
+            verify(check)
+            print("Screened",offset+len(subset),flush=True)
     report=dict(source=digest(source),rows=rows,summary=summary(rows),elapsed_s=time.monotonic()-start,
                 timestamp=datetime.now(UTC).isoformat(),revision=subprocess.check_output(
                     ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
@@ -80,6 +91,5 @@ def run(store,path,check):
 
 if __name__=="__main__":
     import sys
-    with diagnostic(True) as check:
-        config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),Path(sys.argv[1]),check)
+    config=json.loads((ROOT/"config.json").read_text())
+    run(Store(ROOT/config["database"],config),Path(sys.argv[1]))
