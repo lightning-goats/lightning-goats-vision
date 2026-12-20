@@ -131,3 +131,15 @@ class PriorityTest(TestCase):
             pages = [r["id"] for offset in (0,50) for r in self.store.crops.page(status,offset,split="train")]
             self.assertCountEqual(pages,ids[2:])
         self.assertEqual([r["id"] for r in self.store.crops.page(split="unassigned")],ids[:2])
+
+    def test_refresh_prefers_unseen_receipts_and_less_repetitive_boxes(self):
+        reviewed = self.add("old",10,label="Nova")
+        from_old = self.add("old",150,score=.01)
+        similar = self.add("same-area",10,score=.1,stamp="2026-12-16T01:59:59Z")
+        different = self.add("different",60,score=.9)
+        rows = self.store.crops.page("priority")
+        self.assertEqual([r["id"] for r in rows],[different,similar,from_old])
+        self.assertEqual([r["priority"]["reviewed_here"] for r in rows],[0,0,1])
+        self.assertEqual([r["id"] for r in self.store.crops.page("pending")],
+                         [from_old,similar,different])
+        self.assertEqual(self.store.crops.review(reviewed)["label"],"Nova")

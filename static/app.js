@@ -260,7 +260,8 @@ function optionTitle(item) {
   const time = new Date(meta.captured_utc).toLocaleString();
   if (item.priority) {
     const p = item.priority;
-    return `${p.day} · ${p.day_receipts} stills reviewed that day · ${p.third} · ${time} · ${item.label ?? "Unreviewed"}`;
+    const history = p.reviewed_here ? ` · ${p.reviewed_here} reviewed in this still` : "";
+    return `${p.day} · ${p.day_receipts} stills reviewed that day${history} · ${p.third} · ${time} · ${item.label ?? "Unreviewed"}`;
   }
   if (meta.origin?.startsWith("instar-")) return `INSTAR · ${time} · Crop ${meta.track} · ${item.label ?? "Unreviewed"}`;
   return `${source} · ${time} · Track ${meta.track} · ${item.label ?? "Unreviewed"}`;
@@ -299,7 +300,7 @@ async function loadQueue(offset = 0, preserve = false) {
       ? `Crops ${offset + 1}–${offset + data.length}`
       : "No imported crops on this page";
     if (byId("queue-filter").value === "priority") {
-      byId("queue-status").textContent += " · Training stills only. Less-reviewed Denver days come first, with a mix of positions and hours. Use appearance to identify goats. Refresh priorities after edits.";
+      byId("queue-status").textContent += " · Training stills only. Fresh crops from unseen stills come first. Similar boxes less than an hour apart may appear later. Refresh priorities after edits.";
     }
     if (byId("queue-split").value === "holdout") {
       byId("queue-status").textContent += " · Final holdout. Label independently. Keep these images out of model selection.";

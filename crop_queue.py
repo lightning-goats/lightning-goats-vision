@@ -407,7 +407,7 @@ class CropQueue:
                 meta = item["provenance"]
                 seconds = datetime.fromisoformat(meta["captured_utc"]).timestamp()
                 prior = recent[day]
-                repeat = any(abs(seconds-t) <= 3600 and iou(meta["box"],box) >= .8
+                repeat = any(abs(seconds-t) < 3600 and iou(meta["box"],box) >= .8
                              for t,box in prior[-128:])
                 if not repeat:
                     prior.append((seconds,meta["box"]))
@@ -415,7 +415,8 @@ class CropQueue:
             ranked.sort(key=likely_repeat)
         page = []
         for _,(item,day,region,hour) in ranked[offset:offset+50]:
-            item["priority"] = {"day":day[1],"day_receipts":len(days[day]),
+            item["priority"] = {"reviewed_here":reviewed[item["provenance"]["session"]],
+                                "day":day[1],"day_receipts":len(days[day]),
                                 "third":region[1],"receipts":len(views[region]),
                                 "hour":hour[1],"hour_receipts":len(hours[hour])}
             page.append(item)
@@ -447,7 +448,7 @@ class CropQueue:
             filters.append("json_extract(provenance, '$.score') " + comparison[score])
         with self.connect() as db:
             if status == "priority":
-                return self.priority_page(db,filters,values,offset) if split in (None,"train") else []
+                return self.priority_page(db,filters,values,offset,variety="balanced") if split in (None,"train") else []
             if split:
                 db.execute("BEGIN")
                 roles = assignments(db)
