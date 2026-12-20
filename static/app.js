@@ -1222,6 +1222,62 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showEarRegions(results,cases) {
+  const labels = {whole:"Whole crop",head:"Head",color:"Head color",head_color:"Head + color",
+    fused:"Whole + head",fused_color:"Whole + head + color"};
+  const table = append("experiment","table","");
+  table.className = "motion-table ear-table";
+  const header = table.insertRow();
+  for (const name of ["Features","Manual · 2","Manual · 5","Auto · 2","Auto · 5"]) {
+    const th = document.createElement("th");
+    th.textContent = name;
+    header.append(th);
+  }
+  for (const [key,...values] of results) {
+    const row = table.insertRow();
+    for (const text of [labels[key],...values]) row.insertCell().textContent = text;
+  }
+  append("experiment","p","Two goats compares Cosmo and Rowan. Five includes Dexter, Newton and Nova. The table counts correct first choices.");
+  if (!cases.length) return;
+  append("experiment","h4","Correct with the manual box, wrong with the automatic box");
+  const select = append("experiment","select","");
+  select.setAttribute("aria-label","Head location error");
+  cases.forEach((x,i)=>select.add(new Option((i+1)+" · "+x.actual+" called "+x.shown)));
+  const strip = append("experiment","div","");
+  strip.className = "ear-pair";
+  const note = append("experiment","p","");
+  note.setAttribute("aria-live","polite");
+  function render() {
+    const item = cases[select.selectedIndex];
+    strip.replaceChildren();
+    note.textContent = "Gold outline · manual. Cyan dashed outline · automatic. Box overlap "+Math.round(100*item.iou)+"%.";
+    for (const [id,label] of [[item.id,"Reviewed · "+item.actual],[item.reference,"Matched reference · "+item.shown]]) {
+      const link = document.createElement("a");
+      link.href = "/api/crops/"+encodeURIComponent(id)+"/image";
+      const frame = document.createElement("div");
+      const img = document.createElement("img");
+      img.alt = label;
+      img.onload = () => {
+        if (id!==item.id) return;
+        for (const type of ["manual","automatic"]) {
+          const [x,y,r,b] = item[type];
+          const box = document.createElement("span");
+          box.className = type;
+          Object.assign(box.style,{left:100*x/img.naturalWidth+"%",top:100*y/img.naturalHeight+"%",
+            width:100*(r-x)/img.naturalWidth+"%",height:100*(b-y)/img.naturalHeight+"%"});
+          frame.append(box);
+        }
+      };
+      img.src = link.href;
+      frame.append(img);
+      link.append(frame,label);
+      strip.append(link);
+    }
+  }
+  select.onchange = render;
+  render();
+}
+
 function showTrainingViews({items,fields,stats}) {
   const options = append("experiment","div","");
   options.className = "guide-filters";
@@ -1441,6 +1497,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.ear_results) showEarRegions(run.ear_results,run.ear_cases);
     if (run.training_views) showTrainingViews(run.training_views);
     if (run.missing_scores) showMissing(run.missing_scores,run.missing_cases,run.rejection);
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
