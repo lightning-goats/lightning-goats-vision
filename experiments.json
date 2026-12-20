@@ -8789,5 +8789,17 @@
     "result": "All four agreement errors survived session removal. Pairwise checks reduced correct agreement from 71 to 59, errors from four to three, and omission failures from 27 to 24.",
     "decision": "Reject the pairwise veto. The broadside white-foot view failed against both Cosmo and Nova.",
     "next": "Quantify how often shared fence and lighting patterns attract rival matches across all goats. Prioritize clear side views on different backgrounds on the next training day."
+  },
+  {
+    "id": "m3-lighting-projection-20261220",
+    "timestamp": "2026-12-20T21:32:41.583Z",
+    "revision": "7597a34",
+    "title": "Shared lighting and unfamiliar goat rejection",
+    "status": "Training diagnostic",
+    "recipe": "Measure lighting matches by reference goat and day. Remove three lighting directions learned from training groups only.",
+    "input": "271 provisional lighting tags, eight other training targets and 271 omitted identity checks.",
+    "result": "Projection gave 63 correct and four wrong. Requiring both versions retained 58 correct, three wrong and nine false names on omitted identities.",
+    "decision": "Keep offline. A correct broadside Rowan and a new Dexter → Rowan error appeared together.",
+    "next": "Check how often a non-goat proposal receives a name, including the striped Newton error. Measure true goat losses for each rejection rule."
   }
 ]
