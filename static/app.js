@@ -1100,7 +1100,8 @@ async function loadProject() {
     const row = append("experiments", "li", "");
     const link = document.createElement("a");
     link.href = "#run=" + encodeURIComponent(report.id);
-    link.textContent = report.title + " · " + report.status;
+    link.textContent = report.clip_window ? "Training clip · " + report.id.slice(16,26) + " · Current request"
+      : report.title + " · " + report.status;
     row.append(link);
   }
   const guide = reports.filter(r=>r.id.startsWith("training-views-"))
@@ -2018,16 +2019,66 @@ function showBorderCases(cases) {
   }
 }
 
-async function showExperiment() {
-  byId("experiment").replaceChildren();
-  if (!location.hash.startsWith("#run=")) return;
+let experimentVersion = 0;
+let windowTimer;
+
+function describeWindow(windowInfo, now) {
+  const {phase,start,end,checked,note}=windowInfo;
+  const details=[];
+  if (["request","captured"].includes(phase)) {
+    const opening=Date.parse(start);
+    if (now>=Date.parse(end)) {
+      details.push("Window ended without a final update. Check the Dell journal.");
+    } else if (now<opening) {
+      details.push("Checks begin at 08:00 Denver time on the scheduled date.");
+    } else if (now-Math.max(opening,Date.parse(checked)||0)>12*60000) {
+      details.push("Status stale. No recent check from the Dell.");
+    } else {
+      details.push("Checks run every seven minutes from the start of each hour until 17:00 Denver time.");
+    }
+  }
+  if (checked) details.push("Last check · "+new Date(checked).toLocaleString());
+  if (note) details.push(note);
+  return details;
+}
+
+async function showExperiment(refresh=false) {
+  clearTimeout(windowTimer);
+  const version=++experimentVersion;
+  const hash=location.hash;
+  const current=()=>version===experimentVersion && hash===location.hash;
+  const panel=byId("experiment");
+  if (refresh!==true) panel.replaceChildren();
+  if (!hash.startsWith("#run=")) return;
+  const dated=/^#run=training-window-\d{4}-\d{2}-\d{2}-request$/.test(hash);
+  let poll=dated;
   try {
-    const hash = location.hash;
-    const {data: run} = await get("/api/experiments/" + encodeURIComponent(hash.slice(5)));
-    if (hash !== location.hash) return;
-    append("experiment", "h3", run.title);
-    append("experiment", "p", new Date(run.timestamp).toLocaleString());
-    for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
+    const options=()=>({cache:"no-store",signal:AbortSignal.timeout(8000)});
+    const {data: run} = await get("/api/experiments/" + encodeURIComponent(hash.slice(5)),options());
+    if (!current()) return;
+    const info=run.clip_window;
+    let review;
+    if (info?.phase==="ready" && /^[a-f0-9]{64}$/.test(info.session)) {
+      try {
+        const {data: frame}=await get("/api/clips/"+info.session+"/0",options());
+        if (frame.frame===0 && /^[a-f0-9]{64}$/.test(frame.hash)) {
+          review="/clips#clip="+info.session+"&frame=0&hash="+frame.hash;
+        }
+      } catch { /* The recording may have expired or become unavailable. */ }
+      if (!current()) return;
+    }
+    panel.replaceChildren();
+    const lines=info ? describeWindow(info,Date.now()) : [];
+    const delayed=/^(Status stale|Window ended)/.test(lines[0]);
+    append("experiment", "h3", delayed ? run.title.split(" · ").slice(0,2).join(" · ") : run.title);
+    if (info) {
+      poll=dated && (info.phase==="ready" || (["request","captured"].includes(info.phase)
+        && Date.now()<Date.parse(info.end)+15*60000));
+      for (const line of lines) append("experiment","p",line);
+      if (review) append("experiment","a","Review this training clip").href=review;
+      else if (info.phase==="ready") append("experiment","p","Review unavailable or recording expired.");
+    } else append("experiment", "p", new Date(run.timestamp).toLocaleString());
+    for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, delayed ? "Verify the latest receipt on the Dell." : run.next]) {
       append("experiment", "p", value);
     }
     if (run.balance) showBalance(run.balance);
@@ -2072,9 +2123,20 @@ async function showExperiment() {
     if (run.platform) showPlatform(run.platform);
     if (run.motion_cases?.length) showMotionCases(run.motion_cases);
     if (run.identity_cases?.length) showIdentityCases(run.identity_cases);
-    byId("experiment").scrollIntoView({block:"start"});
+    if (refresh!==true) panel.scrollIntoView({block:"start"});
   } catch {
-    append("experiment", "p", "Experiment could not be loaded.");
+    if (!current()) return;
+    panel.replaceChildren();
+    append("experiment", "p", dated ? "Status unavailable. Retrying in 30 seconds." : "Experiment could not be loaded.");
+  } finally {
+    if (current() && poll) {
+      function refreshVisible() {
+        if (!current()) return;
+        if (document.hidden) windowTimer=setTimeout(refreshVisible,30000);
+        else showExperiment(true);
+      }
+      windowTimer=setTimeout(refreshVisible,30000);
+    }
   }
 }
 

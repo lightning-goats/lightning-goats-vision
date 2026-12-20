@@ -124,3 +124,58 @@ class RequestTests(TestCase):
         self.assertEqual(self.tick(),"expired")
         self.collect.assert_not_called()
         self.info.assert_not_called()
+
+    def test_current_report_tracks_capture_holds_and_ready(self):
+        from clip_request import report,run_tick
+        from dashboard import Store
+        store=Store(self.root/"app.db")
+        prefix="training-window-"+self.day+"-"
+        def current():
+            return store.experiments(prefix+"request")["clip_window"]
+        def run():
+            return run_tick(self.base,self.day,lambda:self.now)
+        report(store.path,self.day,now=self.early)
+        self.assertIsNone(current()["checked"])
+        self.assertEqual(current()["start"],"2026-12-21T08:00:00-07:00")
+        self.info.return_value["capture_holds"]=["broadcast","cpu_sample"]
+        run()
+        self.assertIn("stream health",current()["note"])
+        self.info.return_value["capture_holds"]=[]
+        def capture(store,reserve,check,*,before_open):
+            before_open()
+            path=commit(store,b"test",self.now,self.now+timedelta(seconds=7),0,check)
+            return dict(day=self.day,clip=path.name)
+        self.collect.side_effect=capture
+        run()
+        self.assertEqual(current()["phase"],"captured")
+        self.assertNotIn("note",current())
+        first=store.experiments(prefix+"captured")
+        self.now+=timedelta(minutes=7)
+        self.info.return_value["gpu_headroom"]=False
+        run()
+        self.assertIn("GPU",current()["note"])
+        self.assertNotIn("session",current())
+        self.assertEqual(first,store.experiments(prefix+"captured"))
+        self.info.return_value["gpu_headroom"]=True
+        run()
+        self.assertEqual(current()["phase"],"ready")
+        self.assertRegex(current()["session"],"^[0-9a-f]{64}$")
+        previous=current()
+        self.now+=timedelta(minutes=7)
+        run()
+        self.assertEqual(previous,current())
+        self.assertEqual(store.experiments(prefix+"armed")["timestamp"],self.early.isoformat())
+
+    def test_untrusted_holds_and_errors_are_private(self):
+        from clip_request import run_tick
+        from dashboard import Store
+        store=Store(self.root/"app.db")
+        self.info.return_value["capture_holds"]=["secret"]
+        run_tick(self.base,self.day,lambda:self.now)
+        self.info.side_effect=SystemExit("secret")
+        with self.assertRaises(SystemExit):
+            run_tick(self.base,self.day,lambda:self.now)
+        item=store.experiments("training-window-"+self.day+"-request")
+        self.assertIn("interrupted",item["clip_window"]["note"])
+        self.assertNotIn("secret",str(item))
+        self.collect.assert_not_called()

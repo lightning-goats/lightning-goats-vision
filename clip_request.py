@@ -79,7 +79,28 @@ def allowed(root,path,day,now):
             and request["control"]==state() and calendar(root,now)[1]==day and not pause_optional())
 
 
-def report(database,day):
+def safe_note(outcome):
+    messages={
+        "outside window or disabled":"Outside the scheduled hours or collection paused or disabled.",
+        "waiting for camera receipt":"Waiting for a recent camera snapshot.",
+        "stale receipt":"The camera receipt expired during admission.",
+        "request changed":"Request or collection controls changed.",
+    }
+    if outcome in messages:
+        return messages[outcome]
+    reasons={"training_date":"training date","clip_storage":"recording space",
+             "collection":"collection permission","reader":"video reader",
+             "local_camera_settings":"camera settings","workers_idle":"busy workers",
+             "timer_gap":"time before next worker","broadcast":"stream health",
+             "cpu_sample":"CPU temperature or telemetry","GPU":"GPU headroom"}
+    if outcome.startswith("waiting for "):
+        keys=outcome.removeprefix("waiting for ").split(", ")
+        if all(k in reasons for k in keys):
+            return "Waiting for "+", ".join(reasons[k] for k in keys)+"."
+    return "Check interrupted. Consult the Dell service journal."
+
+
+def report(database,day,outcome=None,*,now=None):
     path=folder(database.parent,day)
     step=phase(path)
     if step=="absent":
@@ -93,16 +114,55 @@ def report(database,day):
         "ready":("Ready","Review frames indexed. Original recording remains private.","Review the encounter in Training clips."),
     }
     status,result,action=info[step]
-    key="training-window-"+day+"-"+step
+    prefix="training-window-"+day+"-"
+    key=prefix+("armed" if step=="request" else step)
+    now=now or datetime.now(UTC)
     revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True,timeout=2).strip()
     item=dict(id=key,title="Training clip · "+day+" · "+status,status=status,
-              timestamp=datetime.now(UTC).isoformat(),revision=revision,
+              timestamp=now.isoformat(),revision=revision,
               recipe="One dated request. Check recent camera receipt, streaming health, collection controls and storage.",
               input="Six-second capture window on an assigned training date. Video only.",
               result=result,decision="No automatic retries after a camera or preparation attempt.",next=action)
+    window=dict(phase=step,checked=now.isoformat() if outcome is not None else None,
+                start=datetime.combine(date.fromisoformat(day),time(8),tzinfo=ZONE).isoformat(),
+                end=datetime.combine(date.fromisoformat(day),time(17),tzinfo=ZONE).isoformat())
+    if outcome is not None and step in ("request","captured") and outcome!=step:
+        window["note"]=safe_note(outcome)
+    if step=="ready":
+        receipt=json.loads((path/"captured").read_text())
+        match=PATTERN.fullmatch(receipt["clip"])
+        if match and receipt["day"]==day:
+            window["session"]=match[2]
+    current=prefix+"request"
     with closing(sqlite3.connect(database.resolve().as_uri()+"?mode=rw",uri=True,timeout=1)) as db:
         with db:
+            old=db.execute("SELECT report FROM experiments WHERE id=?",(current,)).fetchone()
+            if old:
+                previous=json.loads(old[0])
+                if "clip_window" not in previous:
+                    # Preserve the original single-event request during upgrade.
+                    archived=dict(previous,id=prefix+"armed")
+                    db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",
+                               (archived["id"],json.dumps(archived)))
+                elif outcome is None and previous["clip_window"]["phase"]==step:
+                    return
             db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",(key,json.dumps(item)))
+            live=dict(item,id=current,clip_window=window)
+            db.execute("INSERT OR REPLACE INTO experiments VALUES (?,?)",(current,json.dumps(live)))
+
+
+def run_tick(base,day,clock):
+    database=base/json.loads((base/"config.json").read_text())["database"]
+    before=phase(folder(database.parent,day))
+    outcome=None
+    try:
+        outcome=tick(base,day,clock)
+        return outcome
+    finally:
+        if before in ("request","captured"):
+            report(database,day,outcome or "interrupted",now=clock())
+        elif before!="absent":
+            report(database,day)
 
 
 def tick(base,day,clock):
@@ -176,11 +236,6 @@ if __name__=="__main__":
         elif args.action=="status":
             print(phase(folder(root,args.day)))
         else:
-            before=phase(folder(root,args.day))
-            try:
-                print(tick(ROOT,args.day,lambda:datetime.now(UTC)))
-            finally:
-                if before!=phase(folder(root,args.day)):
-                    report(database,args.day)
+            print(run_tick(ROOT,args.day,lambda:datetime.now(UTC)))
     except Exception as error:
         raise SystemExit("Clip request stopped ("+type(error).__name__+")") from None
