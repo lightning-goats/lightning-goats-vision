@@ -197,9 +197,36 @@ def summarize(samples,gallery,run_one,*,validation=False):
     return base,reports
 
 
-def run(store,folder,check,*,validation=False,cached=False):
+def staged(samples,vectors,marks,check,path,metadata,stage,verify):
+    """Bound work per guarded unit. Never publish a partial comparison."""
+    keys = (None,*NAMES)
+    def key(name):
+        return name or "base"
+    if stage=="first":
+        results = {key(n):folds(samples,vectors,marks,check,n) for n in keys[:3]}
+        verify()
+        record = dict(metadata=metadata,results=results)
+        save(path,record|dict(checksum=digest(record)))
+        return None
+    if stage!="second":
+        raise ValueError("Invalid training stage")
+    saved = json.loads(path.read_text())
+    if (saved.pop("checksum")!=digest(saved) or saved["metadata"]!=metadata
+            or set(saved["results"])!={key(n) for n in keys[:3]}):
+        raise ValueError("Changed training inputs or partial results")
+    def one(name):
+        if name in keys[:3]:
+            return saved["results"][key(name)]
+        return folds(samples,vectors,marks,check,name)
+    return summarize(samples,samples,one)
+
+
+def run(store,folder,check,*,validation=False,cached=False,stage=None):
     import numpy as np
+    if stage and validation:
+        raise ValueError("Staging is only for training folds")
     start = time.monotonic()
+    revision = subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip()
     manifest,audit,prior = [json.loads((folder/name).read_text()) for name in
                             ("manifest.json","similarity.json","coat-probe.json")]
     def verify():
@@ -233,12 +260,21 @@ def run(store,folder,check,*,validation=False,cached=False):
         vectors = np.stack([describe(raw)["combined"] for _,raw in read_crops(store,queries,check)])
         base,reports = validate(gallery,train,queries,vectors,flags(records),check)
     else:
-        base,reports = evaluate(samples,train,flags(records),check)
+        if stage:
+            metadata = dict(revision=revision,version=manifest["dataset_version"],config=CONFIG,
+                            selection=digest(gallery),geometry=digest(records),feature_sha256=checksum)
+            result = staged(samples,train,flags(records),check,folder/"ridge-partial.json",
+                            metadata,stage,verify)
+            if result is None:
+                print("First three training trials saved")
+                return
+            base,reports = result
+        else:
+            base,reports = evaluate(samples,train,flags(records),check)
         base["ranking"] = rank_audit(gallery,train,check)
     verify()
     stamp = datetime.now(UTC).isoformat()
-    revision = subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip()
-    report = dict(version=manifest["dataset_version"],revision=revision,config=CONFIG,seed=None,cached=cached,
+    report = dict(version=manifest["dataset_version"],revision=revision,config=CONFIG,seed=None,cached=cached,stage=stage,
                   timestamp=stamp,elapsed_s=round(time.monotonic()-start,3),feature_sha256=checksum,
                   selection=digest(samples),geometry=digest(records),folds=base,reports=reports)
     title = "Validation" if validation else "Training days"
@@ -269,6 +305,7 @@ if __name__=="__main__":
     parser.add_argument("--guarded",action="store_true")
     parser.add_argument("--validation",action="store_true")
     parser.add_argument("--cached-gallery",action="store_true")
+    parser.add_argument("--stage",choices=("first","second"))
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config=json.loads((ROOT/"config.json").read_text())

@@ -102,3 +102,24 @@ class RidgeTests(TestCase):
         _,rows = predict(self.samples[:5],self.x[:5],self.x[:1],[set()])
         self.assertIsNotNone(rows[0]["ridge"])
         self.assertIsNone(rows[0]["daily"])
+
+    def test_staged_matches_direct_and_rejects_stale_or_damaged_parts(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from coat_ridge import staged
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"part.json"
+            def run(stage, version=1):
+                return staged(self.samples,self.x,self.marks,Mock(),path,
+                              dict(version=version),stage,Mock())
+            self.assertIsNone(run("first"))
+            expected = evaluate(self.samples,self.x,self.marks,Mock())
+            self.assertEqual(json.dumps(expected,sort_keys=True),json.dumps(run("second"),sort_keys=True))
+            with self.assertRaises(ValueError):
+                run("second",2)
+            data = json.loads(path.read_text())
+            data["results"]["base"]["predictions"][0]["daily"]=None
+            path.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                run("second")
