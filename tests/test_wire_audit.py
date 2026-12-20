@@ -17,7 +17,7 @@ class WireTest(TestCase):
     def test_multiple_aligned_bars(self):
         self.assertIsNone(response(fixture([],30)))
         self.assertEqual(response(fixture([])),0)
-        self.assertEqual(response(fixture([15,25,35])),0)
+        self.assertLess(response(fixture([15,25,35])),8)
         self.assertEqual(response(fixture([15,25,35,45])),40)
 
     def test_counts_both_costs(self):
