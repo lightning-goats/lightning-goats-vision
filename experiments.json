@@ -8513,5 +8513,17 @@
     "result": "First rule missed local blackout and reset on brightness. Revised rule cleared names on freeze, blackout, local cover, mirror and inversion. Reacquired after three fresh votes. Unchanged and brightened controls retained 16/18 names. 497 tests passed. OBS window showed zero losses across 1842 frames.",
     "decision": "Keep the visual guard opt-in. Thresholds were adjusted on one clip. This measures state clearing only.",
     "next": "Measure failure cases with minor image changes during a freeze and check renderer delivery."
+  },
+  {
+    "id": "m4-changing-clock-freeze-20261220",
+    "timestamp": "2026-12-20T19:26:37.755Z",
+    "revision": "d354458",
+    "title": "Freeze detection under changing clocks, JPEG noise and delayed delivery",
+    "status": "Measured",
+    "recipe": "Run freeze_replay.py and browser_zones.py --freeze. Compare against the original visual check, then vary packet expiry, latency and lost clears.",
+    "input": "Six related perturbations of a single registered training clip. Two uninterrupted controls. Scripted detections and synthetic Firefox motion.",
+    "result": "Original retained 30 stale decisions. Two grids retained zero and matched all 16 eligible names on each control. With 80 ms delay and two losses Firefox retained 14, 3 and 0 stale draws at 650, 300 and 200 ms. Valid draws fell from 48 to 27 at 200 ms. Full suite passed 500 tests. Nine focused checks passed after the thin-motion refinement.",
+    "decision": "Keep off by default. Thresholds tuned on one clip. Simulated canvas time excludes real OBS delay.",
+    "next": "Check event-driven clearing alongside normal delivery and independent expiry."
   }
 ]
