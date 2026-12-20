@@ -183,7 +183,7 @@ def validate(gallery,train,queries,vectors,marks,check):
     return summarize(queries,gallery,run_one,validation=True)
 
 
-def summarize(samples,gallery,run_one,*,validation=False):
+def summarize(samples,gallery,run_one,*,validation=False,omissions=NAMES):
     base = run_one(None)
     tag = "validation" if validation else "training-day retrieval"
     keys = ("id","label") if validation else ("id","label","day")
@@ -208,7 +208,7 @@ def summarize(samples,gallery,run_one,*,validation=False):
                        evaluation_set=evaluation,
                        model_sha256=digest([method,base["models"]]))
         reports[method] = metrics
-    for name in NAMES:
+    for name in omissions:
         result = run_one(name)
         for method,metrics in reports.items():
             pairs = [(s,row[method][0] if row[method] else "Abstain")
