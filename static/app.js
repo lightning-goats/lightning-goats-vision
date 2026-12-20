@@ -2044,6 +2044,7 @@ async function showExperiment() {
     if (run.middle_cases) showMiddleCases(run.middle_cases);
     if (run.lighting_cases) showLightingCases(run.lighting_cases);
     if (run.edge_panel) showEdgeReplay(run.edge_panel);
+    if (run.border_motion) showBorderMotion(run.border_motion);
     if (run.detector_names) showDetectorNames(run.detector_names);
     if (run.projected_panels) showProjectedPanels(run.projected_panels);
     if (run.projection_cases) showProjectionCases(run.projection_cases);
@@ -2662,4 +2663,31 @@ function showEdgeReplay(panel) {
     append("experiment","p","Simulated time showing "+c.vote+" · "+
       c.ticks.map(ts=>(ts.length*panel.step/1000).toFixed(1)+" s").join(" → "));
   }
+}
+
+function showBorderMotion(cases) {
+  const modes={fixed:"Stationary",jitter:"Alternating",inward:"Moved inward",corrected:"Moved and corrected"};
+  const mode=append("experiment","select","");
+  mode.setAttribute("aria-label","Scripted movement");
+  for (const [k,title] of Object.entries(modes)) mode.add(new Option(title,k));
+  mode.value="inward";
+  const area=append("experiment","div","");
+  area.setAttribute("aria-live","polite");
+  function draw() {
+    area.replaceChildren();
+    cases.forEach((c,i)=>{
+      const header=document.createElement("h4");
+      header.textContent=(i+1)+" · "+c.actual+" · Initial vote "+c.vote;
+      area.append(header);
+      c.trials[mode.value].forEach((s,j)=>{
+        const p=document.createElement("p");
+        const delay=s.correct_delay==null?"no correct name":s.correct_delay+" ms to correct name";
+        p.textContent=(j?"Border hold":"Default")+" · "+s.wrong_ms+" ms wrong · "+s.hidden_ms+
+          " ms unnamed · "+s.switches+" switches · "+delay;
+        area.append(p);
+      });
+    });
+  }
+  mode.onchange=draw;
+  draw();
 }

@@ -67,3 +67,15 @@ class BorderTests(unittest.TestCase):
         report["results"]["validation"]["cases"][0]["ticks"][1]=[0]
         with self.assertRaises(ValueError):
             panel(report,train,val)
+
+    def test_scripted_motion_limits(self):
+        from edge_motion import simulate,path
+        case=dict(actual="Cosmo",vote="Nova",box=[2,344,205,553])
+        self.assertEqual(simulate(case,"inward")[1]["wrong_ms"],3600)
+        self.assertEqual(simulate(case,"jitter")[1]["hidden_ms"],5000)
+        corrected=simulate(case,"corrected")
+        self.assertEqual([r["correct_delay"] for r in corrected],[1000,1000])
+        self.assertEqual([r["switches"] for r in corrected],[1,0])
+        self.assertEqual(path([200,500,450,719],3),(200,497,450,716))
+        with self.assertRaises(ValueError):
+            path([5,5,30,30],3)
