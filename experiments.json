@@ -7985,5 +7985,17 @@
     "result": "The test retained 33/39 correct Nova calls and all six mistakes (four Cosmo, one Rowan, one Dexter). Three of seven negatives also had bright patches. OBS sampled at 30 fps with zero losses.",
     "decision": "Discard the whole-crop marking check. Keep public identification off.",
     "next": "Check whether the head and ears are visible before interpreting a white patch."
+  },
+  {
+    "id": "m3-nova-head-support-20261220",
+    "timestamp": "2026-12-20T15:46:51Z",
+    "revision": "36a77f6",
+    "title": "Existing head annotations miss all six false Nova calls",
+    "status": "Training annotation audit",
+    "recipe": "Join cd1145c7 head-boxes to a49abf5c filtered training gallery by crop ID. Count box, null and missing for daily Nova calls.",
+    "input": "45 daily Nova claims on training days.",
+    "result": "Seven clear heads, all correct claims. Two correct calls and one Rowan mistake were unclear. Thirty correct and five wrong lacked annotations.",
+    "decision": "Cannot estimate error reduction on this subset.",
+    "next": "Mark 35 missing training views with names hidden and record unclear targets."
   }
 ]
