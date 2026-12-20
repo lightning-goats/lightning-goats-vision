@@ -17,11 +17,15 @@ def fills(box,region):
     return 0<=x-a<=2 and 0<=y-b<=2 and 0<=c-u<=2 and 0<=d-v<=2
 
 
-def compare(groups, kept, size=(1280,720)):
+def filtered(groups, size=(1280,720)):
     layout = views(*size,tiled=True)
     eligible = [p for i,group in enumerate(groups) for p in group
                 if not i or not fills(p.box,layout[i])]
-    after = suppress(eligible)
+    return suppress(eligible)
+
+
+def compare(groups, kept, size=(1280,720)):
+    after = filtered(groups,size)
     before_boxes = {p.box for p in kept}
     after_boxes = {p.box for p in after}
     return before_boxes-after_boxes,after_boxes-before_boxes
