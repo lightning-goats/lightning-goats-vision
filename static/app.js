@@ -1323,6 +1323,10 @@ setInterval(() => {
   }
 }, 60000);
 if (location.hash === "#priority") priorityQueue();
-else loadQueue();
+else {
+  // Opening an experiment should not also reveal a reserved image in the review panel.
+  if (location.hash.startsWith("#run=")) byId("queue-split").value = "train";
+  loadQueue();
+}
 streamPreview();
 render();
