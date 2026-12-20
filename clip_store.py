@@ -53,13 +53,15 @@ def inventory(folder,now):
     return dict(clip_bytes=used,expired_clips=expired)
 
 
-def available(root,reserve,now):
+def available(root,reserve,now,*,with_review=False):
     folder=root/"recordings"/"sequences"
     if (root/"recordings").is_symlink() or folder.is_symlink():
         raise ValueError("Unsafe clip path")
     folder.mkdir(parents=True,exist_ok=True,mode=0o700)
-    if (type(reserve) is not int or reserve<0 or inventory(folder,now)["clip_bytes"]+LIMIT>QUOTA
-            or shutil.disk_usage(folder).free<reserve+LIMIT):
+    # Capture needs headroom for both the source and its separate review pack.
+    budget=2*LIMIT if with_review else LIMIT
+    if (type(reserve) is not int or reserve<0 or inventory(folder,now)["clip_bytes"]+budget>QUOTA
+            or shutil.disk_usage(folder).free<reserve+budget):
         raise ValueError("Clip quota or OBS reserve reached")
     return folder
 
@@ -70,7 +72,7 @@ def commit(store,data,started,finished,reserve,check):
     if (calendar(root,finished)[1]!=day or not 0<=(finished-started).total_seconds()<=30
             or not 0<len(data)<=LIMIT):
         raise ValueError("Invalid training clip")
-    folder=available(root,reserve,finished.timestamp())
+    folder=available(root,reserve,finished.timestamp(),with_review=True)
     session=sha256(data).hexdigest()
     stamp=started.astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     path=folder/f"training-{stamp}-{session}.mkv"
@@ -82,7 +84,7 @@ def commit(store,data,started,finished,reserve,check):
             out.flush()
             os.fsync(out.fileno())
             check()
-            if calendar(root,started)!=(days,day) or shutil.disk_usage(folder).free<reserve:
+            if calendar(root,started)!=(days,day) or shutil.disk_usage(folder).free<reserve+LIMIT:
                 raise ValueError("Changed recording policy or reserve")
             with store.connect() as db:
                 db.execute("BEGIN IMMEDIATE")

@@ -84,6 +84,29 @@ class ClipStorageTest(TestCase):
         with self.assertRaises(ValueError):
             self.save()
 
+    def test_space_for_preview_before_camera_and_commit(self):
+        folder=available(self.root,0,self.now.timestamp())
+        other=folder/"operator.mkv"
+        with other.open("wb") as out:
+            out.truncate(QUOTA-2*LIMIT+1)
+        self.assertEqual(available(self.root,0,self.now.timestamp()),folder)
+        with self.assertRaises(ValueError):
+            admit(self.store,self.now,0)
+        with self.assertRaises(ValueError):
+            self.save()
+        other.unlink()
+        with patch("clip_store.shutil.disk_usage") as usage:
+            usage.return_value.free=2*LIMIT+99
+            with self.assertRaises(ValueError):
+                admit(self.store,self.now,100)
+            usage.return_value.free=2*LIMIT+100
+            self.assertEqual(admit(self.store,self.now,100),"2026-12-21")
+            def shrink():
+                usage.return_value.free=LIMIT+99
+            with self.assertRaises(ValueError):
+                commit(self.store,b"test",self.now,self.now,100,shrink)
+            self.assertEqual(list(folder.iterdir()),[])
+
     def test_frozen_role_blocks_capture(self):
         self.save()
         with self.store.connect() as db:

@@ -75,7 +75,7 @@ def admit(store,now,reserve):
         previous=db.execute("SELECT split FROM dataset_roles WHERE kind='day' AND identifier=?",(day,)).fetchone()
         if previous and previous[0]!="train":
             raise ValueError("Reserved date")
-    available(root,reserve,now.timestamp())
+    available(root,reserve,now.timestamp(),with_review=True)
     return day
 
 
