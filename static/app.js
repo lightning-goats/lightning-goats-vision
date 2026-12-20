@@ -2040,6 +2040,7 @@ async function showExperiment() {
     if (run.herd_cases) showTransferCases(run.herd_cases,true);
     if (run.vertical_cases) showVerticalCases(run.vertical_cases);
     if (run.middle_cases) showMiddleCases(run.middle_cases);
+    if (run.lighting_cases) showLightingCases(run.lighting_cases);
     if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
@@ -2414,5 +2415,76 @@ function showMiddleCases(rows) {
   }
   photo.onchange=draw;
   goat.onchange=filter.onchange=refresh;
+  refresh();
+}
+
+function showLightingCases(rows) {
+  const tags={M:"Mesh or posts",S:"Striped light",D:"Deep shade",O:"Other"};
+  const controls=append("experiment","div","");
+  controls.className="guide-filters";
+  function field(title,options) {
+    const label=document.createElement("label"),input=document.createElement("select");
+    label.append(title,input);
+    controls.append(label);
+    for (const [k,v] of Object.entries(options)) input.add(new Option(v,k));
+    return input;
+  }
+  const tag=field("Condition",tags);
+  const goat=field("Reviewed as",{all:"All goats",...Object.fromEntries([...new Set(rows.map(r=>r.label))].sort().map(n=>[n,n]))});
+  const mode=field("Photos",{all:"All",shared:"Rival leads in same condition",recovered:"Recovered match",lost:"Lost match",wrong:"Wrong ridge name"});
+  const choice=field("Photo",{});
+  const stats=append("experiment","p","");
+  const detail=append("experiment","p","");
+  detail.setAttribute("aria-live","polite");
+  const before=append("experiment","div","");
+  const after=append("experiment","div","");
+  before.className=after.className="reference-strip";
+  function add(strip,r,title) {
+    const link=document.createElement("a"),img=document.createElement("img");
+    link.href="/api/crops/"+encodeURIComponent(r.id)+"/image";
+    img.alt=title+" · "+r.label;
+    img.src=link.href;
+    link.append(img,img.alt,document.createElement("br"),tags[r.tag],document.createElement("br"),r.day);
+    if (r.score!=null) link.append(document.createElement("br"),"Similarity "+r.score.toFixed(4));
+    strip.append(link);
+  }
+  function draw() {
+    before.replaceChildren();
+    after.replaceChildren();
+    detail.textContent="";
+    if (!choice.value) return;
+    const c=rows[Number(choice.value)];
+    detail.textContent="Ridge · "+(c.ridge||"withheld")+". "+c.rival.same+" of "+c.rival.pool+
+      " eligible "+c.rival.label+" photos on "+c.rival.day+" share the query condition.";
+    add(before,c,"Query");
+    add(before,c.own,"Same goat");
+    add(before,c.rival,"Rival");
+    if (c.complete) {
+      add(after,c,"Query");
+      add(after,c.own.alternative,"Same goat");
+      add(after,c.rival.alternative,"Rival");
+    } else detail.append(" Exclusion would remove an identity from the gallery.");
+  }
+  const loss=c=>c.rival.score>=c.own.score;
+  function refresh() {
+    const subset=rows.filter(c=>c.tag===tag.value && (goat.value==="all" || c.label===goat.value));
+    const mixed=subset.filter(c=>c.rival.same>0 && c.rival.same<c.rival.pool);
+    const expected=mixed.reduce((v,c)=>v+c.rival.same/c.rival.pool,0);
+    stats.textContent=subset.length+" views · "+subset.filter(loss).length+" rival leads. In "+mixed.length+
+      " comparisons with mixed conditions, "+mixed.filter(c=>c.tag===c.rival.tag).length+
+      " closest rivals share the condition. Random selection within rival and date would average "+expected.toFixed(1)+".";
+    choice.replaceChildren();
+    for (const c of subset) {
+      const now=c.complete && c.rival.alternative.score>=c.own.alternative.score;
+      if (!({all:true,shared:loss(c)&&c.tag===c.rival.tag,recovered:c.complete&&loss(c)&&!now,
+          lost:c.complete&&!loss(c)&&now,wrong:c.ridge&&c.ridge!==c.label})[mode.value]) continue;
+      choice.add(new Option((choice.length+1)+" · "+c.label+" · "+c.day,String(rows.indexOf(c))));
+    }
+    choice.disabled=!choice.length;
+    if (choice.disabled) choice.add(new Option("No matching views",""));
+    draw();
+  }
+  choice.onchange=draw;
+  tag.onchange=goat.onchange=mode.onchange=refresh;
   refresh();
 }
