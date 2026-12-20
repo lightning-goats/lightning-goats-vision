@@ -12,6 +12,7 @@ import time
 
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
+from replay_inputs import check_budget, read_crops
 from recognition import NAMES, digest, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
 
@@ -202,16 +203,8 @@ def probe(store, manifest, audit, check, *, claims=None):
             or audit["counts"]["cross_split"] or manifest["embedding_revision"]!=FEATURE_VERSION):
         raise ValueError("Invalid split audit")
     samples = [s for s in split_membership(manifest)["train"] if s["id"] not in audit["repeated_training"]]
-    if len(samples)>256:
-        raise ValueError("Probe limited to 256 crops")
-    vectors = []
-    for i,s in enumerate(samples):
-        if i%16==0:
-            check()
-        raw = store.crops.image(s["id"])
-        if not raw or sha256(raw).hexdigest()!=s["id"]:
-            raise ValueError("Crop changed")
-        vectors.append(describe(raw))
+    check_budget(len(samples),0)
+    vectors = [describe(raw) for _,raw in read_crops(store,samples,check)]
     return dict(version=manifest["dataset_version"], support=dict(Counter(s["label"] for s in samples)),
                 days=len(set(s["day"] for s in samples)), scores=evaluate(samples,vectors,check,claims=claims))
 

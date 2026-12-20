@@ -15,6 +15,7 @@ from crop_queue import assignments, recording_role
 from crop_similarity import SimilarityAudit
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
+from replay_inputs import check_budget, read_crops
 from recognition import NAMES, digest
 from regions import padded_box
 from reviewed_dataset import features, save, snapshot
@@ -123,16 +124,10 @@ def run(store,folder,check):
             raise ValueError("Changed reviews")
         return receipts(store,queries)
     rows,reports = verify()
-    if len(rows)+len(gallery)>256:
-        raise ValueError("Replay exceeds budget")
+    check_budget(len(gallery),len(rows))
     vectors = []
     screen = SimilarityAudit()
-    for i,s in enumerate(gallery+rows):
-        if i%12==0:
-            check()
-        raw = store.crops.image(s["id"])
-        if not raw or sha256(raw).hexdigest()!=s["id"]:
-            raise ValueError("Stored crop changed")
+    for s,raw in read_crops(store,gallery+rows,check):
         screen.add(s,features(raw)[1],check)
         vectors.append(describe(raw)["combined"])
     if screen.counts["cross_split"]:

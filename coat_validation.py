@@ -11,6 +11,7 @@ import time
 from coat_probe import describe
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
+from replay_inputs import check_budget, read_crops
 from recognition import NAMES, digest, fraction, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
 from visibility_audit import flags
@@ -24,8 +25,8 @@ def partition(manifest, audit):
     parts = split_membership(manifest)
     gallery = [s for s in parts["train"] if s["id"] not in audit["repeated_training"]]
     queries = parts["validation"]
-    if (not queries or not set(NAMES).issubset(s["label"] for s in gallery)
-            or len(gallery)+len(queries)>256):
+    check_budget(len(gallery),len(queries))
+    if not queries or not set(NAMES).issubset(s["label"] for s in gallery):
         raise ValueError("Need all five identities and validation in a bounded export")
     return gallery, queries
 
@@ -129,14 +130,7 @@ def run(store, folder, check, *, grouped=False):
     verify()
     gallery,queries = partition(manifest,audit)
     import numpy as np
-    vectors = []
-    for i,s in enumerate(gallery+queries):
-        if i%16==0:
-            check()
-        raw = store.crops.image(s["id"])
-        if not raw or sha256(raw).hexdigest()!=s["id"]:
-            raise ValueError("Changed crop")
-        vectors.append(describe(raw)["combined"])
+    vectors = [describe(raw)["combined"] for _,raw in read_crops(store,gallery+queries,check)]
     train = np.stack(vectors[:len(gallery)])
     if sha256(train.tobytes()).hexdigest()!=probe["scores"]["combined"]["feature_sha256"]:
         raise ValueError("Training descriptor mismatch")
