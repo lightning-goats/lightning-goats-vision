@@ -8189,5 +8189,17 @@
     "result": "14 Cosmo and 12 Rowan photos lack another matching training day. Only three Cosmo examples face the camera. All 416 tests passed.",
     "decision": "Use the guide for collection and review only. No labels changed.",
     "next": "Compare same-pose mistakes and gather less common views."
+  },
+  {
+    "id": "m3-ear-color-20261220",
+    "timestamp": "2026-12-20T17:09:30Z",
+    "revision": "455e778 / dcd543b",
+    "title": "Do face and ear colors transfer across days?",
+    "status": "Training images only",
+    "recipe": "ear_color.py manual, locate and automatic with a49abf5c under fit limits",
+    "input": "136 training crops with 85 manually visible heads, including 55 Cosmo and Rowan views.",
+    "result": "Manual color addition improved the pair from 43 to 45 of 55 but reduced five-way results from 53 to 48 of 85. Automatic whole plus head got 56/85 and fell to 53 with color. Two critical CPU pauses. All 418 tests passed.",
+    "decision": "Keep this diagnostic private. Public labels disabled.",
+    "next": "Check missed head regions across poses."
   }
 ]
