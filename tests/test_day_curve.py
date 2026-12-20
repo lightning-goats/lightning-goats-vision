@@ -25,3 +25,19 @@ class CurveTests(unittest.TestCase):
         result=summarize([trial])[1]["goats"]
         self.assertEqual(result["Rowan"]["wrong_identity"],1)
         self.assertEqual(result["Nova"],dict(correct=1,false_calls=2,wrong_identity=0,support=2))
+
+    def test_distinguish_persistent_misses_from_partial_hits(self):
+        from curve_review import panels
+        rows=[dict(id=str((d,n)),day=d,label=n,split="train",session=d,related_group=d)
+              for d in range(3) for n in NAMES]
+        trials=[]
+        for day,test,dates,_,repeats in splits(rows):
+            trials.append(dict(day=day,dates=dates,repeats=repeats,ids=[rows[i]["id"] for i in test],
+                               actual=list(NAMES),calls=["Nova" if n=="Rowan" else None if n=="Cosmo"
+                                                         or repeats==2 else n for n in NAMES]))
+        p={x["name"]:x for x in panels(rows,trials)}
+        self.assertEqual(p["Rowan"]["cases"][0]["errors"],3)
+        self.assertEqual(p["Cosmo"]["cases"][0]["errors"],0)
+        self.assertEqual(p["Nova"]["cases"],[])
+        with self.assertRaises(ValueError):
+            panels(rows,trials[:-1])

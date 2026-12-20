@@ -1616,6 +1616,40 @@ function showViews(cases) {
   }
 }
 
+function showDayCurve(groups) {
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Goat coverage by training days");
+  groups.forEach((g,i)=>choice.add(new Option(g.name+" · "+g.cases.length+"/"+g.total+" always missed",i)));
+  const chart=append("experiment","div","");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  function draw(){
+    const group=groups[choice.selectedIndex];
+    chart.replaceChildren();
+    strip.replaceChildren();
+    group.counts.forEach((r,i)=>{
+      const line=document.createElement("p");
+      const bar=document.createElement("progress");
+      bar.max=r.support;
+      bar.value=r.correct;
+      bar.setAttribute("aria-label",group.name+" coverage with "+(i+1)+" training days");
+      line.append((i+1)+(i?" days ":" day "),bar," "+(100*r.correct/r.support).toFixed(1)+
+        "% · "+r.correct+"/"+r.support+" correct · "+r.false_calls+" false "+group.name+" calls");
+      chart.append(line);
+    });
+    for (const row of group.cases){
+      const link=document.createElement("a"), img=document.createElement("img");
+      img.alt="Reviewed as "+group.name;
+      img.loading="lazy";
+      link.href=img.src="/api/crops/"+encodeURIComponent(row.id)+"/image";
+      link.append(img,row.errors?row.errors+" wrong · "+row.names.join(", "):"Always unnamed");
+      strip.append(link);
+    }
+  }
+  choice.onchange=draw;
+  draw();
+}
+
 function showInfluence(rows) {
   const choice=append("experiment","select","");
   choice.setAttribute("aria-label","Select a receipt removal case");
@@ -1795,6 +1829,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.day_curve) showDayCurve(run.day_curve);
     if (run.influence?.length) showInfluence(run.influence);
     if (run.dexter_panels?.length) showDexterCheck(run.dexter_panels);
     if (run.exposure?.length) showExposure(run.exposure);
