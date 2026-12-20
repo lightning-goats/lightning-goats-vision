@@ -8345,5 +8345,17 @@
     "result": "458 tests passed. Dell Firefox confirmed source-pixel coordinates, saved revision, stale conflict and reload. First and last LAN previews served after restart.",
     "decision": "Keep tracking annotations separate from model input. No changes to OBS or live camera settings.",
     "next": "Verify development laptop review and score direct annotations."
+  },
+  {
+    "id": "m4-clip-metrics-20261220",
+    "timestamp": "2026-12-20T18:14:40Z",
+    "revision": "b675495",
+    "title": "Connect clip reviews to tracking scores",
+    "status": "Synthetic scoring verified",
+    "recipe": "clip_metrics.py on the frozen Newton trace. Test a separate 12-frame synthetic review with browser_clips.py.",
+    "input": "18 aligned platform frames are pending direct review. No production reviews edited.",
+    "result": "Synthetic test found one miss, one extra detection, a duplicate and a 400 ms error. Firefox jumped to crossing frame five. All 460 tests passed.",
+    "decision": "Require explicit frame and crossing reviews. Do not score incomplete sequences or count them as empty.",
+    "next": "Add multi-animal replay input and verify independent encounter evidence."
   }
 ]
