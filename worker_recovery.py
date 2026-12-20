@@ -39,8 +39,10 @@ def evaluate(rows):
     if len(rows)<RESUME+3 or not rows[CUT-1]["names"]:
         raise ValueError("Expected a visible pre-interruption identity")
     before=rows[CUT-1]["names"]
-    first=next((i for i in range(CUT,len(rows)) if not rows[i]["names"]),None)
+    first=next((i for i in range(CUT,RESUME) if not rows[i]["names"]),None)
     recovery=next((i for i in range(RESUME,len(rows)) if rows[i]["names"]==before),None)
+    if first is None:
+        recovery=None
     return dict(stale=sum(bool(r["names"]) for r in rows[CUT:RESUME]),
                 named=sum(bool(r["names"]) for r in rows),
                 resets=[i for i,r in enumerate(rows) if r["reason"]],
