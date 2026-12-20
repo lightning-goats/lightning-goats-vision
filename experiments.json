@@ -8909,5 +8909,17 @@
     "result": "Five gaps and 2 Newton calls after crop optimization. Two gaps and 8 calls after staging. The longer gap included 4905 ms inside the guard. At recorded timestamps agreement retained 6/11 previous names. All 630 tests passed.",
     "decision": "Keep the heat guard and reset evidence after long gaps. Wall timing remains unsuitable for sustained labels.",
     "next": "Check recovery across additional independently annotated encounters."
+  },
+  {
+    "id": "m6-worker-freeze-20261220",
+    "timestamp": "2026-12-20T22:35:54.797Z",
+    "revision": "bbbfb71 / 7b79232 / 03f8815 / 5233c04 / af27b2b",
+    "title": "Can motion elsewhere hide a frozen name?",
+    "status": "Measured simulation",
+    "recipe": "Run worker_recovery.py with the registered training sequence and ridge. Compare basic, strict, movement, luminance and jitter settings. Repeat jitter with agreement.",
+    "input": "One training recording, 18 frames. Frozen indices 7–9 with advancing time, altered background, compression and box shifts.",
+    "result": "Whole-scene checks retained 3 of 3 stale names during outside motion. Sampling the previous box location cleared all three for shifts of one and three pixels per update. Ridge returned after 400 ms. Agreement also cleared but its control had no later calls.",
+    "decision": "Keep prior-position checking experimental. Independent stationary and multi-goat controls are needed. The original zero-delay report for a never-cleared tag was corrected in the timeline.",
+    "next": "Measure lost valid names and false freezes during small real movements."
   }
 ]
