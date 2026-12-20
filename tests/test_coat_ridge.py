@@ -147,3 +147,20 @@ class RidgeCommandTest(TestCase):
             main(["dataset","--cached-gallery","--validation"])
             run.assert_called_with(store.return_value,Path("dataset"),check,
                                    validation=True,cached=True,stage=None)
+
+@skipUnless(find_spec("numpy"),"NumPy required")
+class PreparedTests(TestCase):
+    def test_fit_once_then_reuse_after_input_changes(self):
+        import numpy as np
+        from coat_ridge import prepare
+        train=np.eye(5)
+        gallery=[dict(id=n,day=n,session=n,label=n,split="train") for n in NAMES]
+        model,expected=predict(gallery,train,train,[set()]*5)
+        checksum,classify=prepare(gallery,train)
+        self.assertEqual(checksum,model)
+        train[:]=0
+        gallery[0]["label"]=NAMES[1]
+        for i,q in enumerate(np.eye(5)):
+            self.assertEqual(classify(q[None,:],[set()]),[expected[i]])
+        with self.assertRaises(ValueError):
+            classify(np.eye(5),[])

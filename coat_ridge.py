@@ -94,12 +94,14 @@ def sample_weights(gallery, balance):
     return result
 
 
-def predict(gallery, train, queries, marks, *, balance="none"):
-    """Fit one fold. Query labels and timestamps are deliberately absent."""
+def prepare(gallery, train, *, balance="none"):
+    """Fit once for repeated private queries. Snapshot all references in memory."""
     import numpy as np
-    if (not gallery or len(train)!=len(gallery) or len(queries)!=len(marks)
+    gallery = [dict(r) for r in gallery]
+    train = train.copy()
+    if (not gallery or len(train)!=len(gallery)
             or any(s["split"]!="train" for s in gallery)
-            or not np.isfinite(train).all() or not np.isfinite(queries).all()):
+            or not np.isfinite(train).all()):
         raise ValueError("Expected finite training gallery and matching inputs")
     names = [s["label"] for s in gallery]
     classes = [n for n in NAMES if n in names]
@@ -118,30 +120,42 @@ def predict(gallery, train, queries, marks, *, balance="none"):
     else:
         gram.flat[::len(train)+1] += CONFIG["ridge"]/np.array(sample_weights(gallery,balance))
     weights = np.linalg.solve(gram,targets)
-    scores = np.exp(-distances(queries,train)/scale) @ weights
-    if not np.isfinite(scores).all():
-        raise ValueError("Non-finite fit")
     model = digest(dict(classes=classes,training=[s["id"] for s in gallery],
                         features=sha256(train.tobytes()).hexdigest(),scale=scale,
                         weights=weights.tolist(),config=CONFIG))
     if balance!="none":
         model = digest([model,balance,sample_weights(gallery,balance)])
-    predictions = []
-    for values,similarity,excluded in zip(scores,queries@train.T,marks,strict=True):
-        winner, runner = np.argsort(-values,kind="stable")[:2]
-        margin = float(values[winner]-values[runner])
-        name = classes[winner]
-        blocked = bool(excluded & {"shape","covered"})
-        accepted = not blocked and values[winner]>=CONFIG["minimum"] and margin>CONFIG["margin"]
-        near = decide(gallery,similarity,excluded)
-        support = near and near["name"]==name
-        best = max((i for i,n in enumerate(names) if n==name),key=lambda i:similarity[i])
-        ridge = (name,gallery[best]["id"],margin)
-        retrieval = (near["name"],near["reference_id"],near["margin"]) if near else None
-        predictions.append(dict(retrieval=retrieval, ridge=ridge if accepted else None,
-                                agreement=ridge if accepted and support else None,
-                                daily=ridge if accepted and day_support(gallery,similarity,name) else None))
-    return model,predictions
+
+    def classify(queries, marks):
+        if len(queries)!=len(marks) or not np.isfinite(queries).all():
+            raise ValueError("Expected finite queries and matching inputs")
+        scores = np.exp(-distances(queries,train)/scale) @ weights
+        if not np.isfinite(scores).all():
+            raise ValueError("Non-finite fit")
+        predictions = []
+        for values,similarity,excluded in zip(scores,queries@train.T,marks,strict=True):
+            winner, runner = np.argsort(-values,kind="stable")[:2]
+            margin = float(values[winner]-values[runner])
+            name = classes[winner]
+            blocked = bool(excluded & {"shape","covered"})
+            accepted = not blocked and values[winner]>=CONFIG["minimum"] and margin>CONFIG["margin"]
+            near = decide(gallery,similarity,excluded)
+            support = near and near["name"]==name
+            best = max((i for i,n in enumerate(names) if n==name),key=lambda i:similarity[i])
+            ridge = (name,gallery[best]["id"],margin)
+            retrieval = (near["name"],near["reference_id"],near["margin"]) if near else None
+            predictions.append(dict(retrieval=retrieval, ridge=ridge if accepted else None,
+                                    agreement=ridge if accepted and support else None,
+                                    daily=ridge if accepted and day_support(gallery,similarity,name) else None))
+        return predictions
+
+
+    return model,classify
+
+
+def predict(gallery, train, queries, marks, *, balance="none"):
+    model,classify = prepare(gallery,train,balance=balance)
+    return model,classify(queries,marks)
 
 
 def folds(samples, vectors, marks, check, omitted=None, *, balance="none"):
