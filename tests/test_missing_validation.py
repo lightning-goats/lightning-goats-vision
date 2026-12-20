@@ -33,3 +33,15 @@ class MissingTest(unittest.TestCase):
     def test_reject_holdout(self):
         with self.assertRaises(ValueError):
             score([dict(row("a","Nova",10),split="holdout")],[{"ridge":None}],"ridge")
+
+    def test_example_requires_same_session(self):
+        from missing_examples import validation_cases
+        from arrival_identity import METHODS
+        rows = [row("a","Nova",10),row("c","Cosmo",60)]
+        results = {m:score(rows,[{m:("Nova",)}]*2,m) for m in METHODS}
+        cases = validation_cases(results,rows)
+        self.assertEqual(len(cases),1)
+        self.assertEqual(cases[0]["methods"],list(METHODS))
+        rows[1]["session"] = 2
+        with self.assertRaises(ValueError):
+            validation_cases(results,rows)

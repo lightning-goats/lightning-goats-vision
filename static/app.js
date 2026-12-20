@@ -1215,6 +1215,42 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showMissing(scores,cases) {
+  const labels = {ridge:"Kernel ridge",daily:"Daily support",retrieval:"Retrieval",agreement:"Agreement"};
+  const table = append("experiment","table","");
+  table.className = "motion-table missing-scores";
+  const header = table.insertRow();
+  for (const text of ["Rule","Correct","Wrong","False after removal"]) {
+    const th = document.createElement("th");
+    th.textContent = text;
+    header.append(th);
+  }
+  for (const [method,{guarded,missing}] of Object.entries(scores)) {
+    const trials = missing.filter(t=>t.remaining);
+    const tr = table.insertRow();
+    const missed = trials.filter(t=>t.false.length).length;
+    for (const text of [labels[method],guarded.correct+" / "+guarded.targets,guarded.wrong,missed+" / "+trials.length]) {
+      tr.insertCell().textContent = text;
+    }
+  }
+  append("experiment","p","Correct and wrong count claims with every box present. The last column counts trials where another box took the missing goat’s name. Trials with no remaining boxes are excluded.");
+  for (const item of cases) {
+    append("experiment","h5",item.methods.map(m=>labels[m]).join(" and ")+" called "+item.actual+" "+item.shown);
+    const strip = append("experiment","div","");
+    strip.className = "reference-strip missing-views";
+    for (const [id,caption] of [[item.excluded,"Removed · "+item.shown],[item.selected,"Remaining · "+item.actual]]) {
+      const link = document.createElement("a");
+      link.href = "/api/crops/" + encodeURIComponent(id) + "/image";
+      const image = document.createElement("img");
+      image.alt = caption;
+      image.loading = "lazy";
+      image.src = link.href;
+      link.append(image,caption);
+      strip.append(link);
+    }
+  }
+}
+
 function showArrivals(cases, removed=false) {
   append("experiment","h4",removed ? "When the correct goat is missing" : "When appearance picked the wrong goat");
   append("experiment","p",removed ?
@@ -1309,6 +1345,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.missing_scores) showMissing(run.missing_scores,run.missing_cases);
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
