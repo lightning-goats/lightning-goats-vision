@@ -93,3 +93,12 @@ class PrivateTests(TestCase):
         self.assertTrue(box.publish(epoch,100,[],[]))
         clock.ms=750
         self.assertEqual(box.read(),b"")
+
+    def test_vector_matches_encoded_path(self):
+        from PIL import Image
+        import numpy as np
+        from private_identity import vector,describe,thumbnail,MAX_IMAGE
+        rng=np.random.default_rng(49)
+        for h,w in ((123,145),(200,400),(300,400),(130,480)):
+            crop=Image.fromarray(rng.integers(0,256,(h,w,3),dtype=np.uint8))
+            np.testing.assert_array_equal(vector(crop),describe(thumbnail(crop,448,MAX_IMAGE))["combined"])

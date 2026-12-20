@@ -2,7 +2,7 @@
 import math
 import time
 
-from coat_probe import describe
+from coat_probe import coat_features,describe
 from crop_queue import MAX_IMAGE
 from feed_mailbox import FeedMailbox
 from identity import EdgeGate,Observation
@@ -11,6 +11,19 @@ from regions import padded_box,thumbnail
 from shadow_detection import Consumer
 from tracking import MAX_ANIMALS
 from visibility_audit import flags
+
+
+def vector(crop):
+    # A small RGB crop fits the existing PNG budget even when uncompressed.
+    # Avoid encoding and decoding it in the per-frame path.
+    if crop.mode!="RGB" or max(crop.size)>448 or crop.width*crop.height>80000:
+        return describe(thumbnail(crop,448,MAX_IMAGE))["combined"]
+    from PIL import Image
+    import numpy as np
+    w,h=crop.size
+    inner=crop.crop((w//8,h//8,w-w//8,h-h//8))
+    rgb=np.asarray(inner.resize((48,48),Image.Resampling.BOX),dtype=float)
+    return coat_features(rgb)["combined"]
 
 
 def classify_frame(classify,image,boxes,rule):
@@ -22,8 +35,7 @@ def classify_frame(classify,image,boxes,rule):
     geometry=[dict(frame_size=image.size,box=b,crop_box=padded_box(b,image.size,.06),
                    session="replay",captured_utc=0) for b in boxes]
     marks=flags(geometry)
-    vectors=np.stack([describe(thumbnail(image.crop(r["crop_box"]),448,MAX_IMAGE))["combined"]
-                      for r in geometry])
+    vectors=np.stack([vector(image.crop(r["crop_box"])) for r in geometry])
     return [p[rule][0] if p[rule] else None for p in classify(vectors,marks)]
 
 
