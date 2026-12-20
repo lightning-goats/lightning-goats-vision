@@ -8,7 +8,7 @@ from websockets.http11 import Response
 from websockets.sync.server import serve
 
 
-def run(args,resource,preview_delay=None):
+def run(args,resource,preview_delay=None, invalidated=None):
     paths = {"/stream":"/snapshot"}
     if args.demo:
         paths["/preview-stream"] = "/preview-snapshot"
@@ -36,6 +36,7 @@ def run(args,resource,preview_delay=None):
             path = paths[ws.request.path]
             previous = None
             while True:
+                watching = invalidated is not None and path == "/snapshot" and not invalidated.is_set()
                 _,_,body = resource(path)
                 if body != previous:
                     # Bound unacknowledged work to one full update, then sample the latest.
@@ -46,6 +47,11 @@ def run(args,resource,preview_delay=None):
                     previous = body
                 try:
                     wait = preview_delay(body) if preview_delay and path=="/preview-snapshot" else .1
+                    if watching and body:
+                        if invalidated.wait(wait):
+                            ws.send("null")
+                            return
+                        wait = 0
                     ws.recv(timeout=wait)
                 except TimeoutError:
                     continue

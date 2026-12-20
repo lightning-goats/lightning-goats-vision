@@ -16,6 +16,7 @@ from host_pressure import obs_running
 from vision_control import collection_allowed
 
 CONFIG = (Path.home() / "snap/obs-studio/common/.config/obs-studio/plugin_config/obs-websocket/config.json")
+PROGRAM_EVENTS = 2 | 4 | 16  # OBS WebSocket v5 Config, Scenes, Transitions
 READS = ("GetStats", "GetStreamStatus", "GetCurrentProgramScene", "GetVideoSettings")
 STATUS = Path(__file__).resolve().parent / "local/obs-counters.json"
 
@@ -24,21 +25,21 @@ def encoded(value):
     return b64encode(sha256(value.encode()).digest()).decode()
 
 
-def identify(ws, password):
+def identify(ws, password, *, scene_events=False):
     hello = json.loads(ws.recv(timeout=3))
     if hello["op"] != 0 or hello["d"]["rpcVersion"] != 1:
         raise ValueError("Unexpected OBS protocol")
     auth = hello["d"]["authentication"]
     response = encoded(encoded(password + auth["salt"]) + auth["challenge"])
     ws.send(json.dumps({"op": 1, "d": {"rpcVersion": 1, "authentication": response,
-                                      "eventSubscriptions": 0}}))
+                                      "eventSubscriptions": PROGRAM_EVENTS if scene_events else 0}}))
     answer = json.loads(ws.recv(timeout=3))
     if answer["op"] != 2 or answer["d"]["negotiatedRpcVersion"] != 1:
         raise ValueError("OBS identification failed")
 
 
 @contextmanager
-def connection():
+def connection(*, scene_events=False):
     from websockets.sync.client import connect
     config = json.loads(CONFIG.read_text())
     if (config.get("server_enabled") is not True or config.get("auth_required") is not True
@@ -46,7 +47,7 @@ def connection():
         raise RuntimeError("Expected existing authenticated local OBS statistics endpoint")
     with connect("ws://127.0.0.1:4455", proxy=None, open_timeout=3, close_timeout=1,
                  compression=None, max_size=65536) as ws:
-        identify(ws, config["server_password"])
+        identify(ws, config["server_password"], scene_events=scene_events)
         del config
         yield ws
 

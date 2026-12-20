@@ -80,7 +80,7 @@ def real_packet(packet):
     return True
 
 
-def read_snapshot(path):
+def read_snapshot(path, *, allow_names=None):
     if path is None:
         return b""
     try:
@@ -89,6 +89,8 @@ def read_snapshot(path):
         if len(data) <= MAX_SNAPSHOT:
             packet = json.loads(data)
             if real_packet(packet):
+                if packet["tracks"] and allow_names is not None and not allow_names(packet["frame_ms"]):
+                    return b""
                 clean = json.dumps(packet,allow_nan=False).encode()
                 return clean if len(clean)<=MAX_SNAPSHOT else b""
     except (OSError, ValueError, RecursionError):
@@ -106,7 +108,14 @@ def main():
     modes.add_argument("--snapshot-file", type=Path, help="Read an atomically replaced real snapshot")
     parser.add_argument("--demo-scores", action="store_true", help="Add synthetic totals to --demo")
     parser.add_argument("--geometry", type=Path, help="Local crop, scene transform and reserved rectangles")
+    parser.add_argument("--program-pin", type=Path, help="Private SHA-256 of the approved program UUID bytes")
     args = parser.parse_args()
+    program = None
+    if args.program_pin:
+        if not args.snapshot_file:
+            parser.error("--program-pin requires --snapshot-file")
+        from program_guard import ProgramGuard
+        program = ProgramGuard(args.program_pin.read_text().strip())
     if args.demo_scores and not args.demo:
         parser.error("--demo-scores requires --demo")
     rows = None
@@ -123,6 +132,12 @@ def main():
         parser.error("Geometry exceeds the size limit")
     json.loads(geometry)
 
+    if program:
+        program.start()
+
+    def allowed(frame_ms):
+        return program is not None and program.allows(frame_ms)
+
     def resource(path):
         mime = "application/json"
         if path == "/" or (path == "/preview" and args.demo):
@@ -134,7 +149,7 @@ def main():
         elif path == "/geometry":
             body = geometry
         elif path == "/snapshot":
-            body = read_snapshot(args.snapshot_file) if gate.allows_output() else b""
+            body = read_snapshot(args.snapshot_file, allow_names=allowed) if gate.allows_output() else b""
         elif path == "/preview-snapshot" and args.demo:
             elapsed = time.monotonic() - started
             body = b""
@@ -154,7 +169,7 @@ def main():
         from overlay_socket import run
         def delay(body):
             return sequence_preview.next_delay(rows,epoch_ms,(time.monotonic()-started)*1000,body)
-        return run(args,resource,delay if rows else None)
+        return run(args,resource,delay if rows else None, program.closed if program else None)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):

@@ -51,6 +51,12 @@ class SocketTest(unittest.TestCase):
             connect(self.ws+"/preview-stream",origin=self.http,proxy=None)
         with connect(self.ws+"/stream",origin=self.http,proxy=None) as ws:
             self.assertEqual(ws.recv(timeout=1),"null")
+            from overlay import synthetic_snapshot
+            named = synthetic_snapshot("example",1000,1,.8) | {"simulated":False}
+            self.assertTrue(named["tracks"])
+            path.write_text(json.dumps(named))
+            with urlopen(self.http+"/snapshot",timeout=2) as r:
+                self.assertEqual(r.status,204)
             for seq in (0,1):
                 value=dict(simulated=False,tracks=[],seq=seq)
                 path.write_text(json.dumps(value))
@@ -59,3 +65,48 @@ class SocketTest(unittest.TestCase):
                     ws.recv(timeout=.18)
                 path.write_text('{"simulated":true}')
                 self.assertEqual(ws.recv(timeout=1),"null")
+
+    def test_scene_cut(self):
+        import time
+        from overlay import synthetic_snapshot
+        from program_guard import fingerprint
+        folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pin=folder/"pin"
+        pin.write_text(fingerprint("12345678-1234-1234-1234-123456789abc"))
+        snapshot=folder/"snapshot"
+        p=port()
+        http=f"http://127.0.0.1:{p}"
+        fixture="""
+import overlay, obs_stats, time, sys
+from pathlib import Path
+from contextlib import nullcontext
+folder=Path(sys.argv[-1]).parent
+class Fake:
+    def recv(self, timeout):
+        end=time.monotonic()+timeout
+        while time.monotonic()<end:
+            if (folder/'cut').exists():
+                return '{"op":5,"d":{"eventType":"CurrentProgramSceneChanged"}}'
+            time.sleep(.001)
+        raise TimeoutError
+obs_stats.connection=lambda **kwargs:nullcontext(Fake())
+obs_stats.read=lambda ws,name:dict(sceneUuid='12345678-1234-1234-1234-123456789abc')
+overlay.main()
+"""
+        self.enterContext(process([sys.executable,"-c",fixture,"--websocket","--port",str(p),
+                                   "--program-pin",str(pin),"--snapshot-file",str(snapshot)]))
+        wait_for(lambda:request(http+"/geometry"),"No overlay",5)
+        def publish():
+            packet=synthetic_snapshot("example",time.time_ns()//1000000-800,1,.8)|{"simulated":False}
+            snapshot.write_text(json.dumps(packet))
+        with connect(f"ws://127.0.0.1:{p}/stream",origin=http,proxy=None) as ws:
+            self.assertEqual(ws.recv(timeout=1),"null")
+            publish()
+            self.assertTrue(json.loads(ws.recv(timeout=1))["tracks"])
+            start=time.monotonic()
+            (folder/"cut").touch()
+            self.assertEqual(ws.recv(timeout=1),"null")
+            self.clear_ms=(time.monotonic()-start)*1000
+            publish()
+            with urlopen(http+"/snapshot",timeout=2) as r:
+                self.assertEqual(r.status,204)
