@@ -180,10 +180,10 @@ def evaluate(data):
                 duplicate_frames=duplicates,crossings=crossings,recoveries=recoveries)
 
 
-def fixture(*,stride=1):
+def fixture(*,stride=1,spectator=False):
     """Drive the real anonymous tracker and identity gate with scripted scores."""
     from tracking_replay import scenarios
-    from tracking import Tracker
+    from tracking import Tracker,Detection
     from identity import IdentityGate,Observation
     clips = []
     for key,sequence in scenarios().items():
@@ -191,6 +191,8 @@ def fixture(*,stride=1):
         frames = []
         named = set()
         for tick,(epoch,points) in enumerate(sequence[::stride]):
+            if spectator and key!="crowd":
+                points=[*points,(NAMES[2],Detection((350,307,426,373),(.9,)))]
             matches = tracker.step(epoch,tick,[item for _,item in points])
             shown = gate.update(epoch,tick,[Observation(m.track,{name:.96},m.obstructed)
                                 for m,(name,_) in zip(matches,points)])

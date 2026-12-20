@@ -34,6 +34,8 @@ async function start() {
     if (!response.ok) throw Error();
     const configured = await response.json();
     if (!rect(configured.crop) || !rect(configured.scene) || typeof configured.mirror !== "boolean" ||
+        (configured.track_expiry_ms !== undefined && (!configured.five_hz_guard ||
+          ![200,300].includes(configured.track_expiry_ms))) ||
         (configured.motion_limit !== undefined && (typeof configured.motion_limit !== "boolean" ||
           (configured.motion_limit && !configured.five_hz_guard))) ||
         (configured.five_hz_guard !== undefined && typeof configured.five_hz_guard !== "boolean") ||

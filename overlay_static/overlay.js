@@ -70,27 +70,45 @@ function rect(value) {
     value[0] + value[2] <= 1.000001 && value[1] + value[3] <= 1.000001;
 }
 
-// At 5 Hz a lost update can leave pointers over a neighboring goat.
-// Shorten the entire snapshot when two named boxes are within half a body.
-function displayExpiry(packet, previous) {
-  if (!geometry?.five_hz_guard) return packet.expires_ms;
-  const close = packet.tracks.some(({box:[x,y,w,h]},i) =>
-    packet.tracks.slice(i+1).some(({box:[a,b,c,d]}) =>
-      Math.abs(x+w/2-a-c/2) <= .75*(w+c) &&
-      Math.abs(y+h/2-b-d/2) <= .75*(h+d)));
-  let budget = close ? 200 : 300;
+// Nearby goats share the earliest deadline, including chains of neighbors.
+function trackExpiries(packet, previous) {
+  if (!geometry?.five_hz_guard) return packet.tracks.map(()=>packet.expires_ms);
   const dt = packet.frame_ms - previous?.frame_ms;
-  if (geometry.motion_limit && previous?.epoch === packet.epoch && dt >= 150 && dt <= 250 &&
-      Array.isArray(previous.tracks)) {
-    for (const track of packet.tracks) {
+  const ends = packet.tracks.map(track => {
+    let budget = geometry.track_expiry_ms ?? 300;
+    if (geometry.motion_limit && previous?.epoch === packet.epoch && dt >= 150 && dt <= 250 &&
+        Array.isArray(previous.tracks)) {
       const prior = previous.tracks.find(p => p?.id === track.id && p.name === track.name && rect(p.box));
-      if (!prior) continue;
-      const [x,y,w,h] = track.box, [a,b,c,d] = prior.box;
-      const travel = Math.max(Math.abs(x+w/2-a-c/2)/w,Math.abs(y-b)/h);
-      if (travel > 0) budget = Math.min(budget,Math.max(1,Math.floor(.45*dt/travel)));
+      if (prior) {
+        const [x,y,w,h] = track.box, [a,b,c,d] = prior.box;
+        const travel = Math.max(Math.abs(x+w/2-a-c/2)/w,Math.abs(y-b)/h);
+        if (travel > 0) budget = Math.min(budget,Math.max(1,Math.floor(.45*dt/travel)));
+      }
     }
+    return Math.min(packet.expires_ms,packet.frame_ms+budget);
+  });
+  const pairs = [];
+  packet.tracks.forEach(({box:[x,y,w,h]},i) => {
+    for (let j=i+1;j<ends.length;j++) {
+      const [a,b,c,d] = packet.tracks[j].box;
+      if (Math.abs(x+w/2-a-c/2) <= .75*(w+c) && Math.abs(y+h/2-b-d/2) <= .75*(h+d))
+        pairs.push([i,j]);
+    }
+  });
+  for (let pass=1;pass<ends.length;pass++) {
+    for (const [i,j] of pairs) ends[i]=ends[j]=Math.min(ends[i],ends[j],packet.frame_ms+200);
   }
-  return Math.min(packet.expires_ms,packet.frame_ms+budget);
+  return geometry.track_expiry_ms ? ends : ends.map(()=>Math.min(...ends));
+}
+
+function scheduleExpiry(accepted) {
+  if (active!==accepted || !accepted.tracks.length) return;
+  const next=Math.min(...accepted.tracks.map(t=>t.deadline));
+  expiryTimer=setTimeout(()=>{
+    if (active!==accepted) return;
+    renderFrame(performance.now());
+    scheduleExpiry(accepted);
+  }, Math.max(1,Math.ceil(next-performance.now())));
 }
 
 function accept(packet) {
@@ -125,18 +143,18 @@ function accept(packet) {
     ids.add(track.id);
     names.add(track.name);
   }
-  const expiry = displayExpiry(packet,previousPacket);
-  if (expiry <= now) return clear();
-  active = {...packet, expires_ms:expiry, reserved, scores: previewScores(packet.scores, now),
-    deadline: performance.now() + Math.min(850, expiry - now)};
+  const ends = trackExpiries(packet,previousPacket);
+  const received = performance.now();
+  const deadline = end => received + Math.min(850,end-now);
+  const tracks = packet.tracks.map((t,i)=>({...t,until:ends[i],deadline:deadline(ends[i])}))
+    .filter(t=>t.until>now);
+  if (packet.tracks.length && !tracks.length) return clear();
+  const expiry = ends.length ? Math.max(...ends) : packet.expires_ms;
+  active = {...packet, tracks, expires_ms:expiry, reserved, scores: previewScores(packet.scores, now),
+    deadline: deadline(expiry)};
   clearTimeout(expiryTimer);
-  const accepted = active;
-  if (!packet.tracks.length) positions.clear();
-  else expiryTimer = setTimeout(() => {
-    if (active !== accepted) return;
-    clear();
-    renderFrame(performance.now());
-  }, Math.max(0, accepted.deadline - performance.now()));
+  if (!tracks.length) positions.clear();
+  else scheduleExpiry(active);
 }
 
 function anchor(box) {
@@ -164,7 +182,12 @@ function renderFrame(timestamp) {
   }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  if (active && (timestamp >= active.deadline || Date.now() >= active.expires_ms)) clear();
+  const now = Date.now();
+  if (active && (timestamp >= active.deadline || now >= active.expires_ms)) clear();
+  if (active?.tracks.length) {
+    active.tracks=active.tracks.filter(t=>timestamp<t.deadline && now<t.until);
+    if (!active.tracks.length) clear();
+  }
   if (geometry && width && height) {
     // Allow for antialiasing where a normalized boundary falls between device pixels.
     const blocked = geometry.reserved.concat(active?.reserved ?? []).map(([x, y, w, h]) =>

@@ -5,7 +5,8 @@ window.motionGaps = function(clips,width,height,delay,drops,limit,fast,shift) {
   canvas.style.width=width+"px";
   canvas.style.height=height+"px";
   geometry={crop:[0,0,1,1],scene:[0,0,1,1],mirror:false,reserved:[]};
-  geometry.motion_limit=limit==="motion";
+  if(limit==="track" || limit==="strict")geometry.track_expiry_ms=limit==="track"?300:200;
+  geometry.motion_limit=limit==="motion" || !!geometry.track_expiry_ms;
   geometry.five_hz_guard=limit==="guard" || geometry.motion_limit;
   if(geometry.five_hz_guard)limit=650;
   const results={};
@@ -47,7 +48,8 @@ window.motionGaps = function(clips,width,height,delay,drops,limit,fast,shift) {
           stats.drawn++;
           const age=Date.now()-active.frame_ms;
           stats.ages.push(age);
-          if(age>=limit || Date.now()>=active.expires_ms)stats.expired++;
+          const source=active.tracks.find(track=>track.name===name);
+          if(!source || age>=limit || Date.now()>=source.until || Date.now()>=active.expires_ms)stats.expired++;
           if(!current.tags.some(tag=>tag.name===name))stats.unsupported++;
           const own=animals.find(a=>a.name===name);
           const distance=a=>Math.hypot(a.x-px,a.y-py);
@@ -65,5 +67,46 @@ window.motionGaps = function(clips,width,height,delay,drops,limit,fast,shift) {
     return results;
   } finally {
     Date.now=now;ctx.lineTo=line;ctx.fillText=text;clear();ordering=undefined;
+  }
+};
+
+// Unit exercise for chained neighbors, packet bounds and monotonic expiry.
+window.trackDeadlineCheck = function() {
+  const old=Date.now, start=old();
+  let clock=start;
+  try {
+    clear();ordering=undefined;
+    geometry={crop:[0,0,1,1],scene:[0,0,1,1],mirror:false,reserved:[],
+      five_hz_guard:true,motion_limit:true,track_expiry_ms:300};
+    Date.now=()=>clock;
+    const make=(seq,moved)=>({
+      version:1,epoch:"expiry",epoch_ms:start,seq,frame_ms:clock,expires_ms:clock+650,
+      simulated:true,reserved:[],
+      tracks:["Nova","Cosmo","Newton","Rowan"].map((name,i)=>({
+        name,id:String(i),box:[[.12,.25,moved ? .38 : .47,.8][i],.6,.1,.1]}))
+    });
+    accept(make(0,false));
+    clock+=200;
+    accept(make(1,true));
+    const times=active.tracks.map(t=>t.until-clock);
+    if(!times.slice(0,3).every(t=>t===times[0] && t>=99 && t<=101) || times[3]!==300)
+      throw Error("Neighbor deadlines not shared");
+    const soon=active.tracks[0].deadline;
+    const last=active.tracks[3].deadline;
+    clock-=1000;
+    renderFrame(soon+1);
+    if(active.tracks.length!==1 || active.tracks[0].name!=="Rowan")
+      throw Error("Independent expiry failed after clock rollback");
+    renderFrame(last+1);
+    if(active)throw Error("Overdue tag");
+    clock=start+400;
+    accept({...make(2,true),expires_ms:clock+60});
+    if(!active.tracks.every(t=>t.until===clock+60))throw Error("Extended producer expiry");
+    clock+=60;
+    renderFrame(0);
+    if(active)throw Error("Wall-clock expiry failed");
+    return true;
+  } finally {
+    clear();ordering=undefined;Date.now=old;
   }
 };

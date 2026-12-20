@@ -5,7 +5,9 @@ COUNTS=("visible","drawn","wrong","absent","outside","unsupported","duplicate","
 
 
 def summarize(rows,limit):
-    if limit in ("guard","motion"):
+    if limit=="strict":
+        limit=200
+    if limit in ("guard","motion","track"):
         limit=300
     def quantiles(key):
         values=sorted(v for r in rows.values() for v in r[key])
@@ -22,16 +24,16 @@ def summarize(rows,limit):
                 cases={k:{n:r[n] for n in COUNTS} for k,r in rows.items()})
 
 
-def measure(clips,trial,*,fast=False):
+def measure(clips,trial,*,fast=False,compare=False):
     for width,height in ((512,288),(1920,1080)):
         cases=((0,0,0),(80,0,0),(80,3,-1),(80,3,0),(80,3,1)) if fast else (
             (0,0,0),(0,3,0),(80,0,0),(80,3,0))
         for delay,drops,shift in cases:
-            for limit in (650,250,200,"guard","motion"):
+            for limit in (("motion","track","strict") if compare else (650,250,200,"guard","motion")):
                 rows=trial([clips,width,height,delay,drops,limit,fast,shift])
                 if set(rows)!={c["encounter"] for c in clips}:
                     raise ValueError("Incomplete cases")
                 totals=summarize(rows,limit)
-                if limit=="motion" and (totals["wrong"] or totals["absent"] or totals["unsupported"]):
+                if (limit=="strict" or (limit=="motion" and not compare)) and (totals["wrong"] or totals["absent"] or totals["unsupported"]):
                     raise ValueError("Motion guard displayed an unsupported or misplaced tag")
                 yield dict(width=width,fast=fast,shift=shift,delay=delay,drops=drops,limit=limit,**totals)

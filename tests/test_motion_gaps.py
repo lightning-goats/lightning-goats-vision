@@ -42,3 +42,19 @@ class GapTest(TestCase):
             return {clip["encounter"]:sample()|dict(wrong=1) for clip in params[0]}
         with self.assertRaisesRegex(ValueError,"misplaced"):
             list(measure(fixture()["encounters"],unsafe))
+
+    def test_mixed_motion_and_cut(self):
+        clips=fixture(spectator=True)["encounters"]
+        cut=next(c for c in clips if c["encounter"]=="camera-cut")
+        initial=cut["frames"][9]
+        self.assertTrue(any(t["name"]=="Newton" for t in initial["tags"]))
+        self.assertFalse(cut["frames"][10]["tags"])
+        self.assertEqual(initial["epoch"]+1,cut["frames"][10]["epoch"])
+        def trial(args):
+            return {c["encounter"]:sample()|dict(unsupported=int(args[5]!="strict")) for c in clips}
+        rows=list(measure(clips,trial,compare=True))
+        self.assertEqual(len(rows),24)
+        self.assertTrue(all(r["unsupported"]==0 for r in rows if r["limit"]=="strict"))
+        with self.assertRaises(ValueError):
+            list(measure(clips,lambda args:{c["encounter"]:sample()|dict(unsupported=1) for c in clips},
+                         compare=True))

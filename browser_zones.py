@@ -308,6 +308,7 @@ def main():
     parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
+    parser.add_argument("--mixed-gaps",action="store_true",help="Compare whole-packet and per-track expiry")
     parser.add_argument("--fast-gaps",action="store_true",help="Replay at double motion speed with shifted outages")
     parser.add_argument("--gaps",action="store_true",help="Measure pointer drift and stale draws through lost packets")
     parser.add_argument("--display-audit",action="store_true",help="Score synthetic tag draws in Firefox")
@@ -332,12 +333,20 @@ def main():
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
             request(base+"/url","POST",{"url":page.as_uri()})
-            if args.gaps or args.fast_gaps:
+            if args.gaps or args.fast_gaps or args.mixed_gaps:
                 from display_audit import fixture
                 from motion_gaps import measure
                 def trial(params):
                     return request(base+"/execute/sync","POST",dict(
                         args=params,script="return window.motionGaps(...arguments)"))["value"]
+                if args.mixed_gaps:
+                    request(base+"/execute/sync","POST",dict(args=[],script="return window.trackDeadlineCheck()"))
+                    for spectator in (False,True):
+                        for stride in (1,2):
+                            clips=fixture(stride=stride,spectator=spectator)["encounters"]
+                            for row in measure(clips,trial,fast=stride==2,compare=True):
+                                print(json.dumps(dict(spectator=spectator,**row)),flush=True)
+                    return
                 clips=fixture(stride=2 if args.fast_gaps else 1)["encounters"]
                 for row in measure(clips,trial,fast=args.fast_gaps):
                     print(json.dumps(row),flush=True)
