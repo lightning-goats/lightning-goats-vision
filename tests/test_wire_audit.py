@@ -40,3 +40,22 @@ class WireTest(TestCase):
         for parts in ([a],[b,a],[a,part(1,gallery[1:3:2])],[a,b|dict(checksum="invalid")]):
             with self.assertRaises(ValueError):
                 combine(gallery,parts,"same")
+
+    def test_reference_must_be_cross_day(self):
+        from wire_cases import cases
+        from recognition import digest
+        query=dict(id="q",label="Rowan",day="a",split="train",session="1",related_group="1",captured_utc="a")
+        ref=dict(query,id="r",label="Dexter",day="b",session="2",related_group="2")
+        empty=dict(ridge=None)
+        guess=dict(ridge=("Dexter","r",.3),daily=None)
+        def compare(row):
+            gallery=[query,row]
+            trial=dict(omitted="Rowan",version="test",selection=digest(gallery),
+                       results=dict(none=dict(predictions=[empty,empty]),goat=dict(predictions=[guess,empty])))
+            wire=dict(version="test",selection=digest(gallery),values=[dict(id=k,wire=10) for k in ("q","r")],
+                      comparisons=[dict(source=digest(trial))])
+            return list(cases(gallery,wire,[trial]))
+        self.assertEqual(compare(ref)[0]["reference"]["label"],"Dexter")
+        for bad in (dict(day="a"),dict(split="holdout"),dict(label="Nova"),dict(related_group="1")):
+            with self.assertRaises(ValueError):
+                compare(ref|bad)

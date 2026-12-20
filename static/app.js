@@ -1616,6 +1616,29 @@ function showViews(cases) {
   }
 }
 
+function showWireCases(cases) {
+  append("experiment","h4","Reviewed query and nearest Dexter reference");
+  append("experiment","p","Higher scores indicate stronger repeating vertical lines. The score cannot identify an animal. Daily support requires matching evidence across dates.");
+  for (const row of cases) {
+    const scope = row.omitted ? row.omitted + " omitted" : "All five goats";
+    append("experiment","h5",scope + " · " + row.query.label + " → Dexter · " +
+      (row.daily ? "daily support" : "no daily support") + " · margin " + row.margin.toFixed(3));
+    const strip = append("experiment","div","");
+    strip.className = "reference-strip";
+    for (const [role,item] of [["Query",row.query],["Reference",row.reference]]) {
+      const link = document.createElement("a");
+      link.href = "/api/crops/" + encodeURIComponent(item.id) + "/image";
+      const image = document.createElement("img");
+      image.src = link.href;
+      image.alt = role + " · " + item.label;
+      link.append(image,image.alt,document.createElement("br"),
+        item.score===null ? "Too small to score" : "Line score " + item.score.toFixed(1),
+        document.createElement("br"),new Date(item.captured).toLocaleString());
+      strip.append(link);
+    }
+  }
+}
+
 function showReferences(cases) {
   append("experiment","h4","What supported each wrong name");
   append("experiment","p","The first image is the reviewed query. Supporting crops follow in similarity order. Times use your browser’s time zone.");
@@ -1674,6 +1697,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.wire_cases?.length) showWireCases(run.wire_cases);
     if (run.reference_cases?.length) showReferences(run.reference_cases);
     if (run.border_cases?.length) showBorderCases(run.border_cases);
     if (run.merge_cases?.length) showMergeCases(run.merge_cases);
