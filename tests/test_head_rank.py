@@ -31,3 +31,14 @@ class RankTests(unittest.TestCase):
         rows[0]["split"]="validation"
         with self.assertRaises(ValueError):
             compare(rows,[True]*3,data,lambda:None)
+
+    def test_missing_and_repeated_location(self):
+        from rank_identity import locations
+        from recognition import digest
+        tags=dict(boxes={"x":None})
+        loc=dict(location=dict(selection=digest(tags["boxes"])))
+        rank=dict(source=digest(loc),cases=[dict(id="x",balanced=dict(box=[1,2,3,4]))])
+        self.assertEqual(locations(tags,loc,rank,"balanced")["x"]["box"],[1,2,3,4])
+        rank["cases"]*=2
+        with self.assertRaises(ValueError):
+            locations(tags,loc,rank,"balanced")
