@@ -13,7 +13,7 @@ from coat_ridge import predict
 from coat_validation import partition
 from dashboard import ROOT,Store
 from fit_guard import diagnostic
-from identity import IdentityGate,Observation
+from identity import EdgeGate,IdentityGate,Observation
 from platform_identity import decode
 from recognition import digest,NAMES
 from recurring_views import unchanged
@@ -53,9 +53,10 @@ def validate(trace,index):
                 raise ValueError("Invalid detector input")
 
 
-def associate(trace,predictions):
+def associate(trace,predictions,*,edge_px=None):
     tracker=Tracker("motion")
-    gate=IdentityGate(NAMES)
+    gate=(IdentityGate(NAMES) if edge_px is None else
+          EdgeGate(NAMES,trace.get("frame_size",[1920,1080]),edge_px=edge_px))
     frames=[]
     offset=0
     for tick,f in enumerate(trace["frames"]):

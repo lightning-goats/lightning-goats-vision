@@ -148,3 +148,28 @@ class IdentityGate:
                 displayed[track] = name
         self.tracks = next_tracks
         return displayed
+
+
+class EdgeGate(IdentityGate):
+    """Private replay option. Border observations can veto a name but never earn it."""
+
+    def __init__(self, names, size, *, edge_px=2, **kwargs):
+        super().__init__(names, **kwargs)
+        if (not self.conservative_claims or type(edge_px) is not int or edge_px < 0
+                or not isinstance(size,(tuple,list)) or len(size)!=2
+                or any(type(n) is not int or n<=2*edge_px+1 for n in size)):
+            raise ValueError("Expected frame dimensions and conservative conflict checks")
+        self.size=tuple(size)
+        self.edge_px=edge_px
+
+    def candidate(self, observation, *, claim=False):
+        if not claim:
+            box=observation.box
+            if (not isinstance(box,(tuple,list)) or len(box)!=4 or
+                    not all(type(v) in (int,float) and isfinite(v) for v in box)):
+                return None
+            x,y,r,b=box
+            w,h=self.size
+            if x>=r or y>=b or min(x,y,w-r,h-b)<=self.edge_px:
+                return None
+        return super().candidate(observation,claim=claim)
