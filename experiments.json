@@ -8765,5 +8765,17 @@
     "result": "Equal weights gained six and lost twelve hits. Ranking gained eight and lost 34. After expansion the methods never agreed on Newton or Dexter at IoU ≥ 0.50.",
     "decision": "Reject expansion for this locator. Keep live output unchanged.",
     "next": "Test whole-animal cues on difficult training views where the head finder misses, including visible legs and coat."
+  },
+  {
+    "id": "m3-vertical-coat-20261220",
+    "timestamp": "2026-12-20T21:20:30.481Z",
+    "revision": "96fdaf4",
+    "title": "Whole-body cues on difficult views and unfamiliar goats",
+    "status": "Training diagnostic",
+    "recipe": "Compare middle, lower and both vertical transition histograms. Exclude the query date and related views. Omit each identity separately for the unknown test.",
+    "input": "279 training crops including 73 missed heads. Omission check on 271 named crops.",
+    "result": "Middle raised correct agreement from 61 to 71 with four errors. Lower doubled errors to eight. False claims on omitted identities rose from 26 to 27 with middle features.",
+    "decision": "No promotion. Rowan had three correct ridge calls and one correct retrieval call on different photos.",
+    "next": "Inspect the three correct Rowan ridge calls missing retrieval support and the opposite disagreement before changing thresholds."
   }
 ]
