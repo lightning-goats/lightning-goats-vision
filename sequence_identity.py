@@ -60,7 +60,8 @@ def associate(trace,predictions):
     offset=0
     for tick,f in enumerate(trace["frames"]):
         inputs=[Detection(tuple(x["box"]),tuple(x["appearance"])) for x in f["items"]]
-        matches=tracker.step("clip",tick,inputs)
+        epoch=f.get("epoch","clip")
+        matches=tracker.step(epoch,tick,inputs)
         votes=[]
         details=[]
         for m,d,p in zip(matches,inputs,predictions[offset:offset+len(inputs)],strict=True):
@@ -70,7 +71,7 @@ def associate(trace,predictions):
             details.append(dict(track=m.track,box=list(d.box),blocked=m.obstructed,
                                 vote=name,reference=claim[1] if claim else None,margin=claim[2] if claim else None))
         offset+=len(inputs)
-        shown=gate.update("clip",tick,votes)
+        shown=gate.update(epoch,tick,votes)
         for d in details:
             d["name"]=shown.get(d["track"])
         frames.append(dict(ms=round(f["timestamp"]*1000),detections=details))
