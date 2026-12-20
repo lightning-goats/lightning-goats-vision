@@ -8297,5 +8297,17 @@
     "result": "Same 13/33 correct with no wrong names or duplicates. Nova 7/11, Newton 4/9, Dexter 2/7, Cosmo 0/1 and Rowan 0/5.",
     "decision": "Keep live output disabled. This gallery lacks reliable coverage.",
     "next": "Test how to recover evidence after a turn or occlusion."
+  },
+  {
+    "id": "m4-turn-review-20261220",
+    "timestamp": "2026-12-20T17:53:13Z",
+    "revision": "f9723e1 / f798e0a",
+    "title": "Fresh confirmation after turns",
+    "status": "Private replay with scripted names",
+    "recipe": "turn_replay.py with a training platform trace. All 443 tests passed. Dell Firefox verified three timeline selections.",
+    "input": "15 synthetic cases plus two scripted identity sequences on recorded anonymous tracks at 5 Hz.",
+    "result": "A 600 ms false name disappeared after a turn. Clean recovery slowed from 400 to 1000 ms. A three-observation return ended before six confirmations. No benefit for replacement tracks.",
+    "decision": "Keep the default. No public changes.",
+    "next": "Check physical continuity cues and obtain real labeled turns."
   }
 ]
