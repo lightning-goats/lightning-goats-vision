@@ -31,3 +31,12 @@ class AbsenceTests(unittest.TestCase):
         group[0]["split"]="validation"
         with self.assertRaises(ValueError):
             evaluate([group],{},"ridge")
+
+    def test_pair_must_share_receipt(self):
+        from absent_review import panel
+        rows=[row("Newton","Nova"),row("Nova","Nova",100)]
+        r=evaluate([rows],{},"ridge")
+        self.assertEqual(len(panel(rows,{},r)["failures"]),1)
+        rows[0]["session"]="other"
+        with self.assertRaises(ValueError):
+            panel(rows,{},r)

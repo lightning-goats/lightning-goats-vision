@@ -1616,6 +1616,52 @@ function showViews(cases) {
   }
 }
 
+function showSceneAbsence(groups) {
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Recognition rule");
+  const methods={ridge:"Kernel ridge",daily:"Daily support",retrieval:"Retrieval",agreement:"Agreement"};
+  for (const [key,label] of Object.entries(methods)){
+    choice.add(new Option(label,key));
+    choice.add(new Option(label+" · Strict",key+"_strict"));
+  }
+  const detail=append("experiment","div","");
+  const examples=append("experiment","select","");
+  examples.setAttribute("aria-label","Observed absence or simulated loss");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  function draw(){
+    const g=groups[choice.value], stats=g.stats;
+    detail.replaceChildren();
+    const line=document.createElement("p");
+    line.textContent="Before removal · "+stats.correct+"/"+stats.targets+" correct · "+stats.wrong+
+      " wrong. After removal · "+(stats.new_wrong||0)+" new errors and "+(stats.already_wrong||0)+" existing errors involving the missing name.";
+    detail.append(line);
+    for (const [n,r] of Object.entries(g.by_name)){
+      const p=document.createElement("p");
+      p.textContent=n+" · Claimed while absent "+(r.claimed||0)+"/"+(r.absent||0)+
+        " · Claimed after removal "+(r.transferred||0)+"/"+(r.removed||0);
+      detail.append(p);
+    }
+    examples.replaceChildren();
+    const cases=[];
+    for (const scene of [...g.natural].sort((a,b)=>Number(b.missing.includes("Nova"))-Number(a.missing.includes("Nova")))){
+      examples.add(new Option("Scene "+(cases.length+1)+" · "+(scene.missing.length?"Absent "+scene.missing.join(", "):"All present")));
+      cases.push(scene.items.map(i=>[i.id,i.actual+" → "+(i.shown||"Unnamed")]));
+    }
+    g.failures.forEach((f,i)=>{
+      examples.add(new Option("Loss "+(i+1)+" · "+f.actual+" → "+f.shown));
+      cases.push([[f.excluded,"Removed · "+f.shown],[f.selected,f.actual+" · "+(f.before||"Unnamed")+" → "+f.shown]]);
+    });
+    examples.onchange=()=>{
+      strip.replaceChildren();
+      for (const [id,text] of cases[examples.selectedIndex]||[]) headImage(strip,id,text);
+    };
+    examples.onchange();
+  }
+  choice.onchange=draw;
+  draw();
+}
+
 function showStripes(groups) {
   const choice=append("experiment","select","");
   choice.setAttribute("aria-label","Lighting comparison group");
@@ -1908,6 +1954,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.absence_panels) showSceneAbsence(run.absence_panels);
     if (run.stripe_panels) showStripes(run.stripe_panels);
     if (run.tile_panels) showTiles(run.tile_panels);
     if (run.review_yield) showReviewYield(run.review_yield);
