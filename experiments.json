@@ -8669,5 +8669,17 @@
     "result": "No absent names claimed in nine opportunities. Ridge transferred 14 names in simulations. Twelve were Nova, including 11 calls on Cosmo. Agreement still transferred four names.",
     "decision": "Keep the stricter conflict rule disabled. Current evidence cannot support public labels.",
     "next": "Review the three Cosmo cases that still took Nova’s name when both methods agreed."
+  },
+  {
+    "id": "m4-loss-timing-20261220",
+    "timestamp": "2026-12-20T20:39:37.550Z",
+    "revision": "0320249",
+    "title": "Can the tracker prevent a missing name from transferring?",
+    "status": "Scripted training replay",
+    "recipe": "Run loss_timing.py for agreement and ridge. Warm up three ticks, remove one known crop for eight ticks and restore for four at nominal 5 Hz.",
+    "input": "217 scripted losses per method with fixed votes from other-day training fits.",
+    "result": "Agreement transfers fell from 26 updates to one with both filters and fresh votes. Correct updates fell from 708 to 657. Ridge transfers fell from 70 to 28.",
+    "decision": "Keep experimental. Filters delayed the persistent Cosmo error until 1.4 seconds. Longer losses could prolong it.",
+    "next": "Check longer absences and real motion separately. Compare decisions at the ends of the recovery windows."
   }
 ]
