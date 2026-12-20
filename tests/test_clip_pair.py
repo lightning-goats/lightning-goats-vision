@@ -46,3 +46,33 @@ class Pairs(TestCase):
                 compare(key,index,edits,frames)
             with self.assertRaises(ValueError):
                 scenarios(store,key,index,dict(notes,session="changed"))
+
+    def test_saved_pair_needs_latest_complete_review_and_training_scope(self):
+        from clip_rescore import rescore
+        from clip_review import frame
+        from recognition import digest
+        from test_clip_metrics import mark
+        with TemporaryDirectory() as tmp:
+            store,key=fixture(Path(tmp))
+            _,run=synthetic_run(store,key)
+            sequence=dict(run,model="test")
+            pair=dict(source=digest(sequence),model="test",index=run["index"],rule="agreement",
+                      frames=dict(baseline=run["frames"],fixed=deepcopy(run["frames"])))
+            pair["frames"]["fixed"][0]["detections"][0]["name"]=None
+            for i in range(11):
+                mark(store,key,i)
+            self.assertEqual(rescore(store,sequence,pair),dict(total=12,pending=[11]))
+            mark(store,key,11)
+            first=rescore(store,sequence,pair)
+            self.assertEqual(first["results"]["fixed"]["reviewed"]["overall"]["correct"],8)
+            mark(store,key,0)
+            self.assertNotEqual(first["review"],rescore(store,sequence,pair)["review"])
+            with self.assertRaises(ValueError):
+                rescore(store,sequence,pair|dict(model="other"))
+            old=frame(store,key,0)[1]
+            frame(store,key,0,edit=dict(revision=old["revision"],hash=old["hash"],boxes=[]))
+            self.assertEqual(rescore(store,sequence,pair)["pending"],[0])
+            with store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout'")
+            with self.assertRaises(ValueError):
+                rescore(store,sequence,pair)

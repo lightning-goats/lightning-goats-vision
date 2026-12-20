@@ -66,6 +66,17 @@ def score(session,manifest,edits,run):
     return result
 
 
+def latest_edits(db,session):
+    edits={}
+    for i,rev,boxes,cross in db.execute("""SELECT e.frame,e.revision,e.boxes,c.crossing FROM clip_edits e
+        LEFT JOIN clip_crossings c USING(session,frame,revision)
+        WHERE e.session=? AND e.revision=(SELECT MAX(revision) FROM clip_edits
+        WHERE session=e.session AND frame=e.frame)""",(session,)):
+        if cross is not None:
+            edits[i]=dict(frame=i,revision=rev,boxes=json.loads(boxes),crossing=bool(cross))
+    return edits
+
+
 def current(store,session):
     with store.connect() as db:
         db.execute("BEGIN")
@@ -74,13 +85,7 @@ def current(store,session):
             raise ValueError("No training clip")
         m=json.loads(row[0])
         run=db.execute("SELECT report FROM clip_runs WHERE session=?",(session,)).fetchone()
-        edits={}
-        for i,rev,boxes,cross in db.execute("""SELECT e.frame,e.revision,e.boxes,c.crossing FROM clip_edits e
-            LEFT JOIN clip_crossings c USING(session,frame,revision)
-            WHERE e.session=? AND e.revision=(SELECT MAX(revision) FROM clip_edits
-            WHERE session=e.session AND frame=e.frame)""",(session,)):
-            if cross is not None:
-                edits[i]=dict(frame=i,revision=rev,boxes=json.loads(boxes),crossing=bool(cross))
+        edits=latest_edits(db,session)
         pending=[i for i in range(len(m["frames"])) if i not in edits]
         info=dict(pending=pending,total=len(m["frames"]),has_run=bool(run))
         if pending or not run:
