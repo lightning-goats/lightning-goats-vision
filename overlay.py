@@ -98,7 +98,7 @@ def read_snapshot(path, *, allow_names=None):
     return b""
 
 
-def main():
+def main(*, mailbox=None, wake=True):
     parser = argparse.ArgumentParser()
     parser.add_argument("--websocket", action="store_true", help="Use optional same-origin WebSocket updates")
     parser.add_argument("--port", type=int, default=8793)
@@ -110,10 +110,15 @@ def main():
     parser.add_argument("--geometry", type=Path, help="Local crop, scene transform and reserved rectangles")
     parser.add_argument("--program-pin", type=Path, help="Private SHA-256 of the approved program UUID bytes")
     args = parser.parse_args()
+    if mailbox is not None:
+        if args.training_replay or args.snapshot_file or args.demo_scores:
+            parser.error("Only one overlay producer can be active")
+        if mailbox.simulated != args.demo or (not args.demo and not args.program_pin):
+            parser.error("Simulations require --demo and real feeds require --program-pin")
     program = None
     if args.program_pin:
-        if not args.snapshot_file:
-            parser.error("--program-pin requires --snapshot-file")
+        if not args.snapshot_file and (mailbox is None or args.demo):
+            parser.error("--program-pin requires a real producer")
         from program_guard import ProgramGuard
         program = ProgramGuard(args.program_pin.read_text().strip())
     if args.demo_scores and not args.demo:
@@ -148,6 +153,12 @@ def main():
             body = (ROOT / "overlay_static" / name).read_bytes()
         elif path == "/geometry":
             body = geometry
+        elif mailbox is not None and path == ("/preview-snapshot" if args.demo else "/snapshot"):
+            body = mailbox.read() if gate.allows_output() else b""
+            if body and not args.demo:
+                packet = json.loads(body)
+                if not real_packet(packet) or (packet["tracks"] and not allowed(packet["frame_ms"])):
+                    body = b""
         elif path == "/snapshot":
             body = read_snapshot(args.snapshot_file, allow_names=allowed) if gate.allows_output() else b""
         elif path == "/preview-snapshot" and args.demo:
@@ -169,7 +180,8 @@ def main():
         from overlay_socket import run
         def delay(body):
             return sequence_preview.next_delay(rows,epoch_ms,(time.monotonic()-started)*1000,body)
-        return run(args,resource,delay if rows else None, program.closed if program else None)
+        options = {"updates":mailbox} if mailbox is not None and wake else {}
+        return run(args,resource,delay if rows else None, program.closed if program else None, **options)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):

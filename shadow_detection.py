@@ -13,7 +13,7 @@ from vision_control import collection_allowed, OverlayGate
 
 
 class Consumer:
-    def __init__(self, feed, model_path, hz, *, track=False, geometry=False, visual_guard=False, near_freeze=False):
+    def __init__(self, feed, model_path, hz, *, track=False, geometry=False, visual_guard=False, near_freeze=False, on_reset=None):
         if hz not in (1, 2, 5):
             raise ValueError("Unsupported rate")
         if visual_guard and not track:
@@ -21,6 +21,7 @@ class Consumer:
         if near_freeze and not visual_guard:
             raise ValueError("Near-freeze check requires visual guard")
         self.continuity = Continuity(near_freeze=near_freeze) if visual_guard else None
+        self.on_reset = on_reset
         self.feed = feed
         self.path = model_path
         self.hz = hz
@@ -45,6 +46,11 @@ class Consumer:
         self.last_result = None
         self.suspended_ticks = 0
 
+    def invalidate(self):
+        self.last_result = None
+        if self.on_reset:
+            self.on_reset()
+
     def check(self, now=None):
         if self.feed.stop.is_set() or self.feed.error or not collection_allowed() or not self.gate.allows_output():
             raise StopTrial("Detection stopped")
@@ -62,7 +68,7 @@ class Consumer:
             self.tick += 1
             self.generation = policy.generation
             self.previous_stamp = None
-            self.last_result = None
+            self.invalidate()
             if self.tracker:
                 self.tracker.reset()
         if policy.suspended:
@@ -73,15 +79,23 @@ class Consumer:
         stamp, seq, frame = self.feed.latest[0]
         start = time.monotonic()
         if seq <= self.last or not 0 <= start-stamp <= .15:
+            self.invalidate()
+            if self.tracker:
+                self.tracker.reset()
+                self.tick += 1
+                self.previous_stamp = None
             self.skipped += 1
             return
+        gap = self.previous_stamp is not None and stamp-self.previous_stamp > 1.5/self.hz
+        if gap:
+            self.invalidate()
         self.last = seq
         # Compare thresholds on identical frames with a single model call.
         warnings = set() if self.tracker is not None else None
         image = frame.to_image()
         interruption = self.continuity.observe(image,self.tracker.previous_boxes) if self.continuity else None
         if interruption:
-            self.last_result = None
+            self.invalidate()
             self.tracker.reset()
             candidates = []
         else:
@@ -91,7 +105,7 @@ class Consumer:
         if not end >= start:
             raise StopTrial("Invalid detection clock")
         if policy.generation != self.policy.generation or self.policy.suspended:
-            self.last_result = None
+            self.invalidate()
             return
         age = end-stamp
         record = {"frame": seq, "elapsed_ms": round((end-start)*1000, 2),
@@ -101,7 +115,6 @@ class Consumer:
         if self.tracker is not None:
             # A feed is never reused after a disconnect. Skip an update number
             # to reset motion if a pass expires or an observation was missed.
-            gap = self.previous_stamp is not None and stamp-self.previous_stamp > 1.5/self.hz
             if interruption:
                 record["interruption"] = interruption
             self.tick += 2 if gap or interruption or record["expired"] else 1
@@ -115,8 +128,10 @@ class Consumer:
                         dict(box=tuple(p.box), score=float(p.score), warned=tuple(p.box) in warnings)
                         for p in candidates[:MAX_ANIMALS]])
         self.records.append(record)
-        self.last_result = None if interruption else (stamp, record, policy.generation)
+        if not interruption and age < .65:
+            self.last_result = (stamp, record, policy.generation)
         if age >= .65:
+            self.invalidate()
             self.interval = min(2., self.interval*2)
             if len(self.records) >= 2 and self.records[-2]["expired"]:
                 raise StopTrial("Repeated late detection")
@@ -146,7 +161,7 @@ class Consumer:
                 self.feed.stop.set()
 
         finally:
-            self.last_result = None
+            self.invalidate()
             if self.tracker:
                 self.tracker.reset()
 

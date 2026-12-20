@@ -8,7 +8,12 @@ from websockets.http11 import Response
 from websockets.sync.server import serve
 
 
-def run(args,resource,preview_delay=None, invalidated=None):
+def run(args,resource,preview_delay=None, invalidated=None, *, updates=None):
+    if updates is not None and invalidated is not None:
+        def relay():
+            invalidated.wait()
+            updates.notify()
+        threading.Thread(target=relay,daemon=True).start()
     paths = {"/stream":"/snapshot"}
     if args.demo:
         paths["/preview-stream"] = "/preview-snapshot"
@@ -36,6 +41,8 @@ def run(args,resource,preview_delay=None, invalidated=None):
             path = paths[ws.request.path]
             previous = None
             while True:
+                # Take the version before sampling to catch a reset during send or pong.
+                version = updates.version() if updates else None
                 watching = invalidated is not None and not invalidated.is_set()
                 _,_,body = resource(path)
                 if body != previous:
@@ -47,7 +54,10 @@ def run(args,resource,preview_delay=None, invalidated=None):
                     previous = body
                 try:
                     wait = preview_delay(body) if preview_delay and path=="/preview-snapshot" else .1
-                    if watching and body:
+                    if updates is not None:
+                        updates.wait(version, wait)
+                        wait = 0
+                    elif watching and body:
                         if invalidated.wait(wait):
                             ws.send("null")
                             return

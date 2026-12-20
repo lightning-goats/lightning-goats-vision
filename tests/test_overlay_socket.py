@@ -110,3 +110,69 @@ overlay.main()
             publish()
             with urlopen(http+"/snapshot",timeout=2) as r:
                 self.assertEqual(r.status,204)
+
+    def test_mailbox_program_guard_and_feed_restart(self):
+        from program_guard import fingerprint
+        folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pin=folder/"pin"
+        pin.write_text(fingerprint("12345678-1234-1234-1234-123456789abc"))
+        p=port()
+        http=f"http://127.0.0.1:{p}"
+        fixture="""
+from feed_mailbox import FeedMailbox
+import obs_stats, overlay, threading, time, sys
+from contextlib import nullcontext
+from pathlib import Path
+folder=Path(sys.argv[-1]).parent
+class Fake:
+    def recv(self,timeout):
+        end=time.monotonic()+timeout
+        while time.monotonic()<end:
+            if (folder/'cut').exists():
+                return '{}'
+            time.sleep(.001)
+        raise TimeoutError
+obs_stats.connection=lambda **kwargs:nullcontext(Fake())
+obs_stats.read=lambda ws,name:dict(sceneUuid='12345678-1234-1234-1234-123456789abc')
+box=FeedMailbox(simulated=False)
+def produce():
+    for signal in ('publish','reset','recover','late'):
+        while not (folder/signal).exists():
+            time.sleep(.002)
+        if signal=='reset':
+            token=box.reset()
+            continue
+        if signal=='publish':
+            token=box.reset()
+            time.sleep(.01)
+        assert box.publish(token,time.time_ns()//1000000,
+                           [dict(name="Nova",id="a",box=[.4,.4,.1,.1])],[])
+    (folder/'done').touch()
+threading.Thread(target=produce,daemon=True).start()
+overlay.main(mailbox=box)
+"""
+        self.enterContext(process([sys.executable,"-c",fixture,"--websocket","--port",str(p),
+                                   "--program-pin",str(pin)]))
+        wait_for(lambda:request(http+"/geometry"),"No overlay",5)
+        def named(ws):
+            packet=json.loads(ws.recv(timeout=1))
+            if not packet["tracks"]:
+                packet=json.loads(ws.recv(timeout=1))
+            self.assertEqual(packet["tracks"][0]["name"],"Nova")
+            return packet["epoch"]
+        with connect(f"ws://127.0.0.1:{p}/stream",origin=http,proxy=None) as ws:
+            self.assertEqual(ws.recv(timeout=1),"null")
+            (folder/"publish").touch()
+            old=named(ws)
+            (folder/"reset").touch()
+            empty=json.loads(ws.recv(timeout=1))
+            self.assertEqual(empty["tracks"],[])
+            self.assertNotEqual(empty["epoch"],old)
+            (folder/"recover").touch()
+            self.assertEqual(named(ws),empty["epoch"])
+            (folder/"cut").touch()
+            self.assertEqual(ws.recv(timeout=1),"null")
+            (folder/"late").touch()
+            wait_for((folder/"done").exists,"No late result",3)
+            with urlopen(http+"/snapshot",timeout=2) as r:
+                self.assertEqual(r.status,204)
