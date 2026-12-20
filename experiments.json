@@ -8813,5 +8813,17 @@
     "result": "Agreement named 54/207 detected training targets with two errors. At score 0.80 it lost 17 correct calls while retaining one error. Validation agreement gave 13, 12 and 10 correct out of 33 with no errors.",
     "decision": "No promotion. The manually selected Newton error came from a frame with zero detector proposals.",
     "next": "Examine the two surviving automatic Cosmo → Nova mistakes in their original frames and test whether track evidence can safely withhold them."
+  },
+  {
+    "id": "m4-border-motion-20261220",
+    "timestamp": "2026-12-20T21:46:16.120Z",
+    "revision": "d7036de",
+    "title": "Can clipping explain persistent Cosmo → Nova calls?",
+    "status": "Private replay and scripted motion",
+    "recipe": "Replay registered motion separately from repeated detector boxes. Preserve conflicts and switch delays while requiring three clear votes after clipping.",
+    "input": "207 detected training targets, 33 validation targets and 18 registered training clip samples.",
+    "result": "The hold withheld both stationary errors and one correct Newton. Moving three pixels inward while repeating the wrong vote restored 3.6 seconds of simulated error. The registered clip stayed identical.",
+    "decision": "Keep disabled by default. Motion tests require real edge entries and exits.",
+    "next": "Seek real entry and exit sequences on the next eligible training date. Keep the edge rule private and evaluate motion continuity through brief clipping."
   }
 ]
