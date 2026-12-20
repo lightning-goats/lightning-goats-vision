@@ -8837,5 +8837,17 @@
     "result": "The dashboard opens frame 15 at 2.90 s. Neither scan found an edge event. Zero of 14 boundary and 21 overlap reports finished within one minute.",
     "decision": "Keep clip capture independent from delayed snapshot review. No recurring camera job added.",
     "next": "Check acquisition and processing readiness for the next assigned training date. Obtain real border and crossing examples without relying on stale snapshot events."
+  },
+  {
+    "id": "m4-clip-preflight-20261220",
+    "timestamp": "2026-12-20T22:00:39.533Z",
+    "revision": "90c6eaa / 93d0c53",
+    "title": "Recording capacity and synthetic review",
+    "status": "partial",
+    "recipe": "Run clip_preflight.py and guarded clip_rehearsal.py with the optional reader. Run focused clip tests.",
+    "input": "Synthetic 720p30 H.264 with brief left motion",
+    "result": "Initial generator timed out. Replacement stored 180 packets in 29.396 s. Software test recovered 30 frames and one cue at 500 ms. 25 clip and 3 preflight tests passed.",
+    "decision": "Hold CUDA rehearsal at 82 °C. Keep December 20 reserved for evaluation.",
+    "next": "Repeat with --cuda when admitted. Next training date is December 21."
   }
 ]
