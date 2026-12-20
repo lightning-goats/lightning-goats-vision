@@ -128,12 +128,20 @@ def run(folder,store,check,stage):
         print(report["location"]["summary"])
     else:
         refs,queries = {},{}
-        if stage=="automatic":
+        if stage in ("automatic","kernel"):
             loc = checked("ear-locate")
             if loc["source"]!=source:
                 raise ValueError("Changed locator inputs")
             auto = {p["id"]:p["box"] for p in loc["location"]["predictions"] if p["method"]=="mined"}
             report["locator"] = digest(loc)
+            if stage=="kernel":
+                candidate = checked("head-kernel")
+                if candidate["source"]!=digest(loc):
+                    raise ValueError("Changed kernel inputs")
+                auto = {p["id"]:p["box"] for p in candidate["predictions"]}
+                if set(auto)!=set(boxes):
+                    raise ValueError("Incomplete kernel predictions")
+                report["candidate"] = digest(candidate)
         for r,raw in read_crops(store,rows,check):
             k = r["id"]
             if boxes[k]:
@@ -145,6 +153,17 @@ def run(folder,store,check,stage):
             report[name] = result
             print(name,result["total"],dict(result["support"]),result["summary"])
         report["references"] = digest({k:sha256(v["fused_color"].tobytes()).hexdigest() for k,v in refs.items()})
+    if stage=="kernel":
+        old = checked("ear-automatic")
+        if (old["references"]!=report["references"] or old["source"]!=report["source"]
+                or old["config"]!=report["config"] or old["locator"]!=report["locator"]):
+            raise ValueError("Inconsistent automatic comparison")
+        for task in ("pair","pose","five"):
+            for a,b in zip(old[task]["decisions"],report[task]["decisions"],strict=True):
+                if (a["id"]!=b["id"] or a["actual"]!=b["actual"]
+                        or a["results"]["whole"]!=b["results"]["whole"]):
+                    raise ValueError("Changed query or baseline")
+        report["baseline"] = digest(old)
     verify()
     report.update(elapsed_s=time.monotonic()-start,timestamp=datetime.now(UTC).isoformat(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
@@ -155,7 +174,7 @@ def run(folder,store,check,stage):
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
-    parser.add_argument("stage",choices=("manual","locate","automatic"))
+    parser.add_argument("stage",choices=("manual","locate","automatic","kernel"))
     parser.add_argument("--guarded",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
