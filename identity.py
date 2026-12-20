@@ -34,7 +34,7 @@ class IdentityGate:
 
     def __init__(self, names, observations_needed=3, enter=0.90, retain=0.80, margin=0.12,
                  *, switch_needed=None, conservative_claims=True, arrival_needed=None,
-                 replacement_iou=None):
+                 replacement_iou=None, recovery_needed=None):
         if switch_needed is None:
             switch_needed = 2 * observations_needed
         if arrival_needed is None:
@@ -46,6 +46,10 @@ class IdentityGate:
             raise ValueError("Invalid identity thresholds")
         if replacement_iou is not None and not 0 < replacement_iou <= 1:
             raise ValueError("Invalid replacement overlap")
+        if recovery_needed is not None and (type(recovery_needed) is not int or recovery_needed<observations_needed):
+            raise ValueError("Invalid recovery threshold")
+        self.recovery_needed = recovery_needed or observations_needed
+        self.recoveries = {}
         self.replacement_iou = replacement_iou
         self.names = frozenset(names)
         self.observations_needed = observations_needed
@@ -85,8 +89,14 @@ class IdentityGate:
         if self.epoch != epoch or self.tick is None or tick != self.tick + 1:
             self.tracks.clear()
             self.contests.clear()
+            self.recoveries.clear()
         self.epoch, self.tick = epoch, tick
         observations = list(observations)
+        for o in observations:
+            if o.new_track:
+                self.tracks.pop(o.track,None)
+                self.recoveries.pop(o.track,None)
+                self.contests.pop(o.track,None)
         if self.arrival_needed > self.observations_needed:
             # Match the anonymous tracker's three-tick lifetime through brief loss.
             self.contests = {k:v for k,v in self.contests.items() if tick-v[0] <= 3}
@@ -108,6 +118,15 @@ class IdentityGate:
         # Veto evidence never counts toward acquiring a name.
         names = (Counter(self.candidate(o,claim=True) for o in observations)
                  if self.conservative_claims else Counter(claimed.values()))
+        if self.recovery_needed > self.observations_needed:
+            # Only a risk timestamp survives, never an identity or a vote.
+            self.recoveries = {k:t for k,t in self.recoveries.items() if tick-t<=3}
+            for track,prior in self.tracks.items():
+                name = claimed.get(track)
+                if prior.last_displayed and (name is None or names[name]!=1):
+                    self.recoveries[track] = tick-1
+            for track in tracks.keys() & self.recoveries.keys():
+                self.recoveries[track] = tick
         next_tracks = {}
         displayed = {}
         for track, name in claimed.items():
@@ -119,10 +138,13 @@ class IdentityGate:
             needed = self.switch_needed if last and name != last else self.observations_needed
             if track in self.contests:
                 needed = max(needed, self.arrival_needed)
+            if track in self.recoveries:
+                needed = max(needed,self.recovery_needed)
             visible = count >= needed
             next_tracks[track] = TrackEvidence(name, min(count, needed), visible, name if visible else last)
             if visible:
                 self.contests.pop(track, None)
+                self.recoveries.pop(track,None)
                 displayed[track] = name
         self.tracks = next_tracks
         return displayed
