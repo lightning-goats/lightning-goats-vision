@@ -64,7 +64,10 @@ def validate(boxes,w,h):
         raise ValueError("Invalid boxes")
     named=set()
     for item in boxes:
-        if not isinstance(item,dict) or set(item)!={"box","name"} or not isinstance(item["box"],list):
+        if (not isinstance(item,dict) or set(item)-{"motion","visibility"}!={"box","name"}
+                or item.get("motion","unsure") not in ("still","moving","unsure")
+                or item.get("visibility","unsure") not in ("clear","occluded","unsure")
+                or not isinstance(item["box"],list)):
             raise ValueError("Invalid target")
         name=item["name"]
         x,y,r,b=item["box"]

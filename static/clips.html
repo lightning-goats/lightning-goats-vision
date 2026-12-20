@@ -21,7 +21,10 @@
 <button id="save" disabled>Save frame</button><button id="empty" disabled>Confirm empty frame</button>
 <button id="reload">Reload</button></div>
 <p>Choose a name and drag a rectangle. Use Unknown if unsure. Remove an outline to correct it. Mark whether goats are crossing, then save each frame before moving on. Arrow keys move between frames.</p>
-<div id="boxes" class="queue-bar"></div>
+<details id="neighbors"><summary>Compare adjacent frames</summary>
+<div id="context" class="queue-bar"></div></details>
+<p>For each goat, compare nearby frames to judge motion. Choose Still if the goat stays in place, even if its ears move. Choose Partly hidden if another goat or an obstacle obscures it. Leave uncertain observations unmarked.</p>
+<div id="boxes"></div>
 </section>
 <section><h2>Tracking accuracy</h2>
 <p>Offline predictions at 5 Hz. Confirm all frames to score this encounter. Unknown and deferred goats count as visible, with no verified name.</p>

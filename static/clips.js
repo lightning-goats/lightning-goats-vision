@@ -29,7 +29,28 @@ function controls() {
     button.textContent="Remove "+(i+1)+" · "+b.name;
     button.disabled=locked;
     button.onclick=()=>{boxes.splice(i,1);changed();};
-    el("boxes").append(button);
+    const row=document.createElement("div");
+    row.className="queue-bar";
+    row.append(button);
+    for(const [key,title,choices] of [
+      ["motion","Motion",{still:"Still",moving:"Moving"}],
+      ["visibility","Visibility",{clear:"Clear",occluded:"Partly hidden"}]
+    ]) {
+      const label=document.createElement("label"),pick=document.createElement("select");
+      pick.add(new Option("Unsure","unsure"));
+      for(const [value,text] of Object.entries(choices)) pick.add(new Option(text,value));
+      pick.value=b[key]??"unsure";
+      pick.disabled=locked;
+      pick.setAttribute("aria-label",title+" for outline "+(i+1));
+      pick.onchange=()=>{
+        b[key]=pick.value;
+        changed();
+        el("boxes").querySelectorAll("select")[2*i+Number(key==="visibility")].focus();
+      };
+      label.append(title+" ",pick);
+      row.append(label);
+    }
+    el("boxes").append(row);
   });
 }
 function draw(end) {
@@ -130,6 +151,29 @@ async function metrics() {
         counts.withheld+" detected without a name · "+counts.named+" named";
       el("scores").append(line);
     }
+    const labels={clear_still:"Clear and still",clear_moving:"Clear and moving",
+      motion_still:"Still",motion_moving:"Moving",motion_unsure:"Motion unsure",
+      visibility_clear:"Clear",visibility_occluded:"Partly hidden",visibility_unsure:"Visibility unsure"};
+    if (Object.keys(m.conditions||{}).length) {
+      const heading=document.createElement("h3"),note=document.createElement("p");
+      heading.textContent="Motion and visibility";
+      note.textContent="Groups overlap. Each count refers to one goat in one frame. Extra tags count only in overall results.";
+      el("scores").append(heading,note);
+      for(const [key,label] of Object.entries(labels)) {
+        const c=m.conditions[key];
+        if(!c)continue;
+        const line=document.createElement("p"),jump=document.createElement("button");
+        jump.textContent=label+" · "+c.visible;
+        jump.onclick=()=>{
+          if(busy||dirty||start||stale)return;
+          load(c.frames.find(n=>n>index)??c.frames[0]);
+          canvas.scrollIntoView();
+        };
+        line.append(jump," · "+c.correct+" correct · "+c.wrong+" wrong · "+c.missed+
+          " missed · "+c.withheld+" withheld · "+c.unresolved_named+" named without verified identity");
+        el("scores").append(line);
+      }
+    }
     const gaps=(m.gaps||[]).filter((g,i,list)=>list.findIndex(x=>x.ms===g.ms&&x.state===g.state)===i);
     for(const [label,events] of [["Error",m.errors],["Crossing",m.crossings],["Recovery",m.recoveries],["Duplicate",m.duplicate_frames],["Gap",gaps]]) {
       for(const event of events) {
@@ -142,9 +186,27 @@ async function metrics() {
     }
   } catch {if(reportRequest===token)el("progress").textContent="Metrics unavailable. Reload to refresh.";}
 }
+function neighbors() {
+  const group=el("context");
+  group.replaceChildren();
+  if (!image || stale || !el("neighbors").open) return;
+  for (const offset of [-1,1]) {
+    const n=index+offset;
+    if(n<0 || n>=clip.frames)continue;
+    const figure=document.createElement("div"), img=new Image();
+    figure.style.flex="1 1 260px";
+    img.style.width="100%";
+    img.alt="Frame "+(n+1);
+    img.onerror=()=>figure.replaceChildren(img.alt+" unavailable");
+    img.src="/api/clips/"+clip.session+"/"+n+"/image";
+    figure.append((offset<0?"Previous":"Next")+" · frame "+(n+1),img);
+    group.append(figure);
+  }
+}
+el("neighbors").ontoggle=neighbors;
 async function load(target,refresh=false,link=null) {
   if (busy||start) return;
-  resetMetrics();busy=true;dirty=false;stale=false;boxes=[];image=null;frame=null;draw();controls();
+  resetMetrics();busy=true;dirty=false;stale=false;boxes=[];image=null;frame=null;neighbors();draw();controls();
   status("Loading…");
   try {
     if (refresh) {
@@ -181,7 +243,7 @@ async function load(target,refresh=false,link=null) {
     el("crossing").value=frame.crossing===null?"":frame.crossing?"yes":"no";
     metrics();
     el("counter").textContent=(index+1)+" / "+clip.frames+" · "+(frame.ms/1000).toFixed(2)+" s";
-    draw();saved();
+    draw();saved();neighbors();
   } catch {stale=true;status("Frame unavailable. Reload to refresh the clip list.",true);}
   finally {busy=false;controls();}
 }

@@ -20,6 +20,11 @@ def score(session,manifest,edits,run):
     breakdown={kind:dict(visible=0,missed=0,withheld=0,named=0)
                for kind in ("identifiable","unresolved")}
     gaps=[]
+    conditions={}
+    # Condition groups overlap. Keep unmatched tags in the overall evaluation.
+    def group(key):
+        return conditions.setdefault(key,dict(visible=0,missed=0,withheld=0,correct=0,wrong=0,
+                                              unresolved_named=0,frames=[]))
     for i,(edit,frame,pred) in enumerate(zip(edits,manifest["frames"],run["frames"],strict=True)):
         if (edit["frame"]!=i or edit["revision"]<1 or type(edit["crossing"]) is not bool
                 or pred["ms"]!=frame["ms"] or not 99+STEP*i<=frame["ms"]<=140+STEP*i):
@@ -31,18 +36,33 @@ def score(session,manifest,edits,run):
         tags=[x for x in detections if x["name"] is not None]
         pairs=assign(animals,detections)
         hits=sum(j is not None for j in pairs)
-        for animal,j in zip(animals,pairs,strict=True):
+        for animal,j,target in zip(animals,pairs,edit["boxes"],strict=True):
             kind="identifiable" if animal["identifiable"] else "unresolved"
             state="missed" if j is None else "withheld" if detections[j]["name"] is None else "named"
             breakdown[kind]["visible"]+=1
             breakdown[kind][state]+=1
+            motion=target.get("motion","unsure")
+            visibility=target.get("visibility","unsure")
+            keys=["motion_"+motion,"visibility_"+visibility]
+            if motion!="unsure" and visibility=="clear":
+                keys.append("clear_"+motion)
+            outcome=state
+            if state=="named":
+                outcome=("unresolved_named" if not animal["identifiable"] else
+                         "correct" if detections[j]["name"]==animal["name"] else "wrong")
+            for key in keys:
+                counts=group(key)
+                counts["visible"]+=1
+                counts[outcome]+=1
+                if not counts["frames"] or counts["frames"][-1]!=i:
+                    counts["frames"].append(i)
             if state!="named":
                 gaps.append(dict(ms=i*STEP,name=animal["name"],state=state))
         matched.update(hits=hits,misses=len(animals)-hits,extra=len(detections)-hits)
         frames.append(dict(ms=i*STEP,crossing=edit["crossing"],animals=animals,tags=tags))
     result=evaluate(dict(scope="training",step_ms=STEP,encounters=[
         dict(session=session,day=manifest["day"],encounter="clip",frames=frames)]))
-    result.update(breakdown=breakdown,gaps=gaps,detections=dict(matched),review_digest=digest(edits),run_digest=digest(run))
+    result.update(conditions=conditions,breakdown=breakdown,gaps=gaps,detections=dict(matched),review_digest=digest(edits),run_digest=digest(run))
     return result
 
 

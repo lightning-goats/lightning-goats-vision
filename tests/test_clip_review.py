@@ -72,3 +72,13 @@ class ReviewTest(TestCase):
         self.assertEqual(json.loads(dispatch(self.store,"GET","/api/clips")[2]),[])
         self.assertEqual(self.post(self.edit),400)
         self.assertEqual(dispatch(self.store,"GET",self.url+"/image")[0],400)
+
+    def test_optional_conditions_are_validated_and_revisioned(self):
+        b=self.edit["boxes"][0]
+        for change in (dict(motion=True),dict(visibility="moving"),dict(motion=[]),dict(automatic=True)):
+            self.assertEqual(self.post(self.edit|dict(boxes=[b|change])),400)
+        self.edit["boxes"]=[b|dict(motion="still",visibility="occluded")]
+        self.assertEqual(self.post(self.edit),200)
+        self.assertEqual(self.get()["boxes"],self.edit["boxes"])
+        self.assertEqual(self.post(self.edit),409)
+        self.assertEqual(self.store.crops.export()["samples"],[])

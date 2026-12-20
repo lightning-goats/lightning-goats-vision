@@ -61,6 +61,28 @@ class ClipScoreTest(TestCase):
         frame(self.store,self.key,0,edit=dict(revision=2,hash=f["hash"],boxes=[]))
         self.assertEqual(current(self.store,self.key)["pending"],[0])
 
+    def test_conditions_separate_stationary_and_hidden_goats(self):
+        edits=[dict(frame=i,revision=1,boxes=[],crossing=False) for i in range(12)]
+        for i in (0,1,4,5,7):
+            edits[i]["boxes"]=[dict(name="Dexter",box=BOX,motion="still",
+                                     visibility="occluded" if i==5 else "clear")]
+        edits[4]["boxes"].append(dict(name="Unknown",box=RIGHT,motion="moving",visibility="clear"))
+        edits[2]["boxes"]=[dict(name="Dexter",box=BOX)]
+        self.run["frames"][1]["detections"][0]["name"]=None
+        r=score(self.key,self.m,edits,self.run)
+        c=r["conditions"]
+        self.assertEqual(c["clear_still"],dict(visible=4,correct=1,wrong=1,missed=1,withheld=1,
+                                                unresolved_named=0,frames=[0,1,4,7]))
+        self.assertEqual(c["motion_still"]["wrong"],2)
+        self.assertEqual(c["visibility_occluded"]["frames"],[5])
+        self.assertEqual(c["visibility_clear"]["frames"],[0,1,4,7])
+        self.assertEqual(c["clear_moving"]["unresolved_named"],1)
+        self.assertEqual(c["motion_unsure"]["visible"],1)
+        edits[0]["boxes"][0]["motion"]="moving"
+        changed=score(self.key,self.m,edits,self.run)
+        self.assertEqual(changed["overall"],r["overall"])
+        self.assertNotEqual(changed["review_digest"],r["review_digest"])
+
     def test_unknown_empty_and_alignment(self):
         edits=[dict(frame=i,revision=1,boxes=[],crossing=False) for i in range(12)]
         edits[0]["boxes"]=[dict(name="Unknown",box=BOX)]

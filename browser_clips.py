@@ -53,12 +53,18 @@ def check(folder,live=None,event=None):
               c.setPointerCapture=()=>{};by('name').value='Newton';
               for(const [type,f] of [['pointerdown',.25],['pointerup',.75]])
                 c.dispatchEvent(new PointerEvent(type,{isPrimary:true,clientX:r.left+r.width*f,clientY:r.top+r.height*f}));
+              by('neighbors').open=true;
+              for (const [i,value] of [[0,'still'],[1,'occluded']]) {
+                const pick=by('boxes').querySelectorAll('select')[i];
+                pick.value=value;pick.dispatchEvent(new Event('change'));
+              }
               by('crossing').value='no';by('crossing').dispatchEvent(new Event('change'));
               if(!by('next').disabled || by('save').disabled)throw Error("Edit availability");
               by('save').click();
             """)
             wait_for(lambda:js("return by('status').textContent.includes('revision 1')"),"Not saved")
             wait_for(lambda:js("return by('scores').querySelectorAll('tr').length===7"),"Missing tracking scores")
+            wait_for(lambda:js("return by('context').querySelector('img')?.naturalWidth===960 && by('scores').textContent.includes('Partly hidden · 1')"),"Missing adjacent view or annotation")
             js("""const b=[...by('scores').querySelectorAll('button')].find(x=>x.textContent.startsWith('Crossing'));
                   b.click();""")
             ready()
@@ -70,7 +76,7 @@ def check(folder,live=None,event=None):
             if not js("return by('counter').textContent.startsWith('8 /')"):
                 raise RuntimeError("Wrong detector miss")
             print("Detection counts and jump to missed goat passed")
-            js("const p=by('position');p.value=0;p.dispatchEvent(new Event('change'))")
+            js("""[...by('scores').querySelectorAll('button')].find(b=>b.textContent==='Still · 1').click()""")
             ready()
             url=app+"/api/clips/"+key+"/0"
             row=request(url)
@@ -78,7 +84,10 @@ def check(folder,live=None,event=None):
                 raise RuntimeError("Wrong source coordinates")
             from clip_review import frame
             frame(store,key,0,edit=dict(revision=1,hash=row["hash"],boxes=[]))
-            js("by('boxes').firstChild.click();by('empty').click()")
+            if not js("return [...by('boxes').querySelectorAll('select')].map(s=>s.value).join(',')==='still,occluded' && by('position').value==='0'"):
+                raise RuntimeError("Condition jump or saved selection missing")
+            print("Motion, visibility and adjacent frame passed")
+            js("by('boxes').querySelector('button').click();by('empty').click()")
             wait_for(lambda:js("return by('status').textContent.includes('Conflict')"),"Stale write")
             js("by('reload').click()")
             ready()
