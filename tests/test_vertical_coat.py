@@ -58,3 +58,19 @@ class VerticalTests(unittest.TestCase):
         report["summary"]["middle"]={}
         with self.assertRaises(ValueError):
             join(rows,base,herd,report)
+
+    def test_unseen_goat_is_absent_from_every_fit(self):
+        import numpy as np
+        from vertical_unknown import unknown,NAMES
+        from unittest.mock import patch
+        rows=[dict(id=i,day=i//5,label=NAMES[i%5],session=i,related_group=i,split="train") for i in range(15)]
+        rows[0]["related_group"]=6
+        def spy(train,x,q,marks):
+            for i in q[:,0]:
+                for key in ("label","day","session","related_group"):
+                    self.assertNotIn(rows[i][key],{r[key] for r in train})
+            return "model",[dict(agreement=None,ridge=None,daily=None)]*len(q)
+        with patch("vertical_unknown.predict",spy):
+            report=unknown(rows,np.arange(15)[:,None],[set()]*15,lambda:None)
+        for name in NAMES:
+            self.assertEqual(report[name]["votes"]["agreement"],{"withheld":3})
