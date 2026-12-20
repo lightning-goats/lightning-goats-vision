@@ -68,7 +68,7 @@ def evaluate(rows):
                 return_ms=rows[recovery]["ms"]-rows[RESUME]["ms"] if recovery is not None else None)
 
 
-def run(store,path,check,rule,strict,movement=False):
+def run(store,path,check,rule,strict,movement=False,local=False):
     start=time.monotonic()
     key,samples,size,classify,model,source,verify=registered(store,path,check)
     if len(samples)<RESUME+3:
@@ -76,8 +76,10 @@ def run(store,path,check,rule,strict,movement=False):
     clock=RecordedClock()
     modes=(("control","motion","reencoded","fresh-control","fresh-motion","fresh-reencoded")
            if movement else ("control","repeat","clock","region"))
+    if local:
+        modes=("luma-control","luma-motion","luma-reencoded")
     workers={mode:PrivateConsumer(Feed(),classify,rule=rule,clock=clock,near_freeze=strict,
-                                  fresh=mode.startswith("fresh-")) for mode in modes}
+                                  fresh="luma" if local else mode.startswith("fresh-")) for mode in modes}
     histories={k:[] for k in workers}
     frozen=prior=None
     try:
@@ -89,7 +91,7 @@ def run(store,path,check,rule,strict,movement=False):
             if i==CUT-1:
                 frozen,prior=image,boxes
             for mode,w in workers.items():
-                picture,items=alter(mode.removeprefix("fresh-"),i,image,boxes,frozen,prior)
+                picture,items=alter(mode.removeprefix("fresh-").removeprefix("luma-"),i,image,boxes,frozen,prior)
                 now=clock.monotonic()
                 w.checked=now
                 w.feed.accept(SimpleNamespace(to_image=lambda p=picture:p),now,now)
@@ -127,7 +129,8 @@ if __name__=="__main__":
     parser.add_argument("--rule",choices=("ridge","agreement"),default="agreement")
     parser.add_argument("--strict",action="store_true")
     parser.add_argument("--movement",action="store_true")
+    parser.add_argument("--luma",action="store_true",help="Run the local luminance comparison")
     args=parser.parse_args()
     with diagnostic(True) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.path,check,args.rule,args.strict,args.movement)
+        run(Store(ROOT/config["database"],config),args.path,check,args.rule,args.strict,args.movement,args.luma)

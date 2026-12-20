@@ -27,6 +27,17 @@ def vector(crop):
     return coat_features(rgb)["combined"]
 
 
+def luminance(image,box):
+    from PIL import Image
+    return image.crop(box).convert("L").resize((24,24),Image.Resampling.BOX).tobytes()
+
+
+def same_picture(left,right):
+    if not isinstance(left,bytes) or len(left)!=576:
+        return left==right
+    return sum(abs(a-b)>=15 for a,b in zip(left,right,strict=True))<4
+
+
 def classify_frame(classify,image,boxes,rule,*,fresh=False):
     import numpy as np
     if not boxes:
@@ -38,6 +49,8 @@ def classify_frame(classify,image,boxes,rule,*,fresh=False):
     marks=flags(geometry)
     vectors=np.stack([vector(image.crop(r["crop_box"])) for r in geometry])
     votes=[p[rule][0] if p[rule] else None for p in classify(vectors,marks)]
+    if fresh=="luma":
+        return votes,[luminance(image,b) for b in boxes]
     return votes,[sha256(v.tobytes()).digest() for v in vectors] if fresh else []
 
 
@@ -54,7 +67,7 @@ class FreshGate(EdgeGate):
         self.repeated=set()
         for match,key in zip(matches,keys,strict=True):
             old=() if match.new_track else prior.get(match.track,())
-            if key in old:
+            if any(same_picture(key,k) for k in old):
                 self.repeated.add(match.track)
             self.recent[match.track]=(*old[-2:],key)
 

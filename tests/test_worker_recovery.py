@@ -80,3 +80,10 @@ class WorkerRecoveryTests(TestCase):
             comparison([a,a|dict(rule="agreement")])
         with self.assertRaises(ValueError):
             comparison([a,a|dict(frames=dict(region=rows[:-1]))])
+
+    def test_local_luminance_requires_multiple_changed_sites(self):
+        from private_identity import same_picture
+        base=bytes(576)
+        self.assertTrue(same_picture(base,bytes([14])*576))
+        self.assertTrue(same_picture(base,bytes([255])*3+bytes(573)))
+        self.assertFalse(same_picture(base,bytes([15])*4+bytes(572)))

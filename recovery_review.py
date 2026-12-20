@@ -24,10 +24,12 @@ def comparison(reports):
                 raise ValueError("Mismatched replay times")
             # Recompute recovery so never-cleared cases are not reported as a zero delay.
             summary=evaluate(rows)
-            mode=key.removeprefix("fresh-")
+            mode=key.removeprefix("fresh-").removeprefix("luma-")
             guard="Two grids" if report["strict"] else "Basic"
             if key.startswith("fresh-"):
                 guard+=" + distinct crops"
+            if key.startswith("luma-"):
+                guard+=" + local luminance"
             states=[]
             for i,r in enumerate(rows):
                 fault=mode!="control" and CUT<=i<RESUME
