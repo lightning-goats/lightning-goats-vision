@@ -22,6 +22,7 @@ class Match:
     track: int
     obstructed: bool
     contested: bool = False
+    new_track: bool = False
 
 
 @dataclass
@@ -201,7 +202,7 @@ class Tracker:
         self.epoch, self.tick = epoch, tick
         if len(observations) > MAX_ANIMALS:
             self.reset()
-            return [Match(self.allocate(), True) for _ in observations]
+            return [Match(self.allocate(), True, new_track=True) for _ in observations]
         for item in observations:
             a,b,c,d = item.box
             if (not all(isfinite(n) for n in item.box) or a >= c or b >= d
@@ -220,7 +221,7 @@ class Tracker:
         held = contested(costs, columns, self.arrival_margin) if self.arrival_margin else set()
         for index, column in enumerate(columns):
             if merged[index]:
-                matches.append(Match(self.allocate(), True))
+                matches.append(Match(self.allocate(), True, new_track=True))
                 continue
             item = observations[index]
             track_id = ids[column] if column is not None else self.allocate()
@@ -241,7 +242,8 @@ class Tracker:
                                          clean=not uncertain)
             # A tied arrival vetoes identity evidence only. Keep the anonymous
             # association and motion state identical for paired replays.
-            matches.append(Match(track_id, uncertain or index in held, contested=index in held))
+            matches.append(Match(track_id, uncertain or index in held, contested=index in held,
+                                 new_track=column is None))
         if observations and self.guard_merges:
             # An overlap on entry can precede a collapsed pair even when
             # neither track has a clean history. Ignore near-duplicate boxes

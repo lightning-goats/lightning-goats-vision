@@ -8,9 +8,11 @@ from tracking import Detection, Tracker
 
 
 def simulate(*, margin, reverse=False, offset=0, burst=1, method="motion", gap=False,
-             arrival_needed=None, reciprocal=False, missing=False, ticks=16):
+             arrival_needed=None, reciprocal=False, missing=False, ticks=16,
+             replacement_iou=None, shift=0):
     tracker = Tracker(method, arrival_margin=margin)
-    gate = IdentityGate(NAMES,arrival_needed=arrival_needed)
+    gate = IdentityGate(NAMES,arrival_needed=arrival_needed,
+                        replacement_iou=replacement_iou)
     rows, counts = [], Counter()
     last = {}
     occupied = {}
@@ -23,14 +25,16 @@ def simulate(*, margin, reverse=False, offset=0, burst=1, method="motion", gap=F
             incumbent = ("Cosmo" if reciprocal else None) if wrong else "Nova"
             frame = [("Nova",50+offset,incumbent),
                      ("Cosmo",150+offset,"Nova" if wrong else "Cosmo")]
+            if tick >= 7:
+                frame = [(truth,x+shift,name) for truth,x,name in frame]
             if missing and tick == 6:
                 frame = []
             if reverse:
                 frame.reverse()
         boxes = [Detection((x-50,0,x+50,100)) for _,x,_ in frame]
         matches = tracker.step(0,tick,boxes)
-        observations = [Observation.from_match(m,{name:.96} if name else {})
-                        for m,(_,_,name) in zip(matches,frame,strict=True)]
+        observations = [Observation.from_match(m,{name:.96} if name else {},box.box)
+                        for m,(_,_,name),box in zip(matches,frame,boxes,strict=True)]
         shown = gate.update(0,tick,observations)
         counts["duplicates"] += int(len(shown)!=len(set(shown.values())))
         for m,(truth,_,_) in zip(matches,frame,strict=True):

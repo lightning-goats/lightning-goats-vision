@@ -4,6 +4,8 @@ from collections import Counter
 from dataclasses import dataclass
 from math import isfinite
 
+from regions import iou
+
 
 @dataclass(frozen=True)
 class Observation:
@@ -11,10 +13,12 @@ class Observation:
     scores: dict[str, float]
     obstructed: bool = False
     contested: bool = False
+    box: tuple | None = None
+    new_track: bool = False
 
     @classmethod
-    def from_match(cls, match, scores):
-        return cls(match.track, scores, match.obstructed, match.contested)
+    def from_match(cls, match, scores, box=None):
+        return cls(match.track, scores, match.obstructed, match.contested, box, match.new_track)
 
 
 @dataclass
@@ -29,7 +33,8 @@ class IdentityGate:
     """Consume complete, ordered observations from a single tracker stream."""
 
     def __init__(self, names, observations_needed=3, enter=0.90, retain=0.80, margin=0.12,
-                 *, switch_needed=None, conservative_claims=True, arrival_needed=None):
+                 *, switch_needed=None, conservative_claims=True, arrival_needed=None,
+                 replacement_iou=None):
         if switch_needed is None:
             switch_needed = 2 * observations_needed
         if arrival_needed is None:
@@ -39,6 +44,9 @@ class IdentityGate:
                 or type(switch_needed) is not int or switch_needed < observations_needed
                 or not 0 <= retain <= enter <= 1 or not 0 < margin <= 1):
             raise ValueError("Invalid identity thresholds")
+        if replacement_iou is not None and not 0 < replacement_iou <= 1:
+            raise ValueError("Invalid replacement overlap")
+        self.replacement_iou = replacement_iou
         self.names = frozenset(names)
         self.observations_needed = observations_needed
         self.switch_needed = switch_needed
@@ -81,10 +89,18 @@ class IdentityGate:
         observations = list(observations)
         if self.arrival_needed > self.observations_needed:
             # Match the anonymous tracker's three-tick lifetime through brief loss.
-            self.contests = {k:t for k,t in self.contests.items() if tick-t <= 3}
+            self.contests = {k:v for k,v in self.contests.items() if tick-v[0] <= 3}
+            visible_ids = {o.track for o in observations}
+            # Only absent tracks can pass on a warning. Freeze their boxes
+            # before updating so the result is independent of input order.
+            lost = [box for k,(_,box) in self.contests.items()
+                    if k not in visible_ids and box is not None]
             for o in observations:
-                if o.contested or o.track in self.contests:
-                    self.contests[o.track] = tick
+                replacement = (self.replacement_iou is not None and o.new_track
+                               and o.box is not None and any(
+                                   iou(o.box,b) >= self.replacement_iou for b in lost))
+                if o.contested or o.track in self.contests or replacement:
+                    self.contests[o.track] = tick, o.box
         tracks = Counter(observation.track for observation in observations)
         claimed = {observation.track: self.candidate(observation)
                    for observation in observations if tracks[observation.track] == 1}

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from itertools import permutations
 import unittest
 
@@ -16,8 +17,9 @@ class TrackingTest(unittest.TestCase):
             tracker = Tracker()
             observations = [Detection((x,0,x+50,50)) for x in (0,80,160)]
             ids = tracker.step("first",0,observations)
+            self.assertTrue(all(m.new_track for m in ids))
             self.assertEqual(tracker.step("first",1,[observations[i] for i in order]),
-                             [ids[i] for i in order])
+                             [replace(ids[i],new_track=False) for i in order])
             restarted = tracker.step("new",0,observations)
             self.assertTrue(set(ids).isdisjoint(restarted))
             self.assertTrue(set(restarted).isdisjoint(tracker.step("new",3,observations)))
