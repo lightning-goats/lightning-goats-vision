@@ -60,6 +60,11 @@ def run(source,annotations,stage,check):
         result=locate(rows,boxes,raw.__getitem__,check,references=keys,queries=keys,aligned=True)
         report["location"]=result
         print(result["summary"])
+    elif stage=="whole":
+        vectors={i:color(raw) for i,(_,raw) in enumerate(read_crops(store,rows,check))}
+        marked={i:v for i,v in vectors.items() if boxes[rows[i]["id"]]}
+        report.update(folds(rows,boxes,marked,vectors,check))
+        report["ids"]=[r["id"] for r in rows]
     else:
         saved=checked(Path(stage))
         if saved["source"]!=origin or saved["stage"]!="locate":
