@@ -155,6 +155,7 @@ class EdgeGate(IdentityGate):
 
     def __init__(self, names, size, *, edge_px=2, **kwargs):
         super().__init__(names, **kwargs)
+        self.baseline=IdentityGate(self.names, **kwargs)
         if (not self.conservative_claims or type(edge_px) is not int or edge_px < 0
                 or not isinstance(size,(tuple,list)) or len(size)!=2
                 or any(type(n) is not int or n<=2*edge_px+1 for n in size)):
@@ -173,3 +174,11 @@ class EdgeGate(IdentityGate):
             if x>=r or y>=b or min(x,y,w-r,h-b)<=self.edge_px:
                 return None
         return super().candidate(observation,claim=claim)
+
+    def update(self, epoch, tick, observations):
+        # Clearing an edge vote can also erase the longer switch requirement.
+        # Keep the unmodified decision as a veto only, never as a source of votes.
+        observations=list(observations)
+        allowed=self.baseline.update(epoch,tick,observations)
+        clear=super().update(epoch,tick,observations)
+        return {k:v for k,v in clear.items() if allowed.get(k)==v}
