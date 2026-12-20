@@ -8141,5 +8141,17 @@
     "result": "Velocity reset reduced later handoffs from 31 to 10 per condition but doubled wrong-name time on short swaps. Appearance chose 289 correct, 82 wrong and lost 2. All 394 tests passed.",
     "decision": "Keep defaults. No new public names.",
     "next": "Check pose, light and occlusion in wrong associations."
+  },
+  {
+    "id": "m4-appearance-absence-20261220",
+    "timestamp": "2026-12-20T16:48:25Z",
+    "revision": "ceef576 / 3b19fb2 / 969bdda",
+    "title": "Does appearance know when a goat is missing?",
+    "status": "Private training replay",
+    "recipe": "arrival_quality.py and arrival_absence.py with guarded training limits",
+    "input": "373 comparisons grouped into 190 target crops with eligible peers. Simulated equal distance and missed detections.",
+    "result": "Brightness changes ≥ 0.15 coincided with 20 errors in 41 paired comparisons. Applying the brightness rule to the winner lost 2 correct without reducing 8 wrong. Cost ≤ 0.60 plus margin kept 19 correct and 2 wrong, with 20 false continuations when the target disappeared.",
+    "decision": "No promotion. Use independent evidence after loss.",
+    "next": "Compare wrong associations with the identity gate on reviewed examples."
   }
 ]
