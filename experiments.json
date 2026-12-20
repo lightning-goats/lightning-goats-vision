@@ -8033,5 +8033,29 @@
     "result": "14 correct, 2 wrong, 18 withheld. All 11 passed the bright patch test. Location score rejected Rowan and four true Nova. Both Newton failures had similar lighting and pose 613 seconds apart. First regression process exited 143. Full rerun passed 361 tests.",
     "decision": "Keep private three-receipt comparison (15 correct, zero wrong on retained crops). No deployment.",
     "next": "Audit recurring visual evidence across distinct training receipts."
+  },
+  {
+    "id": "m3-recurring-20261220",
+    "timestamp": "2026-12-20T16:00:17Z",
+    "revision": "a39f9ad",
+    "title": "Similar training views affected correct names and which goats were confused",
+    "status": "Training sensitivity test · no promotion",
+    "recipe": "recurring_views.py <export> STAGE --guarded. Scan then reproduce baseline, thin same-label references or exclude matches to the query day.",
+    "input": "271 training crops from frozen a49abf5c. The new reserved sample was excluded.",
+    "result": "42 similar pairs including 18 across dates. Baseline daily 99 correct and 12 wrong. Thinning gave 96 and 12. Exclusion gave 95 and 12. Exclusion removed one Rowan to Dexter error but introduced a Dexter to Nova error.",
+    "decision": "Keep the original gallery. No benefit in error count from dropping similar images. Verify concentration within validation.",
+    "next": "Review similar validation groups with the original proposal decisions."
+  },
+  {
+    "id": "m3-recurring-val-20261220",
+    "timestamp": "2026-12-20T16:02:09Z",
+    "revision": "5e66802",
+    "title": "All seven correct Nova calls came from one repeated view",
+    "status": "Validation audit · 7/27 view groups covered",
+    "recipe": "Run recurring_validation.py with scan then score. Run view_coverage.py to publish the linked examples. See M3.md.",
+    "input": "36 detector proposals from 29 validation receipts against 271 training references. Compare brightness patterns at nine offsets.",
+    "result": "No cross-split matches under this test. Within validation 16 pairs connected all seven correct Nova calls over 102 minutes. All other Nova views were withheld. 13/33 correct targets, zero wrong. The guard paused twice for heat. All 368 tests passed.",
+    "decision": "Report grouped coverage alongside individual targets. The repeated poses limit evidence for generalization. No public names.",
+    "next": "Inspect the private view comparison and prioritize new training angles."
   }
 ]
