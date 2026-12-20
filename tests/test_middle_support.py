@@ -40,3 +40,15 @@ class MiddleTests(unittest.TestCase):
         prior["predictions"][0]["ridge"]=None
         with self.assertRaises(ValueError):
             replay(rows,matrix,marks,prior,lambda:None)
+
+    def test_dashboard_rejects_ineligible_reference(self):
+        from middle_review import panels
+        rows=[dict(id=i,day=i//2,session=i,related_group=i,split="train",label=("Rowan","Nova")[i%2])
+              for i in range(4)]
+        cases=[dict(**r,pred=dict(ridge=None,retrieval=None),own=rows[i^2],rival=rows[i^3],
+                    lead=.1,sessions=1,days=1) for i,r in enumerate(rows)]
+        args=rows,dict(cases=cases),dict(scores={i:{} for i in range(4)})
+        self.assertEqual(len(panels(*args)),4)
+        cases[0]["own"]=rows[0]
+        with self.assertRaises(ValueError):
+            panels(*args)

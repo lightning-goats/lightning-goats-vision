@@ -2039,6 +2039,7 @@ async function showExperiment() {
     if (run.rank_cases) showRankCases(run.rank_cases);
     if (run.herd_cases) showTransferCases(run.herd_cases,true);
     if (run.vertical_cases) showVerticalCases(run.vertical_cases);
+    if (run.middle_cases) showMiddleCases(run.middle_cases);
     if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
@@ -2355,4 +2356,63 @@ function showVerticalCases(rows) {
   }
   photo.onchange=preview;
   draw();
+}
+
+function showMiddleCases(rows) {
+  const controls=append("experiment","div","");
+  controls.className="guide-filters";
+  function field(title,options) {
+    const label=document.createElement("label"), select=document.createElement("select");
+    label.append(title,select);
+    controls.append(label);
+    for (const [k,v] of Object.entries(options)) select.add(new Option(v,k));
+    return select;
+  }
+  const names=[...new Set(rows.map(r=>r.label))].sort();
+  const goat=field("Reviewed as",{all:"All goats",...Object.fromEntries(names.map(n=>[n,n]))});
+  goat.value="Rowan";
+  const filter=field("Decisions",{single:"One method correct",wrong:"Both agree on wrong name",
+    veto:"Pair veto",false:"False Rowan claim",all:"All views"});
+  const photo=field("Training photo",{});
+  const detail=append("experiment","p","");
+  detail.setAttribute("aria-live","polite");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  const evidence=append("experiment","p","");
+  function draw() {
+    strip.replaceChildren();
+    detail.textContent=evidence.textContent="";
+    if (!photo.value) return;
+    const r=rows[Number(photo.value)];
+    detail.textContent="Ridge · "+(r.ridge||"withheld")+" · Retrieval · "+(r.retrieval||"withheld")+
+      " · Same-goat lead "+r.lead.toFixed(4)+" · "+r.sessions+" supporting sessions across "+r.days+" days";
+    for (const [title,item] of [["Query",r],["Same goat",r.own],["Nearest rival",r.rival]]) {
+      const link=document.createElement("a"),img=document.createElement("img");
+      link.href="/api/crops/"+encodeURIComponent(item.id)+"/image";
+      img.alt=title+" · "+item.label;
+      img.src=link.href;
+      link.append(img,img.alt,document.createElement("br"),item.day);
+      if (item!==r) link.append(document.createElement("br"),"Similarity "+item.similarity.toFixed(4));
+      strip.append(link);
+    }
+    if (r.ridge) evidence.textContent="Removing one session caused "+r.failed+" of "+r.tested+
+      " fits to lose the ridge call. Pair check "+(r.passed?"passed":"withheld the name")+
+      ". Scores against each rival · "+Object.entries(r.votes).map(([n,v])=>n+" "+v.toFixed(3)).join(" · ");
+  }
+  function refresh() {
+    photo.replaceChildren();
+    rows.forEach((r,i)=>{
+      if (goat.value!=="all" && r.label!==goat.value) return;
+      const matches={single:(r.ridge===r.label)!==(r.retrieval===r.label),
+        wrong:r.ridge && r.ridge===r.retrieval && r.ridge!==r.label,veto:r.ridge && !r.passed,
+        false:r.label!=="Rowan" && r.ridge==="Rowan",all:true};
+      if (matches[filter.value]) photo.add(new Option((photo.length+1)+" · "+r.day+" · "+r.label,String(i)));
+    });
+    photo.disabled=!photo.length;
+    if (photo.disabled) photo.add(new Option("No matching views",""));
+    draw();
+  }
+  photo.onchange=draw;
+  goat.onchange=filter.onchange=refresh;
+  refresh();
 }
