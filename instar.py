@@ -159,7 +159,10 @@ def capture(config, password, folder, *, keep=()):
 
 
 def cleanup(folder, config, database, *, keep=None):
+    from clip_store import inventory as clip_inventory
     report = {"expired_crops": 0}
+    if folder.name=="instar" and (folder.parent/"sequences").exists():
+        report.update(clip_inventory(folder.parent/"sequences",time.time()))
     if folder.exists():
         expire = set()
         protected, detail = inventory(folder, database, config.get("snapshot_days", 7), expire=expire)
