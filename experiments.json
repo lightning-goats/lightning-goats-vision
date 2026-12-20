@@ -8081,5 +8081,17 @@
     "result": "At 20 choices per day, distinct stills rose from 61 to 80 and new named views from 77 to 78. At 40 each, distinct stills rose from 110 to 136 with 146 new named views either way. All 373 tests passed.",
     "decision": "Updated priority review only. No identity or model changes. Dataset currently has no pending training photos.",
     "next": "Check the priority queue on the next training day. Track variety and per-goat coverage separately."
+  },
+  {
+    "id": "m2-rear-omission-20261220",
+    "timestamp": "2026-12-20T16:23:59Z",
+    "revision": "fe7ff5a",
+    "title": "The rear mesh and upper targets remained undetected at all tested cutoffs",
+    "status": "Provisional training replay · no detector change",
+    "recipe": "Run detector_sweep.py on the flagged training receipt with default tiling and --rear. Test rear_probe.pack separately at 0.05. See M2.md.",
+    "input": "Three saved boxes plus one provisional retained outline on the December 15 13:46 Denver training image. No archived predictions were available.",
+    "result": "Two larger targets matched. Two small targets missed from 0.05 to 0.50. Rear panels added no match. CUDA traces showed 230 convolutions per first call. Sampled OBS windows had zero losses.",
+    "decision": "Keep 0.40 and the existing live settings. No changes to operator reviews. Only the retained outline can be staged on this scene.",
+    "next": "Verify the visible extent behind the mesh in the training omissions queue. Collect independent validation boxes."
   }
 ]
