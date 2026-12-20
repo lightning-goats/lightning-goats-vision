@@ -1214,6 +1214,27 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showViews(cases) {
+  append("experiment","h4","Repeated views and other views of the same goats");
+  append("experiment","p","Each row groups similar validation images. Times are local. Select a crop to see its full size.");
+  for (const group of cases) {
+    append("experiment","h5",group.name + " · " + group.hits + " of " + group.items.length + " correct");
+    const strip = append("experiment","div","");
+    strip.className = "reference-strip validation-views";
+    for (const item of group.items) {
+      const link = document.createElement("a");
+      link.href = "/api/crops/" + encodeURIComponent(item.id) + "/image";
+      const image = document.createElement("img");
+      image.alt = item.label + " validation crop";
+      image.loading = "lazy";
+      image.src = link.href;
+      link.append(image,item.calls.length ? "Called " + item.calls.join(", ") : "Withheld",
+        document.createElement("br"), new Date(item.captured).toLocaleString());
+      strip.append(link);
+    }
+  }
+}
+
 function showReferences(cases) {
   append("experiment","h4","What supported each wrong name");
   append("experiment","p","The first image is the reviewed query. Supporting crops follow in similarity order. Times use your browser’s time zone.");
@@ -1264,6 +1285,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.view_cases?.length) showViews(run.view_cases);
     if (run.reference_cases?.length) showReferences(run.reference_cases);
     if (run.border_cases?.length) showBorderCases(run.border_cases);
     if (run.merge_cases?.length) showMergeCases(run.merge_cases);
