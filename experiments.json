@@ -8225,5 +8225,17 @@
     "result": "All eight passed duplicate screening. Seven tentative names, one obscured face. 1,020,268 image bytes. Zero new verified labels. All 425 tests passed.",
     "decision": "Keep suggestions separate from verified training data. No live output.",
     "next": "Check the eight priority crops and fit on verified changes."
+  },
+  {
+    "id": "m3-head-visibility-20261220",
+    "timestamp": "2026-12-20T17:25:40Z",
+    "revision": "575fdcd",
+    "title": "What happens when the head is unclear?",
+    "status": "Private training diagnostic",
+    "recipe": "ear_color.py visibility with margin above 0.02, compared with locator threshold 0.80. All 427 tests passed on rerun.",
+    "input": "136 reviewed training crops, including 51 unclear heads. References come from other days.",
+    "result": "Whole plus head kept 30 correct, nine wrong and 97 unnamed. Eight mistakes claimed Rowan using seven references across four days. Pairs below show all nine mistakes ordered by margin.",
+    "decision": "Reject the locator gate. It kept 16 correct and one wrong while withholding all 34 actual Rowan cases.",
+    "next": "Check agreement across settings for Rowan."
   }
 ]
