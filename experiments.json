@@ -8429,5 +8429,17 @@
     "result": "Disjoint raised 8/24 to 13/24 and 5/22 to 10/22 with five unmatched additions per group. Interior kept 13/24 and 9/22 with two and three unmatched. No whole rear view empty. Runs took 38.80 and 41.98 seconds. 13 focused tests passed.",
     "decision": "Keep offline. Second group lost a true match to boundary rejection. Same-day samples share lighting and poses.",
     "next": "Require independent reviews, other dates and empty rear views for stronger evidence."
+  },
+  {
+    "id": "m5-websocket-20261220",
+    "timestamp": "2026-12-20T18:49:24Z",
+    "revision": "cf4d34b",
+    "title": "Read-only overlay WebSocket, restart and expiry",
+    "status": "measured",
+    "recipe": "System Python unittest discovery for test_overlay*.py, browser_zones.py with and without --websocket, and obs_geometry.py. Read-only survey and isolated Firefox only.",
+    "input": "Private synthetic demo at 500 × 432 and 1920 × 1080. No production source added.",
+    "result": "Seven focused tests passed. WebSocket disconnect cleared in 15, 9 and 16 ms. HTTP cleared in 577, 623 and 624 ms. Restart reconnected and stalled producer cleared in 569 ms before fresh output resumed. Program geometry matched prior survey.",
+    "decision": "Keep the new transport optional in private preview. Canvas clearance does not prove OBS timing or payment animation safety.",
+    "next": "Verify actual dynamic exclusions and camera-to-program sync before public use."
   }
 ]
