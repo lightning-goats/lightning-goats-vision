@@ -8573,5 +8573,17 @@
     "result": "At line score 16 two of three new absent-Rowan mistakes were detected. Across the full original fit two correct names were lost and no errors prevented. Neither ordinary Rowan-to-Dexter error was detected at any tested threshold. Firefox loaded 12 images at widths 1280 and 500. All 516 tests passed.",
     "decision": "Use the paired examples for review only. Do not apply a mesh veto or promote the weighted fit.",
     "next": "Investigate shaded rear and dark resting views."
+  },
+  {
+    "id": "m3-brightness-training-20261220",
+    "timestamp": "2026-12-20T19:58:11.932Z",
+    "revision": "89a04f4",
+    "title": "Do shaded Rowan and Dexter decisions survive brightness changes?",
+    "status": "Measured",
+    "recipe": "exposure_replay.py on the original unweighted five-goat training folds, batches 0 through 2. exposure_review.py at ee1ee24 with archived pose tags. Query gains 0.85, 1 and 1.15.",
+    "input": "279 screened training crops in three verified batches. 136 had provisional pose notes. No new camera access or holdout images.",
+    "result": "All original model checksums and decisions matched. Original 115 correct and 19 wrong. Strict agreement 57 correct and one wrong, with zero correct Rowan. Brighter agreement kept seven correct Dexter calls, losing four correct and removing both incorrect calls on Rowan. All 519 tests passed.",
+    "decision": "Keep original operating settings. Brightness stability is insufficient for identity verification.",
+    "next": "Evaluate the retrospective Dexter filter against omitted Rowan results before further consideration."
   }
 ]
