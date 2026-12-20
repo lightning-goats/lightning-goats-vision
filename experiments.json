@@ -8009,5 +8009,29 @@
     "result": "22/23 visible Nova heads passed and 1/4 Cosmo. The other 18 were unclear, including the Rowan and Dexter mistakes. All 357 tests passed.",
     "decision": "Promising on manually located heads. No live changes. This sample was selected from training predictions and errors had already been inspected.",
     "next": "Compare automatic locations fitted on other days, excluding related views."
+  },
+  {
+    "id": "m3-head-auto-20261220",
+    "timestamp": "2026-12-20T15:52:36Z",
+    "revision": "ef91524",
+    "title": "Aligned head locations improved training coverage",
+    "status": "Exploratory training replay",
+    "recipe": "daily_markings.py <export> --guarded --prior-boxes <earlier>/head-boxes.json --automatic at e53a3a7, then add --aligned at ef91524.",
+    "input": "45 training Nova calls, 83 frozen reference annotations. Exclude query date, related groups and shared sessions. Newer drafts used for scoring only.",
+    "result": "Mined retained 11 Nova calls and zero errors. Aligned mined retained 21 and zero errors but only 10 matched a marked head. Combined retained 27 Nova and one error, aligned combined 28 and two.",
+    "decision": "Select aligned mined for validation. No changes to public output.",
+    "next": "Score retained validation reviews, veto Nova only."
+  },
+  {
+    "id": "m3-head-validation-20261220",
+    "timestamp": "2026-12-20T15:54:06Z",
+    "revision": "7df108c",
+    "title": "Automatic head check lost four Nova calls and retained both Newton errors",
+    "status": "Rejected · validation replay",
+    "recipe": "daily_markings.py <export> --guarded --prior-boxes <earlier>/head-boxes.json --automatic --aligned --validation",
+    "input": "a49abf5c. 34 retained December 17 validation crops including 11 Nova claims. 83 training references. No final images.",
+    "result": "14 correct, 2 wrong, 18 withheld. All 11 passed the bright patch test. Location score rejected Rowan and four true Nova. Both Newton failures had similar lighting and pose 613 seconds apart. First regression process exited 143. Full rerun passed 361 tests.",
+    "decision": "Keep private three-receipt comparison (15 correct, zero wrong on retained crops). No deployment.",
+    "next": "Audit recurring visual evidence across distinct training receipts."
   }
 ]
