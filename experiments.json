@@ -8885,5 +8885,17 @@
     "result": "Wall replay had 13 gaps over 300 ms and no names. Simulated timestamps reproduced all 11 Newton calls and seven unnamed frames. Both jobs paused twice at critical CPU heat.",
     "decision": "Keep anonymous live tracking separate. Recorded agreement does not establish actual throughput or recognition accuracy.",
     "next": "Measure JPEG, guard and classification delays after removing unnecessary crop encoding."
+  },
+  {
+    "id": "m4-synthetic-cuda-review-20261220",
+    "timestamp": "2026-12-20T22:22:46.658Z",
+    "revision": "61e826f",
+    "title": "Hardware review of a synthetic recording",
+    "status": "Measured simulation",
+    "recipe": "Run clip_rehearsal.py --cuda with optional PyAV, guarded generation and separate guarded review in a 150-second timer gap.",
+    "input": "Six seconds of generated 720p30 H.264, 180 packets, 22463 bytes.",
+    "result": "Combined job hit the guard deadline after two heat pauses. Separate checks passed. CUDA produced 30 verified frames and one left-motion event at 500 ms. Total 65.407 seconds, 94 MiB service peak.",
+    "decision": "Hardware review verified on synthetic footage. Keep both safeguards. No production setting change.",
+    "next": "Check real motion and overlap when an eligible training clip becomes available."
   }
 ]
