@@ -35,3 +35,16 @@ class BoxTest(unittest.TestCase):
         for box in ([0, 1, 6, 9], [0, 1, 0, 9], [False, 1, 4, 5], None):
             with self.assertRaises(ValueError):
                 head_box(box, 5, 9)
+
+    def test_only_mined_nova_can_change(self):
+        from daily_markings import filtered
+        rows = [dict(split="validation", id=i, label=name)
+                for i,name in enumerate(("Nova", "Rowan", "Newton", "Cosmo"))]
+        preds = [dict(daily=[name]) for name in ("Nova", "Nova", "Newton", "Newton")]
+        locations = [dict(id=0, method="mined", accepted=True),
+                     dict(id=1, method="mined", accepted=False),
+                     dict(id=1, method="combined", accepted=True)]
+        self.assertEqual(filtered(rows, preds, locations), dict(correct=2, wrong=1, withheld=1))
+        rows[0]["split"] = "holdout"
+        with self.assertRaises(ValueError):
+            filtered(rows, preds, locations)

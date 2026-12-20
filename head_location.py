@@ -99,9 +99,19 @@ def align_patches(patches, boxes, width):
     return result
 
 
-def locate(rows, boxes, read, check, *, references=None, queries=None, aligned=False):
+def locate(rows, boxes, read, check, *, references=None, queries=None, aligned=False, validation=False):
     import numpy as np
-    if not rows or any(r["split"] != "train" for r in rows):
+    if validation:
+        if (not references or not queries or references & queries
+                or any(r["split"] != ("train" if r["id"] in references else "validation")
+                       for r in rows)
+                or any(boxes.get(i) is not None for i in queries)):
+            raise ValueError("Expected independent validation queries")
+        for key in ("day", "session", "related_group"):
+            if ({r[key] for r in rows if r["id"] in references}
+                    & {r[key] for r in rows if r["id"] in queries}):
+                raise ValueError("Overlapping validation inputs")
+    elif not rows or any(r["split"] != "train" for r in rows):
         raise ValueError("Training only")
     separate = references is not None or queries is not None
     if separate:

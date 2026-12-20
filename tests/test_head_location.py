@@ -91,3 +91,15 @@ class LocationTest(TestCase):
         np.testing.assert_array_equal(result[2,:8], patches[2,[16,23,22,21,20,19,18,17]])
         np.testing.assert_array_equal(align_patches(result, boxes, 16), patches)
         np.testing.assert_array_equal(align_patches(patches[:1], boxes[:1], 16), patches[:1])
+
+    def test_validation_excludes_related_images_before_read(self):
+        from head_location import locate
+        rows = [dict(id="a", day="1", session="s", related_group="x", split="train"),
+                dict(id="b", day="2", session="t", related_group="x", split="validation")]
+        read = Mock()
+        for split in ("validation", "holdout"):
+            rows[1]["split"] = split
+            with self.assertRaises(ValueError):
+                locate(rows, {"a":None,"b":None}, read, Mock(), validation=True,
+                       references={"a"}, queries={"b"})
+        read.assert_not_called()

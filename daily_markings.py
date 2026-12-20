@@ -39,14 +39,15 @@ def head_box(box, width, height):
     return tuple(box)
 
 
-def automatic(store, gallery, previous, boxes, claims, check, aligned=False):
+def automatic(store, gallery, previous, boxes, claims, check, aligned=False, validation=False):
     from head_location import locate, CONFIG as head_config
     from PIL import Image
     import numpy as np
 
     rows = [s for s in gallery if s["id"] in boxes]
     raw = {s["id"]: data for s, data in read_crops(store, rows, check)}
-    result = locate(rows, boxes, raw.__getitem__, check, references=set(previous), queries=claims, aligned=aligned)
+    result = locate(rows, boxes, raw.__getitem__, check, references=set(previous), queries=claims,
+                    aligned=aligned, validation=validation)
     labels = {s["id"]: s["label"] for s in rows}
     counts = defaultdict(Counter)
     for i, p in enumerate(result["predictions"]):
@@ -58,24 +59,48 @@ def automatic(store, gallery, previous, boxes, claims, check, aligned=False):
         p["bright"] = marking(rgb)
         p["actual"] = labels[p["id"]]
         p["accepted"] = p["score"] >= head_config["minimum"] and p["bright"] >= 8
+        if validation:
+            for key in ("visible", "oracle", "iou"):
+                del p[key]
         stats = counts[p["method"]]
         stats["queries"] += 1
         if p["accepted"]:
             stats[p["actual"]] += 1
+            if validation:
+                continue
             stats["hit" if p["iou"] >= .5 else "miss" if p["visible"] else "unclear"] += 1
             if p["actual"] == "Nova" and p["iou"] >= .5:
                 stats["nova_hit"] += 1
+    if validation:
+        result["summary"] = {"location": "unannotated"}
     result["claims"] = counts
     return result
 
 
-def audit(store, folder, check, prior_boxes=None, automatic_heads=False, aligned=False):
+def filtered(queries, predictions, locations):
+    """Only veto Nova when the fixed aligned mined check fails."""
+    decisions = {p["id"]: p["accepted"] for p in locations if p["method"] == "mined"}
+    counts = Counter()
+    for row, pred in zip(queries, predictions, strict=True):
+        if row["split"] != "validation":
+            raise ValueError("Expected validation")
+        claim = pred["daily"]
+        if not claim or (claim[0] == "Nova" and not decisions.pop(row["id"])):
+            counts["withheld"] += 1
+        else:
+            counts["correct" if claim[0] == row["label"] else "wrong"] += 1
+    if decisions:
+        raise ValueError("Unexpected decisions")
+    return counts
+
+
+def audit(store, folder, check, prior_boxes=None, automatic_heads=False, aligned=False, validation=False):
     import numpy as np
     from PIL import Image
     manifest, screen, trial, report = [
         json.loads((folder / (name + ".json")).read_text())
         for name in ("manifest", "similarity", "ridge-trial-base", "coat-ridge")]
-    gallery, _ = partition(manifest, screen)
+    gallery, queries = partition(manifest, screen)
     metadata = trial["metadata"]
     if (trial.pop("checksum") != digest(trial) or trial["stage"] != "base"
             or metadata["selection"] != digest(gallery) or metadata["config"] != CONFIG
@@ -91,6 +116,8 @@ def audit(store, folder, check, prior_boxes=None, automatic_heads=False, aligned
             raise ValueError("Changed reviews")
 
     verify()
+    if validation and not aligned:
+        raise ValueError("Validation requires aligned model")
     if aligned and not automatic_heads:
         raise ValueError("Alignment requires automatic localization")
     if automatic_heads and not prior_boxes:
@@ -111,7 +138,26 @@ def audit(store, folder, check, prior_boxes=None, automatic_heads=False, aligned
             frozen = json.loads(prior_boxes.with_name("head-location.json").read_text())
             if frozen["selection"] != digest(previous):
                 raise ValueError("Changed original head annotations")
-            result = automatic(store, gallery, previous, boxes, claims, check, aligned)
+            if validation:
+                prior = json.loads((folder / "daily-head-aligned.json").read_text())
+                replay = json.loads((folder / "coat-ridge-validation.json").read_text())
+                if (prior["origin"] != metadata or prior["references"] != digest(previous)
+                        or prior["selection"] != digest(boxes) or not prior["config"]["aligned"]
+                        or replay["selection"] != digest(queries)
+                        or any(replay[k] != metadata[k] for k in
+                               ("config", "version", "feature_sha256", "revision"))):
+                    raise ValueError("Unmatched training or validation replay")
+                predictions = replay["folds"]["predictions"]
+                claims = {s["id"] for s,p in zip(queries, predictions, strict=True)
+                          if p["daily"] and p["daily"][0] == "Nova"}
+                result = automatic(store, gallery + queries, previous,
+                                   previous | dict.fromkeys(claims), claims, check, True, True)
+                if result["config"] != prior["config"] or prior["threshold"] != 8:
+                    raise ValueError("Changed localization recipe")
+                result["summary"].update(filtered=filtered(queries, predictions, result["predictions"]),
+                                         source=digest(replay))
+            else:
+                result = automatic(store, gallery, previous, boxes, claims, check, aligned)
             result.update(version=manifest["dataset_version"], origin=metadata,
                           references=digest(previous), threshold=8,
                           revision=subprocess.check_output(["git", "rev-parse", "HEAD"],
@@ -119,7 +165,7 @@ def audit(store, folder, check, prior_boxes=None, automatic_heads=False, aligned
                           timestamp=datetime.now(UTC).isoformat())
             verify()
             name = "daily-head-aligned.json" if aligned else "daily-head-automatic.json"
-            save(folder / name, result)
+            save(folder / ("daily-head-validation.json" if validation else name), result)
             return {k: result[k] for k in ("claims", "summary")}
     counts = defaultdict(Counter)
     for (row, raw), prediction in zip(read_crops(store, gallery, check),
@@ -152,7 +198,8 @@ if __name__ == "__main__":
     parser.add_argument("--prior-boxes", type=Path, help="Restrict to annotated daily Nova heads")
     parser.add_argument("--automatic", action="store_true")
     parser.add_argument("--aligned", action="store_true")
+    parser.add_argument("--validation", action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as guard:
         config = json.loads((ROOT / "config.json").read_text())
-        print(json.dumps(audit(Store(ROOT / config["database"], config), args.folder, guard, args.prior_boxes, args.automatic, args.aligned)))
+        print(json.dumps(audit(Store(ROOT / config["database"], config), args.folder, guard, args.prior_boxes, args.automatic, args.aligned, args.validation)))
