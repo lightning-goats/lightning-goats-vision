@@ -48,8 +48,23 @@ def proposals(sample,size):
     return boxes
 
 
-def replay(store,key,samples,size,classify,rule,check,recorded=False):
+def read_image(store,key,i):
     from PIL import Image
+    raw=frame(store,key,i,image=True)
+    with Image.open(BytesIO(raw),formats=["JPEG"]) as im:
+        if im.size!=(960,540):
+            raise ValueError("Unexpected review geometry")
+        return im.convert("RGB")
+
+
+def replay(store,key,samples,size,classify,rule,check,recorded=False,preload=False):
+    if not 1<=len(samples)<=30:
+        raise ValueError("Invalid replay length")
+    images=[]
+    if preload:
+        for i in range(len(samples)):
+            check()
+            images.append(read_image(store,key,i))
     clock=RecordedClock() if recorded else time
     feed=Feed()
     worker=PrivateConsumer(feed,classify,rule=rule,clock=clock)
@@ -60,11 +75,7 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False):
             before=time.monotonic()
             check()
             checked_at=time.monotonic()
-            raw=frame(store,key,i,image=True)
-            with Image.open(BytesIO(raw),formats=["JPEG"]) as im:
-                if im.size!=(960,540):
-                    raise ValueError("Unexpected review geometry")
-                image=im.convert("RGB")
+            image=images[i] if preload else read_image(store,key,i)
             boxes=proposals(sample,size)
             detector=SimpleNamespace(detect=lambda *a,**kw:boxes)
             ready=time.monotonic()
@@ -104,7 +115,7 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False):
     return rows
 
 
-def run(store,path,rule,check,recorded=False):
+def run(store,path,rule,check,recorded=False,preload=False):
     start=time.monotonic()
     source=checked(path)
     key,_,samples=load(path,ROOT,with_frames=True)
@@ -131,9 +142,9 @@ def run(store,path,rule,check,recorded=False):
     model,classify=prepare([gallery[i] for i in keep],train[keep])
     if model!=source["model"]:
         raise ValueError("Model does not reproduce")
-    rows=replay(store,key,samples,index["size"],classify,rule,check,recorded)
+    rows=replay(store,key,samples,index["size"],classify,rule,check,recorded,preload)
     verify()
-    report=dict(clock="recorded" if recorded else "wall",rule=rule,source=digest(source),model=model,frames=rows,elapsed_s=time.monotonic()-start,
+    report=dict(preloaded=preload,clock="recorded" if recorded else "wall",rule=rule,source=digest(source),model=model,frames=rows,elapsed_s=time.monotonic()-start,
                 timestamp=datetime.now(UTC).isoformat(),revision=subprocess.check_output(
                     ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     checksum=digest(report)
@@ -148,7 +159,8 @@ if __name__=="__main__":
     parser.add_argument("path",type=Path)
     parser.add_argument("--rule",choices=("ridge","daily","agreement"),default="agreement")
     parser.add_argument("--recorded",action="store_true",help="Simulate original frame times without scheduling delays")
+    parser.add_argument("--preload",action="store_true",help="Stage up to 30 verified JPEGs in RAM before timing")
     args=parser.parse_args()
     with diagnostic(True) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.path,args.rule,check,args.recorded)
+        run(Store(ROOT/config["database"],config),args.path,args.rule,check,args.recorded,args.preload)

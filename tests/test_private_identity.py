@@ -121,6 +121,10 @@ class PrivateTests(TestCase):
             return [dict(agreement=("Nova","ref",1.)) for _ in v]
         with patch("private_replay.frame",sample):
             rows=replay(None,"example",inputs,(1920,1080),classify,"agreement",lambda:None,True)
+            staged=replay(None,"example",inputs,(1920,1080),classify,"agreement",lambda:None,True,True)
+            self.assertEqual([r["names"] for r in rows],[r["names"] for r in staged])
+            with self.assertRaises(ValueError):
+                replay(None,"example",inputs*5,(1920,1080),classify,"agreement",lambda:None,True,True)
         self.assertEqual([r["names"] for r in rows],[[],[],["Nova"],[],[],[],["Nova"]])
         self.assertEqual(rows[0]["original"],["Cosmo"])
         self.assertFalse(any(r["gap"] for r in rows))
