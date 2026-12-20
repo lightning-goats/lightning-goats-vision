@@ -7997,5 +7997,17 @@
     "result": "Seven clear heads, all correct claims. Two correct calls and one Rowan mistake were unclear. Thirty correct and five wrong lacked annotations.",
     "decision": "Cannot estimate error reduction on this subset.",
     "next": "Mark 35 missing training views with names hidden and record unclear targets."
+  },
+  {
+    "id": "m3-nova-head-marks-20261220",
+    "timestamp": "2026-12-20T15:48:26Z",
+    "revision": "6792e7a",
+    "title": "Head markings retained 22 Nova calls and one Cosmo mistake",
+    "status": "Exploratory training results · manual head locations",
+    "recipe": "daily_markings.py <export> --guarded --prior-boxes <earlier>/head-boxes.json. See M3.md.",
+    "input": "45 daily Nova claims. Combined 35 assistant drafts with earlier training annotations. 27 visible heads. No validation or final images.",
+    "result": "22/23 visible Nova heads passed and 1/4 Cosmo. The other 18 were unclear, including the Rowan and Dexter mistakes. All 357 tests passed.",
+    "decision": "Promising on manually located heads. No live changes. This sample was selected from training predictions and errors had already been inspected.",
+    "next": "Compare automatic locations fitted on other days, excluding related views."
   }
 ]
