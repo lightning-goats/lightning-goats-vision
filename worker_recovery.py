@@ -89,7 +89,7 @@ def run(store,path,check,rule,strict,movement=False,local=False,jitter=False):
     if local:
         modes=("luma-control","luma-motion","luma-reencoded")
     if jitter:
-        modes=("fixed-control","luma-jitter1","fixed-jitter1","luma-jitter3","fixed-jitter3")
+        modes=("fixed-control","luma-control","luma-jitter1","fixed-jitter1","luma-jitter3","fixed-jitter3")
     def guard(mode):
         if mode.startswith("fixed-"):
             return "fixed"

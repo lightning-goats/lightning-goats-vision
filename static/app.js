@@ -2844,8 +2844,11 @@ function showWorkerRecovery(data) {
     for (const group of groups) {
       const row=document.createElement("p");
       const named=group.states.filter(s=>s==="named").length;
+      const control=data.groups.find(g=>g.mode==="control" && g.guard===group.guard);
+      const baselineQuiet=control && !control.states.slice(data.resume).includes("named");
       const delay=group.returned!=null?group.returned+" ms to return":
-        group.stale===data.resume-data.cut?"Never cleared":"No return";
+        group.stale===data.resume-data.cut?"Never cleared":
+        baselineQuiet?"No return · uninterrupted control also unnamed after the freeze window":"No return";
       row.textContent=group.guard+" · "+named+" named outside faults"+
         (fault?" · "+group.stale+"/"+(data.resume-data.cut)+" stale · "+delay:"");
       detail.append(row);

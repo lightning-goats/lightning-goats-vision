@@ -35,10 +35,18 @@ def check(origin,key):
                         return {count:strip.querySelectorAll("tbody tr").length,
                             columns:strip.querySelectorAll("th").length,
                             stale:[...strip.querySelectorAll("td")].filter(c=>c.textContent==="Stale name").length,
+                            never:strip.textContent.includes("Never cleared"),
+                            quiet:strip.textContent.includes("uninterrupted control also unnamed"),
                             fits:document.documentElement.scrollWidth<=innerWidth}
                     """,mode)
                     expected=dict(count=len(data["times"]),columns=1+len(groups),
                                   stale=sum(g["stale"] for g in groups),fits=True)
+                    controls={r["guard"]:r["states"] for r in data["groups"] if r["mode"]=="control"}
+                    expected["never"]=any(g["stale"]==data["resume"]-data["cut"] for g in groups)
+                    expected["quiet"]=mode!="control" and any(
+                        g["returned"] is None and g["stale"]<data["resume"]-data["cut"]
+                        and g["guard"] in controls and "named" not in controls[g["guard"]][data["resume"]:]
+                        for g in groups)
                     if result!=expected:
                         raise RuntimeError(f"{mode} returned {result}, expected {expected}")
                     print(js("return innerWidth"),mode,result["stale"],flush=True)
