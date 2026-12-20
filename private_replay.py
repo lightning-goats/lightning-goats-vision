@@ -57,7 +57,9 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False):
     prior=None
     try:
         for i,sample in enumerate(samples):
+            before=time.monotonic()
             check()
+            checked_at=time.monotonic()
             raw=frame(store,key,i,image=True)
             with Image.open(BytesIO(raw),formats=["JPEG"]) as im:
                 if im.size!=(960,540):
@@ -65,6 +67,7 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False):
                 image=im.convert("RGB")
             boxes=proposals(sample,size)
             detector=SimpleNamespace(detect=lambda *a,**kw:boxes)
+            ready=time.monotonic()
             if recorded:
                 clock.ms=sample["ms"]
             elif prior is not None:
@@ -78,7 +81,7 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False):
                 feed=Feed()
                 worker=PrivateConsumer(feed,classify,rule=rule,clock=clock)
                 now=clock.monotonic()
-            worker.checked=now
+            worker.checked=now if recorded else checked_at
             feed.accept(SimpleNamespace(to_image=lambda:image),now,now)
             started=time.monotonic()
             worker.process(detector)
@@ -89,6 +92,8 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False):
             calls=sorted(t["name"] for t in json.loads(packet)["tracks"]) if packet else []
             baseline=sorted(d["name"] for d in sample["detections"] if d["name"])
             rows.append(dict(ms=sample["ms"],names=calls,original=baseline,elapsed_ms=round(elapsed,3),
+                             guard_ms=round((checked_at-before)*1000,3),read_ms=round((ready-checked_at)*1000,3),
+                             interval_ms=None if prior is None else round((now-prior)*1000,3),
                              gap=gap,interruption=worker.records[-1].get("interruption")))
             prior=now
     finally:

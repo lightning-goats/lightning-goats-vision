@@ -102,3 +102,25 @@ class PrivateTests(TestCase):
         for h,w in ((123,145),(200,400),(300,400),(130,480)):
             crop=Image.fromarray(rng.integers(0,256,(h,w,3),dtype=np.uint8))
             np.testing.assert_array_equal(vector(crop),describe(thumbnail(crop,448,MAX_IMAGE))["combined"])
+
+    def test_review_replay_restarts_after_missing_proposal(self):
+        from private_replay import replay
+        from PIL import Image
+        from io import BytesIO
+        inputs=[]
+        images=[]
+        for i in range(7):
+            raw=BytesIO()
+            Image.new("RGB",(960,540),(i*4,80,40)).save(raw,"JPEG")
+            images.append(raw.getvalue())
+            inputs.append(dict(ms=100+200*i,detections=[] if i==3 else [
+                dict(box=[140,160,240,210],name="Cosmo")]))
+        def sample(store,key,index,image):
+            return images[index]
+        def classify(v,m):
+            return [dict(agreement=("Nova","ref",1.)) for _ in v]
+        with patch("private_replay.frame",sample):
+            rows=replay(None,"example",inputs,(1920,1080),classify,"agreement",lambda:None,True)
+        self.assertEqual([r["names"] for r in rows],[[],[],["Nova"],[],[],[],["Nova"]])
+        self.assertEqual(rows[0]["original"],["Cosmo"])
+        self.assertFalse(any(r["gap"] for r in rows))
