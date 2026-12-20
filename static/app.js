@@ -1118,6 +1118,41 @@ async function loadProject() {
   showExperiment();
 }
 
+function showPlatform({results,reference,marks}) {
+  append("experiment","h4","Recorded platform encounter · 5 Hz");
+  const select = append("experiment","select","");
+  select.setAttribute("aria-label","Platform identity method");
+  for (const [method,title] of Object.entries({ridge:"Kernel ridge",retrieval:"Nearest references",
+        daily:"Daily support",agreement:"Ridge and retrieval agree"})) select.add(new Option(title,method));
+  const pane = append("experiment","div","");
+  pane.setAttribute("aria-live","polite");
+  select.onchange = ()=>{
+    const r = results[select.value];
+    const p = document.createElement("p");
+    p.textContent = r.correct+" correct of "+r.rows.length+" · "+r.wrong_ms+" ms wrong · "+
+      r.unnamed_ms+" ms unnamed · "+r.switches+" name changes. Times count 200 ms sample slots.";
+    const table = document.createElement("table");
+    table.className = "motion-table";
+    const head = table.insertRow();
+    for (const field of ["Time","Track","Reference","Vote","After confirmation"]) {
+      const th = document.createElement("th");
+      th.textContent = field;
+      head.append(th);
+    }
+    r.rows.forEach(([ms,id,vote,name],i)=>{
+      const row = table.insertRow();
+      if (id==null) row.className = "missing";
+      for (const value of [(ms/1000).toFixed(2)+" s",id??"Miss",marks.includes(i)?reference:"Inferred",vote??"None",name??"Hidden"]) {
+        const cell = row.insertCell();
+        cell.textContent = value;
+        if (value==="Hidden" || (value!==reference && (value===vote || value===name))) cell.className="missing";
+      }
+    });
+    pane.replaceChildren(p,table);
+  };
+  select.onchange();
+}
+
 function showMotionCases(cases) {
   append("experiment", "h4", "One marked animal · recorded detections");
   const select = append("experiment", "select", "");
@@ -1637,6 +1672,7 @@ async function showExperiment() {
     if (run.reference_cases?.length) showReferences(run.reference_cases);
     if (run.border_cases?.length) showBorderCases(run.border_cases);
     if (run.merge_cases?.length) showMergeCases(run.merge_cases);
+    if (run.platform) showPlatform(run.platform);
     if (run.motion_cases?.length) showMotionCases(run.motion_cases);
     if (run.identity_cases?.length) showIdentityCases(run.identity_cases);
     byId("experiment").scrollIntoView({block:"start"});
