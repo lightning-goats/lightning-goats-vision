@@ -58,8 +58,7 @@ def summarize(trials):
     return result
 
 
-def run(path,check):
-    start=time.monotonic()
+def training_inputs(path,check):
     folder=path.parent
     config=json.loads((ROOT/"config.json").read_text())
     store=Store(ROOT/config["database"],config)
@@ -80,6 +79,13 @@ def run(path,check):
     verify()
     marks=flags(records)
     matrix=cached_matrix((folder/"proposal-gallery.f64").read_bytes(),len(gallery),base["feature_sha256"])
+    return base,gallery,matrix,marks,records,verify
+
+
+def run(path,check):
+    start=time.monotonic()
+    folder=path.parent
+    base,gallery,matrix,marks,_,verify=training_inputs(path,check)
     trials=[]
     for day,test,dates,fit,repeats in splits(gallery):
         check()
