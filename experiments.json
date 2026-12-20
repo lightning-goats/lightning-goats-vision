@@ -8681,5 +8681,17 @@
     "result": "Agreement transfers fell from 26 updates to one with both filters and fresh votes. Correct updates fell from 708 to 657. Ridge transfers fell from 70 to 28.",
     "decision": "Keep experimental. Filters delayed the persistent Cosmo error until 1.4 seconds. Longer losses could prolong it.",
     "next": "Check longer absences and real motion separately. Compare decisions at the ends of the recovery windows."
+  },
+  {
+    "id": "m4-prolonged-loss-20261220",
+    "timestamp": "2026-12-20T20:40:41.819Z",
+    "revision": "c7551a0",
+    "title": "What happens when the detection stays missing?",
+    "status": "Scripted stress test",
+    "recipe": "Extend the four baseline agreement failures from eight to 25 missing updates at nominal 5 Hz with unchanged model votes.",
+    "input": "Four selected failures from the scripted training replay. All original prefixes reproduced.",
+    "result": "After both holds and fresh confirmation the overlapping Cosmo received Nova’s name on ticks 7–24, for 3.6 seconds. Three edge cases had zero transfers.",
+    "decision": "Reject timing alone as a solution. No live change.",
+    "next": "Require independent appearance evidence after overlap and test genuine motion."
   }
 ]
