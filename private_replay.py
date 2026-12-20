@@ -23,6 +23,17 @@ from sequence_identity import read_index,select
 from sequence_preview import load
 
 
+class RecordedClock:
+    """Only the simulated consumer and its mailbox see the source timestamp."""
+    ms=0
+
+    def monotonic(self):
+        return self.ms/1000
+
+    def time_ns(self):
+        return self.ms*1_000_000
+
+
 def proposals(sample,size):
     w,h=size
     boxes=[]
@@ -37,10 +48,11 @@ def proposals(sample,size):
     return boxes
 
 
-def replay(store,key,samples,size,classify,rule,check):
+def replay(store,key,samples,size,classify,rule,check,recorded=False):
     from PIL import Image
+    clock=RecordedClock() if recorded else time
     feed=Feed()
-    worker=PrivateConsumer(feed,classify,rule=rule)
+    worker=PrivateConsumer(feed,classify,rule=rule,clock=clock)
     rows=[]
     prior=None
     try:
@@ -53,21 +65,24 @@ def replay(store,key,samples,size,classify,rule,check):
                 image=im.convert("RGB")
             boxes=proposals(sample,size)
             detector=SimpleNamespace(detect=lambda *a,**kw:boxes)
-            if prior is not None:
+            if recorded:
+                clock.ms=sample["ms"]
+            elif prior is not None:
                 time.sleep(max(0,prior+.2-time.monotonic()))
-            now=time.monotonic()
+            now=clock.monotonic()
             # Use the actual elapsed time for the decoder clock. A long guard
             # pause represents a disconnected feed and must clear all evidence.
             gap=prior is not None and now-prior>.3
             if gap:
                 worker.invalidate()
                 feed=Feed()
-                worker=PrivateConsumer(feed,classify,rule=rule)
-                now=time.monotonic()
+                worker=PrivateConsumer(feed,classify,rule=rule,clock=clock)
+                now=clock.monotonic()
             worker.checked=now
             feed.accept(SimpleNamespace(to_image=lambda:image),now,now)
+            started=time.monotonic()
             worker.process(detector)
-            elapsed=(time.monotonic()-now)*1000
+            elapsed=(time.monotonic()-started)*1000
             packet=worker.mailbox.read()
             if packet and json.loads(packet)["simulated"] is not True:
                 raise ValueError("Unexpected output mode")
@@ -84,7 +99,7 @@ def replay(store,key,samples,size,classify,rule,check):
     return rows
 
 
-def run(store,path,rule,check):
+def run(store,path,rule,check,recorded=False):
     start=time.monotonic()
     source=checked(path)
     key,_,samples=load(path,ROOT,with_frames=True)
@@ -111,9 +126,9 @@ def run(store,path,rule,check):
     model,classify=prepare([gallery[i] for i in keep],train[keep])
     if model!=source["model"]:
         raise ValueError("Model does not reproduce")
-    rows=replay(store,key,samples,index["size"],classify,rule,check)
+    rows=replay(store,key,samples,index["size"],classify,rule,check,recorded)
     verify()
-    report=dict(rule=rule,source=digest(source),model=model,frames=rows,elapsed_s=time.monotonic()-start,
+    report=dict(clock="recorded" if recorded else "wall",rule=rule,source=digest(source),model=model,frames=rows,elapsed_s=time.monotonic()-start,
                 timestamp=datetime.now(UTC).isoformat(),revision=subprocess.check_output(
                     ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     checksum=digest(report)
@@ -127,7 +142,8 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path",type=Path)
     parser.add_argument("--rule",choices=("ridge","daily","agreement"),default="agreement")
+    parser.add_argument("--recorded",action="store_true",help="Simulate original frame times without scheduling delays")
     args=parser.parse_args()
     with diagnostic(True) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.path,args.rule,check)
+        run(Store(ROOT/config["database"],config),args.path,args.rule,check,args.recorded)

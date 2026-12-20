@@ -13,6 +13,8 @@ from vision_control import collection_allowed, OverlayGate
 
 
 class Consumer:
+    clock = time
+
     def __init__(self, feed, model_path, hz, *, track=False, geometry=False, visual_guard=False, near_freeze=False, on_reset=None):
         if hz not in (1, 2, 5):
             raise ValueError("Unsupported rate")
@@ -56,7 +58,7 @@ class Consumer:
             raise StopTrial("Detection stopped")
         # Read the heartbeat first so a concurrent refresh cannot appear to be in the future.
         checked = self.checked
-        now = time.monotonic() if now is None else now
+        now = self.clock.monotonic() if now is None else now
         if not 0 <= now - checked <= 3.5:
             raise StopTrial("Stale broadcast telemetry")
         return now
@@ -80,7 +82,7 @@ class Consumer:
         if not self.feed.latest:
             raise StopTrial("Missing video")
         stamp, seq, frame = self.feed.latest[0]
-        start = time.monotonic()
+        start = self.clock.monotonic()
         if seq <= self.last or not 0 <= start-stamp <= .15:
             self.invalidate()
             if self.tracker:

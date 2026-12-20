@@ -80,3 +80,16 @@ class PrivateTests(TestCase):
         with self.assertRaises(StopTrial):
             self.step(5)
         self.assertEqual(self.read(),[])
+
+    def test_recorded_clock_never_used_for_real_packets(self):
+        from feed_mailbox import FeedMailbox
+        from private_replay import RecordedClock
+        clock=RecordedClock()
+        with self.assertRaises(ValueError):
+            FeedMailbox(simulated=False,clock=clock)
+        box=FeedMailbox(simulated=True,clock=clock)
+        epoch=box.reset()
+        clock.ms=100
+        self.assertTrue(box.publish(epoch,100,[],[]))
+        clock.ms=750
+        self.assertEqual(box.read(),b"")

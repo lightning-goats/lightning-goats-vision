@@ -8,9 +8,12 @@ from overlay import real_packet, MAX_SNAPSHOT
 
 
 class FeedMailbox:
-    def __init__(self, *, simulated):
+    def __init__(self, *, simulated, clock=time):
         if type(simulated) is not bool:
             raise TypeError("Explicit simulation flag required")
+        if not simulated and clock is not time:
+            raise ValueError("Alternate clocks require simulation")
+        self.clock = clock
         self.simulated = simulated
         self._condition = threading.Condition()
         self._version = 0
@@ -36,7 +39,7 @@ class FeedMailbox:
     def reset(self):
         """Clear immediately and return a token for work started after this boundary."""
         with self._condition:
-            now = time.time_ns()//1_000_000
+            now = self.clock.time_ns()//1_000_000
             self._generation = uuid.uuid4().hex
             self._origin = max(self._origin+1, self._stamp+1, now)
             self._stamp = self._origin
@@ -46,7 +49,7 @@ class FeedMailbox:
 
     def publish(self, generation, frame_ms, tracks, reserved):
         with self._condition:
-            now = time.time_ns()//1_000_000
+            now = self.clock.time_ns()//1_000_000
             if (generation is None or generation != self._generation or type(frame_ms) is not int
                     or not self._stamp < frame_ms <= now or now-frame_ms >= 650):
                 return False
@@ -67,15 +70,15 @@ class FeedMailbox:
             data = json.dumps(packet,allow_nan=False).encode()
             if len(data)>MAX_SNAPSHOT:
                 raise ValueError("Oversized overlay metadata")
-            remaining = self._stamp+650-time.time_ns()//1_000_000
-            self._deadline = time.monotonic()+min(650,remaining)/1000
+            remaining = self._stamp+650-self.clock.time_ns()//1_000_000
+            self._deadline = self.clock.monotonic()+min(650,remaining)/1000
             self._body = data
         finally:
             self.notify()
 
     def read(self):
         with self._condition:
-            now = time.time_ns()//1_000_000
-            if time.monotonic() >= self._deadline or now >= self._stamp+650:
+            now = self.clock.time_ns()//1_000_000
+            if self.clock.monotonic() >= self._deadline or now >= self._stamp+650:
                 self._body = b""
             return self._body if self._stamp <= now else b""

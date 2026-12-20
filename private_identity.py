@@ -29,12 +29,13 @@ def classify_frame(classify,image,boxes,rule):
 
 class PrivateConsumer(Consumer):
     """Run a prepared classifier in the tracking worker on replay input only."""
-    def __init__(self,feed,classify,*,rule="agreement"):
+    def __init__(self,feed,classify,*,rule="agreement",clock=time):
         if rule not in ("agreement","ridge","daily"):
             raise ValueError("Unsupported rule")
         self.rule=rule
         self.classify=classify
-        self.mailbox=FeedMailbox(simulated=True)
+        self.clock=clock
+        self.mailbox=FeedMailbox(simulated=True,clock=clock)
         self.reset_names()
         super().__init__(feed,None,5,track=True,visual_guard=True,on_reset=self.reset_names)
 
@@ -51,7 +52,7 @@ class PrivateConsumer(Consumer):
 
     def on_tracks(self,stamp,policy,image,items,matches):
         epoch=self.epoch
-        frame_ms=time.time_ns()//1_000_000-math.ceil((time.monotonic()-stamp)*1000)
+        frame_ms=self.clock.time_ns()//1_000_000-math.ceil((self.clock.monotonic()-stamp)*1000)
         size=image.size
         if len(items)>MAX_ANIMALS or (self.names and self.names.size!=size):
             self.invalidate()
