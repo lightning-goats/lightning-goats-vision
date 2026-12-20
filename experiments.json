@@ -8633,5 +8633,17 @@
     "result": "Balanced 20 produced 55 correct and 11 wrong, uncertain 20 gave 47 and 14, diverse 20 gave 52 and 12. Three false Dexter calls in diverse 10 matched confirmed whole-tile proposals.",
     "decision": "Keep balanced review. Preserve all detector proposals while checking for real close-up goats.",
     "next": "Inspect changes across the 16 private review comparisons."
+  },
+  {
+    "id": "m2-tile-risk-20261220",
+    "timestamp": "2026-12-20T20:22:33.863Z",
+    "revision": "2c7721b",
+    "title": "Could removing whole-tile boxes hide a goat?",
+    "status": "Offline replay",
+    "recipe": "Remove secondary proposals within two pixels of every tile edge and replay suppression. Enumerate all 324 eligible boxes for an independent geometry check.",
+    "input": "129 verified CUDA training reports, 286 named crops, 69 operator targets and 63 provisional targets. Groups overlap.",
+    "result": "193 boxes became 188. All five removals were reviewed as Not a goat. Matches on provisional targets remained 29/63. Peak possible overlap with an operator target was 19.3%.",
+    "decision": "Keep disabled. A synthetic close-up lost its only detection. No operator scene had a matching pass log.",
+    "next": "Review new real close-ups near tile boundaries on eligible days."
   }
 ]
