@@ -8129,5 +8129,17 @@
     "result": "On six-update swaps, 1.6 s combined wrong names fell to zero. Clean correct labels fell from 1852 to 1834. No duplicates. No qualifying camera examples. 386 tests passed.",
     "decision": "Leave disabled. Persistent swaps still caused wrong names.",
     "next": "Check anonymous handoffs separately from recognition errors."
+  },
+  {
+    "id": "m4-handoff-20261220",
+    "timestamp": "2026-12-20T16:44:08Z",
+    "revision": "666640c / ac63b78",
+    "title": "Which goat inherits a track?",
+    "status": "Synthetic geometry with training images",
+    "recipe": "handoff_replay.py and arrival_appearance.py on a49abf5c",
+    "input": "1260 paired synthetic sequences and 373 training comparisons in both orders.",
+    "result": "Velocity reset reduced later handoffs from 31 to 10 per condition but doubled wrong-name time on short swaps. Appearance chose 289 correct, 82 wrong and lost 2. All 394 tests passed.",
+    "decision": "Keep defaults. No new public names.",
+    "next": "Check pose, light and occlusion in wrong associations."
   }
 ]
