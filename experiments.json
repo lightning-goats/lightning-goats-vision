@@ -8369,5 +8369,17 @@
     "result": "59.0 seconds. Reproduced 15 detections and 11 names exactly. Two focused tests passed, covering five synthetic scenarios.",
     "decision": "Reproduction only. No automatic verified labels or promotion.",
     "next": "Test real crossings with independent reviews."
+  },
+  {
+    "id": "m3-assisted-trial-20261220",
+    "timestamp": "2026-12-20T18:22:55Z",
+    "revision": "5c43bcc",
+    "title": "Visual suggestions versus full verified training",
+    "status": "measured",
+    "recipe": "Run guarded assisted_trial.py on export 3ddcb5d6 with the two saved vote checksums. See M3.md for deterministic ordering and the first run at 184b8b6.",
+    "input": "Two masked training dates, 66 and 64 crops. Same 34 validation crops. No final holdout images.",
+    "result": "46/48 suggestions matched on Dec 19, both errors Rowan called Dexter. Dec 18 restricted choices matched 37/37. Ridge correct/wrong counts were 18/3 and 19/3 versus full 20/2. Fits took 18.39 and 18.50 s.",
+    "decision": "Preserve verified labels. Skipped hard cases mattered even after correcting suggestions. Repeated views limit independence. No promotion.",
+    "next": "Evaluate prospectively with suspected Rowan and Dexter routed for direct review."
   }
 ]
