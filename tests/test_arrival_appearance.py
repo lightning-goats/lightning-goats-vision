@@ -27,3 +27,16 @@ class AppearanceTest(TestCase):
             self.assertEqual(outcome(features,"motion",reverse),"correct" if reverse else "wrong")
             self.assertEqual(outcome(features,"appearance",reverse),"correct")
             self.assertEqual(outcome([(.1,),(.9,),(.7,)],"appearance",reverse),"lost")
+
+    def test_examples_only_paired_mistakes(self):
+        from arrival_examples import examples
+        rows = [dict(row(i,g),id=str(i)+g) for i,g in
+                [(1,"Dexter"),(2,"Dexter"),(2,"Nova"),(2,"Rowan")]]
+        details = [dict(ids=[a["id"],b["id"],c["id"]],target=b["label"],peer=c["label"],
+                        seconds=t,appearance=["wrong","wrong"]) for a,b,c,t in encounters(rows)]
+        self.assertEqual(examples(rows,details)[0][-1]["label"],"Rowan")
+        details[1]["appearance"] = ["wrong","correct"]
+        self.assertEqual(examples(rows,details)[0][-1]["label"],"Nova")
+        details[0]["target"] = "Rowan"
+        with self.assertRaises(ValueError):
+            examples(rows,details)

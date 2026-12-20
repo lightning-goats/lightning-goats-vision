@@ -1215,6 +1215,27 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showArrivals(cases) {
+  append("experiment","h4","When appearance picked the wrong goat");
+  append("experiment","p","Reviewed training crops in a simulated tie. The last two crops come from the same image. Times use your browser’s time zone.");
+  for (const row of cases) {
+    append("experiment","h5",row[0].label + " confused with " + row[2].label);
+    const strip = append("experiment","div","");
+    strip.className = "reference-strip arrival-views";
+    row.forEach((item,i) => {
+      const link = document.createElement("a");
+      link.href = "/api/crops/" + encodeURIComponent(item.id) + "/image";
+      const image = document.createElement("img");
+      const caption = ["Earlier","Correct match","Tracker chose"][i] + " · " + item.label;
+      image.alt = caption;
+      image.loading = "lazy";
+      image.src = link.href;
+      link.append(image,caption,document.createElement("br"),new Date(item.captured).toLocaleString());
+      strip.append(link);
+    });
+  }
+}
+
 function showViews(cases) {
   append("experiment","h4","Repeated views and other views of the same goats");
   append("experiment","p","Each row groups similar validation images. Times are local. Select a crop to see its full size.");
@@ -1286,6 +1307,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
     if (run.reference_cases?.length) showReferences(run.reference_cases);
     if (run.border_cases?.length) showBorderCases(run.border_cases);
