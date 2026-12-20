@@ -8273,5 +8273,29 @@
     "result": "Six of nine errors had unclear poses. Only three of 13 Dexter photos had a pose match. Dell Firefox verified the private filters at 1280 and 480 px.",
     "decision": "Keep manual pose tags out of live inference. Forty unclear poses also include ten correct names.",
     "next": "Evaluate automatic visibility on held-out training dates. Laptop verification remains open."
+  },
+  {
+    "id": "m3-pose-gate-20261220",
+    "timestamp": "2026-12-20T17:41:46Z",
+    "revision": "9295aa9 / ebef6f7",
+    "title": "Visibility estimates on five training dates",
+    "status": "Private comparison rejected",
+    "recipe": "pose_gate.py then pose_review.py on a49abf5c. Fit took 29.3 seconds. Archive display verified the unchanged source subset after additions.",
+    "input": "136 known goats with provisional visibility tags. The fit excluded query dates, sessions, related groups and linked similar views.",
+    "result": "Each rule prevented four errors. Edge features lost six correct identifications and still gave four wrong Rowan calls. Dell Firefox checked all five error and retention filters.",
+    "decision": "Reject these filters. No public activation.",
+    "next": "Inspect the three shared failures in the archived photo comparison."
+  },
+  {
+    "id": "m3-reviewed-gallery-20261220",
+    "timestamp": "2026-12-20T17:49:13Z",
+    "revision": "ebef6f7",
+    "title": "Gallery after eight assisted reviews",
+    "status": "Validation unchanged",
+    "recipe": "Guarded non-final extraction, coat_probe.py --save-gallery and proposal_identity.py --cached-gallery. All 439 tests passed.",
+    "input": "3ddcb5d6 with 279 screened training examples. Validation set and 36 proposals unchanged from a49abf5c.",
+    "result": "Same 13/33 correct with no wrong names or duplicates. Nova 7/11, Newton 4/9, Dexter 2/7, Cosmo 0/1 and Rowan 0/5.",
+    "decision": "Keep live output disabled. This gallery lacks reliable coverage.",
+    "next": "Test how to recover evidence after a turn or occlusion."
   }
 ]
