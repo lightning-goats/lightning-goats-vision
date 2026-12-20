@@ -98,3 +98,50 @@ class ProposalTest(unittest.TestCase):
                 cached_matrix(invalid,2,expected)
         with self.assertRaises(ValueError):
             cached_matrix(raw,1,expected)
+
+    def test_two_stage_replay_reproduces_direct_result_and_still_screens_pixels(self):
+        from importlib.util import find_spec
+        if not find_spec("numpy") or not find_spec("PIL"):
+            self.skipTest("Requires image libraries")
+        import numpy as np
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch, Mock
+        from coat_probe import describe
+        from proposal_identity import run
+        from recognition_demo import png
+        from reviewed_dataset import save
+        images = {}
+        def sample(i, label, color):
+            raw = png(color)
+            key = sha256(raw).hexdigest()
+            images[key] = raw
+            return dict(id=key,canonical=key,session=str(i),label=label,day=str(i),
+                        split="train" if i<4 else "validation",
+                        provenance=dict(session=str(i),frame_size=[100,100],captured_utc="t",
+                                        box=[10,10,40,40],crop_box=[5,5,45,45]))
+        gallery = [sample(i,"Nova",(i,0,0)) for i in range(3)]
+        gallery.append(sample(3,"Cosmo",(250,250,250)))
+        rows = [sample(4,"Nova",(32,0,20))]
+        matrix = np.stack([describe(images[r["id"]])["combined"] for r in gallery])
+        probe = dict(version="v",scores=dict(combined=dict(feature_sha256=sha256(matrix.tobytes()).hexdigest())))
+        manifest = dict(dataset_version="v")
+        def read(store,items,check):
+            return ((s,images[s["id"]]) for s in items)
+        with TemporaryDirectory() as tmp, patch("proposal_identity.snapshot",return_value=manifest), \
+                patch("proposal_identity.partition",return_value=(gallery,rows)), \
+                patch("proposal_identity.receipts",return_value=(rows,{"4":{}})), \
+                patch("proposal_identity.read_crops",side_effect=read):
+            folder = Path(tmp)
+            store = Mock(path=folder/"db")
+            for name,value in [("manifest",manifest),("similarity",{}),("recording-days",{}),("coat-probe",probe)]:
+                save(folder/(name+".json"),value)
+            direct = run(store,folder,Mock())
+            run(store,folder,Mock(),prepare=True)
+            cached = run(store,folder,Mock(),cached=True)
+            for key in ("retained","all_boxes","guarded","changed","selection","evaluation_set"):
+                self.assertEqual(direct[key],cached[key])
+            rows[0] = sample(5,"Nova",(5,0,0))
+            with self.assertRaisesRegex(ValueError,"cross-split"):
+                run(store,folder,Mock(),cached=True)
