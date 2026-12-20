@@ -1215,9 +1215,11 @@ function showIdentityCases(cases) {
   render();
 }
 
-function showArrivals(cases) {
-  append("experiment","h4","When appearance picked the wrong goat");
-  append("experiment","p","Reviewed training crops in a simulated tie. The last two crops come from the same image. Times use your browser’s time zone.");
+function showArrivals(cases, removed=false) {
+  append("experiment","h4",removed ? "When the correct goat is missing" : "When appearance picked the wrong goat");
+  append("experiment","p",removed ?
+    "The middle crop was excluded from the match to simulate a missed detection. The last crop shows a false continuation. Times use your browser’s time zone." :
+    "Reviewed training crops in a simulated tie. The last two crops come from the same image. Times use your browser’s time zone.");
   for (const row of cases) {
     append("experiment","h5",row[0].label + " confused with " + row[2].label);
     const strip = append("experiment","div","");
@@ -1226,7 +1228,7 @@ function showArrivals(cases) {
       const link = document.createElement("a");
       link.href = "/api/crops/" + encodeURIComponent(item.id) + "/image";
       const image = document.createElement("img");
-      const caption = ["Earlier","Correct match","Tracker chose"][i] + " · " + item.label;
+      const caption = ["Earlier",removed ? "Excluded" : "Correct match","Tracker chose"][i] + " · " + item.label;
       image.alt = caption;
       image.loading = "lazy";
       image.src = link.href;
@@ -1307,6 +1309,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
     if (run.reference_cases?.length) showReferences(run.reference_cases);

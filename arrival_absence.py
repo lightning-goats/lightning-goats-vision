@@ -60,6 +60,32 @@ def evaluate(groups,rows,vectors,check):
     return dict(counts=dict(counts),failures=failures)
 
 
+def publish(report,rows,store):
+    index = {r["id"]:r for r in rows}
+    cases = {}
+    for ids in report["failures"]:
+        a,b,c = [index[k] for k in ids]
+        if (a["label"]!=b["label"] or b["label"]==c["label"] or b["session"]!=c["session"]
+                or any(r["split"]!="train" for r in (a,b,c))):
+            raise ValueError("Invalid absence example")
+        cases.setdefault(a["label"],[dict(id=x["id"],label=x["label"],captured=x["captured_utc"])
+                                     for x in (a,b,c)])
+    key = "arrival-absence-"+digest([report["source"],report["counts"],report["failures"]])[:18]
+    counts = report["counts"]
+    metrics = counts["margin_close"]
+    total = metrics.get("false",0)+metrics.get("rejected",0)
+    record = dict(id=key,title="Appearance when the correct goat disappears",
+                  timestamp=report["timestamp"],revision=report["revision"],
+                  recipe="arrival_quality.py followed by arrival_absence.py",
+                  status="Training diagnostic",input=f"{total} groups, synthetic equal distances. Remove the true candidate and repeat.",
+                  result=f"With cost ≤ 0.60 and margin ≥ 0.10, {metrics.get('correct',0)} correct when present and {metrics.get('false',0)} false continuations when absent.",
+                  decision="Do not use appearance alone to authorize names.",
+                  next="Check fresh evidence after loss.",absence_cases=list(cases.values()),counts=counts)
+    with store.connect() as db:
+        db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",(key,json.dumps(record)))
+    print(key,len(cases))
+
+
 def run(folder,store,check):
     start = time.monotonic()
     def load(name):
@@ -86,6 +112,7 @@ def run(folder,store,check):
                   ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   elapsed_s=time.monotonic()-start,timestamp=datetime.now(UTC).isoformat())
     save(folder/"arrival-absence.json",report | dict(checksum=digest(report)))
+    publish(report,rows,store)
     print(report["elapsed_s"],json.dumps(report["counts"]))
 
 
