@@ -173,6 +173,27 @@ def run(store,folder,check,*,frozen=False,prepare=False,cached=False):
     scores = np.stack(vectors[-len(rows):]) @ train.T
     if not np.isfinite(scores).all():
         raise ValueError("Invalid features")
+    original, previous, raw, grouped, held = score_boxes(gallery, rows, scores)
+    if verify()!=(rows,reports):
+        raise ValueError("Changed proposals")
+    return dict(timestamp=datetime.now(UTC).isoformat(),version=manifest["dataset_version"],
+                revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
+                elapsed_s=round(time.monotonic()-started,3),selection=digest([gallery,rows,reports]),
+                evaluation_set=digest(sorted((s["id"],s["label"]) for s in queries)),
+                frozen_gallery=frozen,cached=cached,gallery_sha256=expected,
+                receipts=len(reports),no_proposals=len(reports)-len(grouped),boxes=len(rows),
+                retained=measure([rows[i] for i in original],previous),all_boxes=measure(rows,raw),
+                guarded=measure(rows,held),changed=[dict(crop_id=r["id"],before=a,after=b)
+                    for r,a,b in zip(rows,raw,held,strict=True) if a!=b])
+
+
+def score_boxes(gallery, rows, scores):
+    """Use identical geometry and tracking holds across sensitivity replays."""
+    import numpy as np
+    if (scores.shape != (len(rows),len(gallery)) or not np.isfinite(scores).all()
+            or any(r["split"] != "train" for r in gallery)
+            or any(r["split"] != "validation" for r in rows)):
+        raise ValueError("Mismatched replay inputs")
     def claims(indices):
         geometry = flags([rows[i]["provenance"] for i in indices])
         choices = [decide(gallery,scores[i],mark) for i,mark in zip(indices,geometry,strict=True)]
@@ -188,17 +209,7 @@ def run(store,folder,check,*,frozen=False,prepare=False,cached=False):
         filtered = filter_claims([rows[i]["provenance"]["box"] for i in indices],[raw[i] for i in indices])
         for i,decision in zip(indices,filtered,strict=True):
             held[i]=decision
-    if verify()!=(rows,reports):
-        raise ValueError("Changed proposals")
-    return dict(timestamp=datetime.now(UTC).isoformat(),version=manifest["dataset_version"],
-                revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
-                elapsed_s=round(time.monotonic()-started,3),selection=digest([gallery,rows,reports]),
-                evaluation_set=digest(sorted((s["id"],s["label"]) for s in queries)),
-                frozen_gallery=frozen,cached=cached,gallery_sha256=expected,
-                receipts=len(reports),no_proposals=len(reports)-len(grouped),boxes=len(rows),
-                retained=measure([rows[i] for i in original],previous),all_boxes=measure(rows,raw),
-                guarded=measure(rows,held),changed=[dict(crop_id=r["id"],before=a,after=b)
-                    for r,a,b in zip(rows,raw,held,strict=True) if a!=b])
+    return original, previous, raw, grouped, held
 
 
 if __name__=="__main__":

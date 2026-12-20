@@ -53,3 +53,17 @@ class FrozenTest(TestCase):
         self.assertFalse(unchanged(base,add("train")))
         self.assertFalse(unchanged(base,dict(samples=base["samples"][:1])))
         self.assertFalse(unchanged(base,dict(samples=[base["samples"][0],dict(id="b",split="train")])))
+
+
+@skipUnless(find_spec("numpy"),"NumPy required")
+class ProposalSensitivityTest(TestCase):
+    def test_every_proposal_counts(self):
+        import numpy as np
+        from recurring_validation import partition_scores
+        scores = np.eye(5)
+        scores[1,4] = scores[4,1] = .85
+        scores[3,4] = scores[4,3] = .9
+        self.assertEqual(partition_scores(scores,3),
+                         dict(keep=[0,2],pairs=[[1,1]],related=[[0,1]]))
+        with self.assertRaises(ValueError):
+            partition_scores(scores,5)
