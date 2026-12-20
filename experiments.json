@@ -8405,5 +8405,17 @@
     "result": "Newton 11 correct, three missed and four detected without a name. Rear hits zero. All-visible coverage 11/36 or 11/54. Name returned 600 ms after loss. Firefox jumped to the synthetic miss. 468 tests passed.",
     "decision": "No operator edits. Treat the visibility counts as scenarios for one short clip. No release finding.",
     "next": "Measure rear mesh misses on additional independent scenes. Await direct clip reviews and real crossings."
+  },
+  {
+    "id": "m2-rear-change-20261220",
+    "timestamp": "2026-12-20T18:38:27Z",
+    "revision": "d0a763f",
+    "title": "Rear mesh proposals from brightness changes across days",
+    "status": "measured",
+    "recipe": "Guarded rear_change.py at 8235830 for the reviewed training day, then rear_filter.py on the saved report. See M2.md.",
+    "input": "19 paired scenes, 66 reviewed targets, 74 channel 13 references from three other training dates. One known omission excluded.",
+    "result": "Baseline 31 hits. Initial changes added 8 with 11 unmatched. Rejecting overlaps kept 7 with 4 unmatched. Three gains repeated a similar pose. Initial replay took 48.29 s. Two heat suspensions each in replay and inspection. Four focused tests passed.",
+    "decision": "Review aid only. No production change. References postdate the query and only one reviewed date was available.",
+    "next": "Evaluate using earlier references on independently reviewed dates including empty scenes."
   }
 ]
