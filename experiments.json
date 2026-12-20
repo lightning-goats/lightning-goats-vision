@@ -8969,5 +8969,17 @@
     "result": "27 tests passed. Four clear stationary observations included one correct, one wrong, one missed and one withheld. Firefox verified context, saving, navigation and conflicts. LAN page fit 1280 and 500 px. OBS sampled 30 fps and zero losses in 62.4 seconds.",
     "decision": "Keep uncertain motion and visibility separate. Do not attribute suppression to a freeze check without paired replay.",
     "next": "Obtain independent frame annotations and compare on clear stationary and moving goats."
+  },
+  {
+    "id": "m4-paired-platform-20261220",
+    "timestamp": "2026-12-20T23:02:22.601Z",
+    "revision": "6e0c958",
+    "title": "Does the repeat check hide a standing goat?",
+    "status": "Provisional training replay",
+    "recipe": "Run clip_pair.py with agreement and ridge against the same source and notes. Compare simulated names per detection with the previous-box check off and on.",
+    "input": "18 training frames with a planted goat moving its head and rear targets behind mesh. Assistant notes were informed by earlier predictions.",
+    "result": "Both rules gave identical decisions with the check off and on. Ridge named the platform goat on frames 5–14 and 18. Agreement named it on 5–10. Three misses each and every rear target missed. Twenty focused tests passed. OBS sampled 30 fps with zero losses for 62.366 s.",
+    "decision": "The five frames differed by identity rule. This single encounter cannot establish safety for motionless goats. Keep public tags disabled.",
+    "next": "Rescore from independent reviews when complete. All 18 frames remain pending."
   }
 ]
