@@ -67,3 +67,16 @@ class WorkerRecoveryTests(TestCase):
         result=evaluate(rows)
         self.assertEqual(result["stale"],3)
         self.assertIsNone(result["return_ms"])
+
+    def test_comparison_never_exposes_names_or_pairs_changed_clocks(self):
+        from recovery_review import comparison
+        rows=[dict(ms=100+200*i,names=["Cosmo"],reason=None) for i in range(18)]
+        a=dict(model="a",source="b",rule="ridge",strict=False,frames=dict(clock=rows))
+        data=comparison([a])
+        self.assertNotIn("Cosmo",str(data))
+        self.assertEqual(data["groups"][0]["stale"],3)
+        self.assertIsNone(data["groups"][0]["returned"])
+        with self.assertRaises(ValueError):
+            comparison([a,a|dict(rule="agreement")])
+        with self.assertRaises(ValueError):
+            comparison([a,a|dict(frames=dict(region=rows[:-1]))])

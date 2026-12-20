@@ -2055,6 +2055,7 @@ async function showExperiment() {
     if (run.paired_coat) showPairedCoat(run.paired_coat);
     if (run.loss_panels) showLossTiming(run.loss_panels);
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
+    if (run.worker_recovery) showWorkerRecovery(run.worker_recovery);
     if (run.paired_fit) showPairedFit(run.paired_fit);
     if (run.stripe_panels) showStripes(run.stripe_panels);
     if (run.tile_panels) showTiles(run.tile_panels);
@@ -2822,5 +2823,60 @@ function showPairedFit(rows) {
     }
   }
   goat.onchange=rules.onchange=filter.onchange=draw;
+  draw();
+}
+
+function showWorkerRecovery(data) {
+  const titles={control:"Uninterrupted",repeat:"Whole frame repeated",clock:"Changing clock",
+    region:"Frozen goat region",motion:"Movement outside goat",reencoded:"Movement and JPEG compression"};
+  const pick=append("experiment","select","");
+  pick.setAttribute("aria-label","Simulated interruption");
+  for (const key of new Set(data.groups.map(r=>r.mode))) pick.add(new Option(titles[key],key));
+  const detail=append("experiment","div","");
+  detail.id="recovery-comparison";
+  detail.setAttribute("aria-live","polite");
+  const labels={named:"Name shown",stale:"Stale name",reset:"Feed reset",repeated:"Repeated crop",clear:"No name"};
+  function draw() {
+    detail.replaceChildren();
+    const groups=data.groups.filter(r=>r.mode===pick.value);
+    const fault=pick.value!=="control";
+    for (const group of groups) {
+      const row=document.createElement("p");
+      const named=group.states.filter(s=>s==="named").length;
+      const delay=group.returned!=null?group.returned+" ms to return":
+        group.stale===data.resume-data.cut?"Never cleared":"No return";
+      row.textContent=group.guard+" · "+named+" named outside faults"+
+        (fault?" · "+group.stale+"/"+(data.resume-data.cut)+" stale · "+delay:"");
+      detail.append(row);
+    }
+    const t=document.createElement("table");
+    t.className="motion-table";
+    const head=t.createTHead().insertRow();
+    for (const text of ["Time (s)",...groups.map(g=>g.guard)]) {
+      const th=document.createElement("th");
+      th.textContent=text;
+      th.scope="col";
+      head.append(th);
+    }
+    const body=t.createTBody();
+    data.times.forEach((ms,i)=>{
+      const row=body.insertRow();
+      const stamp=row.insertCell();
+      stamp.textContent=(ms/1000).toFixed(2);
+      if (fault && i>=data.cut && i<data.resume) {
+        stamp.textContent+=" · frozen";
+        stamp.className="missing";
+      }
+      for (const group of groups) {
+        const cell=row.insertCell();
+        const state=group.states[i];
+        cell.textContent=labels[state];
+        if (state==="stale") cell.className="missing";
+      }
+    });
+    detail.append(t);
+  }
+  pick.onchange=draw;
+  if ([...pick.options].some(o=>o.value==="clock")) pick.value="clock";
   draw();
 }
