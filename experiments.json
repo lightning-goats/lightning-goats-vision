@@ -8357,5 +8357,17 @@
     "result": "Synthetic test found one miss, one extra detection, a duplicate and a 400 ms error. Firefox jumped to crossing frame five. All 460 tests passed.",
     "decision": "Require explicit frame and crossing reviews. Do not score incomplete sequences or count them as empty.",
     "next": "Add multi-animal replay input and verify independent encounter evidence."
+  },
+  {
+    "id": "m4-sequence-identity-20261220",
+    "timestamp": "2026-12-20T18:18:23Z",
+    "revision": "a0b40c9",
+    "title": "Reproduce recorded names without review annotations",
+    "status": "measured",
+    "recipe": "Guarded sequence_identity.py with frozen export, training MKV and motion report at d09834b. Run test_sequence_identity.py at a0b40c9.",
+    "input": "3ddcb5d6, 277 other-day references, 18 frames. Separate synthetic tests with injected votes.",
+    "result": "59.0 seconds. Reproduced 15 detections and 11 names exactly. Two focused tests passed, covering five synthetic scenarios.",
+    "decision": "Reproduction only. No automatic verified labels or promotion.",
+    "next": "Test real crossings with independent reviews."
   }
 ]

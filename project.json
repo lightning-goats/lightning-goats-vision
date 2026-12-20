@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-20T18:14:50+00:00",
+  "updated": "2026-12-20T18:18:42+00:00",
   "summary": "December 20 · Dell streaming at 30 fps · scheduled CUDA imports verified · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
     "M2 · Eight proposed crops reviewed. All seven identity suggestions matched the saved reviews. 280 training rows and 279 after repeat screening.",
     "M3 · Eight reviews added. Updated gallery still named 13/33 correctly on validation, zero wrong. No Cosmo or Rowan names. Visibility filters rejected.",
-    "M4 · Recorded predictions aligned with 18 platform frames. The dashboard scores complete direct reviews and links errors to individual frames. Direct reviews and real crossings remain pending.",
+    "M4 · Independent replay matched all 18 recorded frames. Five synthetic tracking scenarios passed. Direct reviews and recorded crossings remain pending.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Prepare a multi-animal replay adapter with independent tracking inputs and explicit evidence for each claim. Keep inferred labels out of direct review metrics."
+  "next": "Evaluate separately recorded assistant suggestions on training days against the verified-only baseline. Collect real crossings on eligible days and keep holdout images sealed."
 }
