@@ -56,7 +56,7 @@ def support(ranked,choice,positions):
                 strict=near["day"] in out and any(v["score"]>other for v in peers))
 
 
-def run(folder,store,check):
+def run(folder,store,check,batch=None):
     start = time.monotonic()
     def load(name):
         return json.loads((folder/(name+".json")).read_text())
@@ -84,6 +84,10 @@ def run(folder,store,check):
     decisions = combine_visibility(rows,boxes,old["five"]["decisions"],vis["unclear"]["decisions"])
     auto = {p["id"]:p["box"] for p in loc["location"]["predictions"] if p["method"]=="mined"}
     kept = {d["id"]:d["results"]["fused"] for d in decisions if d["results"]["fused"]["margin"]>CONFIG["margin"]}
+    if batch is not None:
+        from ear_balance import balance
+        selected = {r["id"] for r in rows[batch::2]}
+        kept = {d["id"]:d["results"]["fused"] for d in decisions if d["id"] in selected}
     refs,queries,positions = {},{},{}
     with store.connect() as db:
         for r in rows:
@@ -105,20 +109,28 @@ def run(folder,store,check):
         k = r["id"]
         if k not in kept:
             continue
-        check()
+        if len(results)%8==0:
+            check()
         ranked = sorted(((float(queries[k]@refs[s["id"]]["fused"]),s) for s in rows
                          if s["id"] in refs and all(s[f]!=r[f] for f in ("session","related_group","day"))),
                         key=lambda x:-x[0])
-        results.append(dict(id=k,actual=r["label"],shown=kept[k]["name"],base=True,
-                            **support(ranked,kept[k],positions)))
+        votes = support(ranked,kept[k],positions)
+        if batch is not None:
+            results.append(dict(id=k,actual=r["label"],original=kept[k],balanced=balance(ranked)))
+        else:
+            results.append(dict(id=k,actual=r["label"],shown=kept[k]["name"],base=True,**votes))
     verify()
-    for rule in ("base","day","place","strict"):
+    for rule in (("base","day","place","strict") if batch is None else ()):
         print(rule,Counter((r["actual"],r["shown"]) for r in results if r[rule]))
     report = dict(source=digest(vis),positions=digest(positions),distance=MIN_DISTANCE,results=results,
                   support=Counter(r["label"] for r in rows),elapsed_s=time.monotonic()-start,
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   timestamp=datetime.now(UTC).isoformat())
-    save(folder/"ear-support.json",report|dict(checksum=digest(report)))
+    name = "ear-support.json"
+    if batch is not None:
+        name = f"ear-balance-{batch}.json"
+        report.update(batch=batch,selection=digest([r["id"] for r in rows]),margin=CONFIG["margin"])
+    save(folder/name,report|dict(checksum=digest(report)))
     print(report["elapsed_s"])
 
 
@@ -126,7 +138,8 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--balance",type=int,choices=(0,1))
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        run(args.folder,Store(ROOT/config["database"],config),check)
+        run(args.folder,Store(ROOT/config["database"],config),check,args.balance)
