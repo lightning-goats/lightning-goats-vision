@@ -8933,5 +8933,17 @@
     "result": "Initial single job timed out. Three guarded batches caught 813/813 JPEG repeats and falsely held 25/271 one-pixel shifts. The local guard lost 30/80 target calls but kept every moving companion. Firefox checked all five timelines at two widths. 57 tests passed.",
     "decision": "Keep the local check experimental. A stationary goat was hidden 1.2 seconds per stop. Scripted motion cannot establish performance on natural poses.",
     "next": "Collect independent stationary, occlusion and movement controls."
+  },
+  {
+    "id": "m4-single-training-window-20261220",
+    "timestamp": "2026-12-20T22:51:10.783Z",
+    "revision": "db46f8a",
+    "title": "One guarded training encounter scheduled for December 21",
+    "status": "Scheduled",
+    "recipe": "Arm the dated clip request and enable its user timer. Check an out-of-window invocation, request marker and next elapse.",
+    "input": "Next assigned Denver training day. One video-only six-second connection attempt after local safety checks.",
+    "result": "36 focused tests passed. Real service stopped before accessing the camera on the holdout date. Timer active and enabled for 08:00 December 21. No capture or review claimed.",
+    "decision": "Require a recent successful snapshot, healthy OBS, thermal and storage checks. Preserve control generation, existing timers, 64 MiB pool and seven-day clip expiry. Separate CUDA preparation.",
+    "next": "Check the local journal and dashboard for recording and review outcomes. No automatic second camera attempt."
   }
 ]
