@@ -8201,5 +8201,17 @@
     "result": "Manual color addition improved the pair from 43 to 45 of 55 but reduced five-way results from 53 to 48 of 85. Automatic whole plus head got 56/85 and fell to 53 with color. Two critical CPU pauses. All 418 tests passed.",
     "decision": "Keep this diagnostic private. Public labels disabled.",
     "next": "Check missed head regions across poses."
+  },
+  {
+    "id": "m3-kernel-head-20261220",
+    "timestamp": "2026-12-20T17:15:21Z",
+    "revision": "fd706d3 / 52530af",
+    "title": "Head localization by size and pose",
+    "status": "Private training comparison",
+    "recipe": "head_kernel.py followed by ear_color.py kernel under guarded limits",
+    "input": "Same 136 training images with 85 marked heads. Held out each training date in turn.",
+    "result": "Kernel found 30/85 vs 33/85. Three of four small heads found, but only three of 19 Rowan heads. Among 52 agreements, 23 were on unclear crops. All 422 tests passed.",
+    "decision": "Keep experimental. Whole plus head retrieval lost three correct first choices.",
+    "next": "Seek novel upright and small training views."
   }
 ]
