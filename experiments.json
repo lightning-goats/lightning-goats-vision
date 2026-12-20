@@ -8321,5 +8321,17 @@
     "result": "Ridge and daily support confirmed 11/18 and recovered 400 ms after detection resumed. Retrieval and agreement confirmed 6/18 without recovery. No wrong names. All 446 tests passed.",
     "decision": "Keep private. One animal cannot verify handoffs or crowding.",
     "next": "Obtain short labeled sequences on a training date."
+  },
+  {
+    "id": "m4-clip-storage-20261220",
+    "timestamp": "2026-12-20T18:04:45Z",
+    "revision": "b169249 / c91da03",
+    "title": "Six-second training clips and storage limits",
+    "status": "Offline checks passed. Live capture pending.",
+    "recipe": "Run the suite with the private PyAV reader. Test compressed video copying, OBS counter changes, date checks and expiry.",
+    "input": "Synthetic 720p video and synthetic broadcast counters. No live camera request.",
+    "result": "180 decodable frames with no audio. Simulated network loss prevented saving. Reserved calendar date refused before connecting. All 454 tests passed.",
+    "decision": "One shot only, 12 MiB per clip and 64 MiB total with seven-day cleanup. No new camera timer.",
+    "next": "Verify the actual camera format on a training date and label a continuous encounter."
   }
 ]
