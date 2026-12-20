@@ -7949,5 +7949,17 @@
     "result": "13 correct, zero wrong, 20 unnamed. Nova 7/11, Newton 4/9, Dexter 2/7, Rowan 0/5, Cosmo 0/1. Two thermal pauses. Rolling OBS losses zero. 347 tests passed.",
     "decision": "Keep public names disabled. The extra correct matches are both Nova. Missed animals and sustained tracking remain outside this comparison.",
     "next": "Continue gathering verified profiles for the short-eared dark goats and Cosmo. Resolve detector review gaps."
+  },
+  {
+    "id": "m3-completed-queue-20261220",
+    "timestamp": "2026-12-20T15:28:55Z",
+    "revision": "7dccaba",
+    "title": "Forty additional reviews left validation coverage unchanged",
+    "status": "Private recognition · 13 correct, 20 withheld",
+    "recipe": "Use the non-final export, coat_probe.py --save-gallery and proposal_identity.py --cached-gallery in separate guarded units.",
+    "input": "a49abf5c. 272 training crops, one repeat removed. Same validation set cad44543f442865c. Non-final feature keys excluded the holdout.",
+    "result": "Nova 7/11, Newton 4/9, Dexter 2/7, Rowan 0/5, Cosmo 0/1. No wrong names. All 348 tests passed. The 21 selected optional hints matched later reviews, which could see the hints.",
+    "decision": "Do not promote. Zero wrong claims on one validation day does not establish public safety. No additional gallery extraction was needed.",
+    "next": "Examine which incorrect references defeat Cosmo and Rowan without opening holdout images."
   }
 ]
