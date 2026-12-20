@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-20T16:34:17+00:00",
+  "updated": "2026-12-20T16:37:45+00:00",
   "summary": "December 20 · Dell streaming at 30 fps · scheduled CUDA imports verified · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
     "M2 · 20 drafts await review. One training omission has two overlapping outlines, only the retained crop can be staged. Five hourly validation stills are available.",
     "M3 · 272 reviewed training crops. On 36 validation proposals, 13/33 named targets were correct with no wrong names. Seven Nova hits came from one group of similar views. Group coverage was 7/27.",
-    "M4 · Six fresh observations stopped short scripted errors on continuous tracks. A missed frame replaced a track and let a wrong name through for 400 ms. Defaults unchanged.",
+    "M4 · A spatial warning removed 1.6 s of wrong names across 70 synthetic six-update swaps. Longer errors remained. No qualifying replacements in three saved camera traces.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Test whether spatial continuity after track replacement prevents mistaken names. Review training drafts and independent validation scenes."
+  "next": "Investigate anonymous handoffs with perfect identity scores. Continue training scene review and independent validation."
 }

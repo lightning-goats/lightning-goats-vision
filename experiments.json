@@ -8117,5 +8117,17 @@
     "result": "Six fresh observations reduced clean correct coverage from 350/430 to 290/430. One missed frame let a wrong name through for 400 ms on a new ID. All 382 tests passed.",
     "decision": "Keep defaults. Persistent swaps still get through.",
     "next": "Check spatial continuity across track replacement."
+  },
+  {
+    "id": "m4-replacement-20261220",
+    "timestamp": "2026-12-20T16:37:30Z",
+    "revision": "bb30c28",
+    "title": "Spatial warnings after a lost track",
+    "status": "Experimental",
+    "recipe": "python3 replacement_replay.py and python3 arrival_audit.py",
+    "input": "280 paired synthetic runs and three saved camera traces.",
+    "result": "On six-update swaps, 1.6 s combined wrong names fell to zero. Clean correct labels fell from 1852 to 1834. No duplicates. No qualifying camera examples. 386 tests passed.",
+    "decision": "Leave disabled. Persistent swaps still caused wrong names.",
+    "next": "Check anonymous handoffs separately from recognition errors."
   }
 ]
