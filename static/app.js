@@ -2041,6 +2041,7 @@ async function showExperiment() {
     if (run.vertical_cases) showVerticalCases(run.vertical_cases);
     if (run.middle_cases) showMiddleCases(run.middle_cases);
     if (run.lighting_cases) showLightingCases(run.lighting_cases);
+    if (run.detector_names) showDetectorNames(run.detector_names);
     if (run.projection_cases) showProjectionCases(run.projection_cases);
     if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
@@ -2551,4 +2552,68 @@ function showProjectionCases(rows) {
   trial.onchange=goat.onchange=mode.onchange=refresh;
   choice.onchange=draw;
   refresh();
+}
+
+function showDetectorNames(data) {
+  const controls=append("experiment","div","");
+  controls.className="guide-filters";
+  function field(title,options) {
+    const label=document.createElement("label"),input=document.createElement("select");
+    label.append(title,input);
+    controls.append(label);
+    for (const [k,v] of Object.entries(options)) input.add(new Option(v,k));
+    return input;
+  }
+  const method=field("Identity",{agreement:"Agreement",ridge:"Ridge",daily:"Daily support"});
+  const floor=field("Detector score",{raw:"Before holds","0.4":"≥ 0.40","0.5":"≥ 0.50","0.6":"≥ 0.60","0.7":"≥ 0.70","0.8":"≥ 0.80"});
+  floor.value="0.4";
+  const filter=field("Photos",{wrong:"Wrong names",lost:"Correct calls withheld",negative:"Negative or unknown",all:"All boxes"});
+  const photo=field("Example",{});
+  const stats=append("experiment","p","");
+  const counts=append("experiment","p","");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  function add(parent,id,label) {
+    const link=document.createElement("a"),img=document.createElement("img");
+    link.href="/api/crops/"+encodeURIComponent(id)+"/image";
+    img.alt=label;
+    img.src=link.href;
+    link.append(img,label);
+    parent.append(link);
+  }
+  function draw() {
+    strip.replaceChildren();
+    if (!photo.value) return;
+    const i=Number(photo.value),r=data.photos[i],calls=data.methods[method.value];
+    add(strip,r.id,r.actual+" · "+r.day+" · "+r.score.toFixed(3)+(r.duplicate?" · duplicate":""));
+    const p=document.createElement("p");
+    p.textContent="Before holds · "+(calls.raw.calls[i]||"withheld")+" · Selected rule · "+(calls[floor.value].calls[i]||"withheld");
+    strip.append(p);
+  }
+  function refresh() {
+    const trials=data.methods[method.value],t=trials[floor.value];
+    stats.textContent=t.right+" of "+t.targets+" detected targets correctly named · "+t.wrong+" wrong calls";
+    counts.textContent=Object.entries(t.goats).map(([n,g])=>n+" "+g.correct+"/"+g.support).join(" · ");
+    photo.replaceChildren();
+    data.photos.forEach((r,i)=>{
+      const call=t.calls[i];
+      if (!({wrong:call && call!==r.actual,lost:trials.raw.calls[i]===r.actual && !call,
+          negative:!Object.hasOwn(t.goats,r.actual),all:true})[filter.value]) return;
+      photo.add(new Option((photo.length+1)+" · "+r.actual+" → "+(call||"—"),String(i)));
+    });
+    photo.disabled=!photo.length;
+    if (photo.disabled) photo.add(new Option("No matching boxes",""));
+    draw();
+  }
+  method.onchange=floor.onchange=filter.onchange=refresh;
+  photo.onchange=draw;
+  refresh();
+  for (const r of data.manual) {
+    append("experiment","h4","Manual challenge outside detector results");
+    append("experiment","p","Detector boxes on this frame · "+r.proposed+". Agreement on the manually selected crop · "+(r.name||"withheld")+".");
+    const row=append("experiment","div","");
+    row.className="reference-strip";
+    add(row,r.id,r.actual+" · manual crop");
+    if (r.reference) add(row,r.reference,r.name+" · reference");
+  }
 }
