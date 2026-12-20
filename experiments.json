@@ -8801,5 +8801,17 @@
     "result": "Projection gave 63 correct and four wrong. Requiring both versions retained 58 correct, three wrong and nine false names on omitted identities.",
     "decision": "Keep offline. A correct broadside Rowan and a new Dexter → Rowan error appeared together.",
     "next": "Check how often a non-goat proposal receives a name, including the striped Newton error. Measure true goat losses for each rejection rule."
+  },
+  {
+    "id": "m3-detector-names-20261220",
+    "timestamp": "2026-12-20T21:40:33.681Z",
+    "revision": "8a4b516",
+    "title": "Actual detector boxes and a separate manual challenge",
+    "status": "Training and reused validation",
+    "recipe": "Replay complete CUDA proposal groups, apply first-frame holds, then raise score limits. Compare three frozen coat variants on the previously reviewed validation date.",
+    "input": "223 training boxes from resolved frames and 36 validation boxes. Two ambiguous training frames excluded.",
+    "result": "Agreement named 54/207 detected training targets with two errors. At score 0.80 it lost 17 correct calls while retaining one error. Validation agreement gave 13, 12 and 10 correct out of 33 with no errors.",
+    "decision": "No promotion. The manually selected Newton error came from a frame with zero detector proposals.",
+    "next": "Examine the two surviving automatic Cosmo → Nova mistakes in their original frames and test whether track evidence can safely withhold them."
   }
 ]
