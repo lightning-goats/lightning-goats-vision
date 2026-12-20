@@ -8477,5 +8477,17 @@
     "result": "Whole snapshot, independent 300 ms and independent 200 ms yielded 6, 24 and 0 unsupported draws respectively. Strict expiry lost 4338 of 21576 draws versus 300 ms. Nine focused tests passed. Stall clear 616 ms.",
     "decision": "Keep policies opt-in for private measurement. Stationary tracks can persist across cuts until the new epoch arrives.",
     "next": "Check synchronized cut signals and private timing. Preserve production settings."
+  },
+  {
+    "id": "m5-program-guard-20261220",
+    "timestamp": "2026-12-20T19:11:40.578Z",
+    "revision": "58f8650",
+    "title": "OBS program guard and isolated scene cuts",
+    "status": "Measured",
+    "recipe": "Read the unchanged program over an authenticated event subscription for 2.5 s. Repeat SocketTest.test_scene_cut eight times with fake OBS and a temporary loopback server.",
+    "input": "Current scene fingerprint in memory only. Synthetic metadata for cut trials.",
+    "result": "Real guard remained armed through the 2 s check. Client received null in 1.40–1.86 ms after simulated cuts. Fresh packets stayed suppressed. 491 suite tests and 12 focused checks passed. Rolling OBS 62.6 s at 30 fps with zero losses.",
+    "decision": "Require a pinned scene and fresh frame before serving real names. No production pin or public activation.",
+    "next": "Measure browser repaint and distinguish in-feed cuts from OBS scene changes."
   }
 ]
