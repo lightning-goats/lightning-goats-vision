@@ -8597,5 +8597,17 @@
     "result": "Omission trial retained 8 of 14 true Dexter calls and removed all 3 false calls. Validation lost one of three correct Dexter calls with no reduction in mistakes. With overlap holds the remaining error was Rowan called Nova. Firefox loaded 20 examples. All 522 tests passed.",
     "decision": "Reject the veto. Retain original operating settings and no public names.",
     "next": "Study training evidence for the remaining confusion and continue improving coverage."
+  },
+  {
+    "id": "m3-snapshot-influence-20261220",
+    "timestamp": "2026-12-20T20:07:44.921Z",
+    "revision": "493f8b4",
+    "title": "Does a name depend on one training snapshot?",
+    "status": "Diagnostic only",
+    "recipe": "Delete each source snapshot at fixed kernel scale. Compare winner stability with continued acceptance at the existing thresholds.",
+    "input": "279 cross-day queries and 36 archived validation proposals with 33 goat targets.",
+    "result": "Strict removal check reduced cross-day correct/wrong from 115/19 to 88/12 and validation from 17/1 to 14/0. The training Rowan called Nova survived all 109 removals.",
+    "decision": "Keep disabled. A stable prediction can still be wrong. No reviewed labels changed.",
+    "next": "Compare full-body and obscured views in verified examples. Look for independent evidence of Rowan and Cosmo."
   }
 ]
