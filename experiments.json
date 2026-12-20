@@ -7925,5 +7925,29 @@
     "result": "Whole, predicted half and equal mix got 38, 29 and 38 first choices correct. With rejection, whole got 13 correct and 2 wrong, half 2 and 2, mix 7 and 6. 340 tests passed. Rolling OBS losses zero.",
     "decision": "Keep whole crops. Automatic head halves do not justify the added false claims. Public names remain off.",
     "next": "Prioritize independent full-body profiles of Rowan and Dexter and detector scene review."
+  },
+  {
+    "id": "m2-provisional-six-20261218",
+    "timestamp": "2026-12-18T21:58:28Z",
+    "revision": "365c8d4",
+    "title": "Six challenging training scenes gained three matches at the lower cutoff",
+    "status": "Provisional scenes only",
+    "recipe": "Run scene_audit.py --provisional local/drafts-six-20261218.json on archived CUDA reports.",
+    "input": "Six unverified drafts with 28 targets. Digest 881c60345522. Selection included low-score observations.",
+    "result": "8 matches and 2 unmatched predictions at 0.40. 11 matches and 3 unmatched predictions at 0.30. Neither matched any of six upper targets.",
+    "decision": "Keep 0.40. Reviewers resolved two distinct goats as Dexter and Rowan. The tentative Nova identification on a rear view was wrong.",
+    "next": "Review remaining draft boxes and independent hourly validation scenes."
+  },
+  {
+    "id": "m3-frozen-replay-20261220",
+    "timestamp": "2026-12-20T15:20:02Z",
+    "revision": "28a3735",
+    "title": "Two more Nova identifications on the same 33 validation observations",
+    "status": "Private guarded replay · no model promoted",
+    "recipe": "Screen the non-final export, run coat_probe.py, then use proposal_identity.py in separate guarded preparation and cached scoring units. Freeze membership while new training reviews arrive.",
+    "input": "6e4c63fe. 231 training references after repeat filtering. Same 29 receipts, 36 detector boxes and evaluation digest cad44543f442865c as cd1145c7.",
+    "result": "13 correct, zero wrong, 20 unnamed. Nova 7/11, Newton 4/9, Dexter 2/7, Rowan 0/5, Cosmo 0/1. Two thermal pauses. Rolling OBS losses zero. 347 tests passed.",
+    "decision": "Keep public names disabled. The extra correct matches are both Nova. Missed animals and sustained tracking remain outside this comparison.",
+    "next": "Continue gathering verified profiles for the short-eared dark goats and Cosmo. Resolve detector review gaps."
   }
 ]
