@@ -1222,6 +1222,66 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showBalance({stats,cases}) {
+  const table = append("experiment","table","");
+  table.className = "motion-table balance-table";
+  const header = table.insertRow();
+  for (const label of ["Goat","Photos","Original correct","Original false","Balanced correct","Balanced false"]) {
+    const th = document.createElement("th");
+    th.textContent = label;
+    header.append(th);
+  }
+  for (const name of Object.keys(stats.original.confusion)) {
+    const row = table.insertRow();
+    row.insertCell().textContent = name;
+    row.insertCell().textContent = cases.filter(x=>x.actual===name).length;
+    for (const method of ["original","balanced"]) {
+      const counts = stats[method].confusion;
+      row.insertCell().textContent = counts[name][name] || 0;
+      const errors = Object.keys(counts).filter(n=>n!==name).reduce((sum,n)=>sum+(counts[n][name]||0),0);
+      const cell = row.insertCell();
+      cell.textContent = errors;
+      if (errors) cell.className = "missing";
+    }
+  }
+  append("experiment","p","Photos shows how many times each goat appeared. False counts other goats given that name. Select a query to inspect the nearest original reference. The balanced score averages many possible reference sets.");
+  const filter = append("experiment","select","");
+  filter.setAttribute("aria-label","Comparison filter");
+  const groups = [
+    ["Changed decisions",x=>x.original!==x.balanced],
+    ["False Rowan calls",x=>x.actual!=="Rowan" && [x.original,x.balanced].includes("Rowan")],
+    ["Balanced errors",x=>x.balanced && x.balanced!==x.actual],
+    ["All queries",()=>true]
+  ];
+  for (const [label,test] of groups) filter.add(new Option(label+" ("+cases.filter(test).length+")"));
+  const select = append("experiment","select","");
+  select.setAttribute("aria-label","Reference comparison");
+  const strip = append("experiment","div","");
+  strip.className = "ear-pair balance-pair";
+  const note = append("experiment","p","");
+  note.setAttribute("aria-live","polite");
+  select.onchange = ()=>{
+    strip.replaceChildren();
+    note.textContent = "";
+    if (select.selectedIndex<0) return;
+    const x = cases[Number(select.value)];
+    headImage(strip,x.id,"Reviewed · "+x.actual);
+    headImage(strip,x.reference,"Nearest · "+x.nearest);
+    note.textContent = "Original margin "+x.before.toFixed(4)+" · Balanced margin "+x.after.toFixed(4)+
+      " · "+x.k+" references per goat · Margins must exceed 0.02.";
+  };
+  filter.onchange = ()=>{
+    select.replaceChildren();
+    cases.forEach((x,i)=>{
+      if (groups[filter.selectedIndex][1](x))
+        select.add(new Option((i+1)+" · "+x.actual+" · "+(x.original||"Unnamed")+" → "+(x.balanced||"Unnamed"),String(i)));
+    });
+    select.disabled = !select.length;
+    select.onchange();
+  };
+  filter.onchange();
+}
+
 function showLocatorComparison(rows,cases) {
   const table = append("experiment","table","");
   table.className = "motion-table locator-table";
@@ -1531,6 +1591,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.balance) showBalance(run.balance);
     if (run.location_table) showLocatorComparison(run.location_table,run.location_changes);
     if (run.ear_results) showEarRegions(run.ear_results,run.ear_cases);
     if (run.training_views) showTrainingViews(run.training_views);
