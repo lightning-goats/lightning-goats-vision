@@ -6,7 +6,7 @@ import tempfile
 from browser_reconnect import process,request,port,wait_for
 
 
-def check(folder,live=None):
+def check(folder,live=None,event=None):
     from tests.test_clip_review import fixture
     from tests.test_clip_metrics import synthetic_run,mark
     store,key=fixture(folder)
@@ -32,6 +32,20 @@ def check(folder,live=None):
         def ready():
             wait_for(lambda:js("return !by('name').disabled"),"No frame")
         try:
+            # Open a specific sample without relying on the order of the recording list.
+            item=request(app+"/api/clips/"+key+"/7")
+            for session,frame_hash,expected in (
+                    (key,item["hash"],"Saved"),("b"*64,item["hash"],"unavailable"),
+                    (key,"0"*64,"changed")):
+                request(base+"/url","POST",{"url":app+"/clips#clip="+session+"&frame=7&hash="+frame_hash})
+                wait_for(lambda:js("return by('status').textContent.includes('"+expected+"')"),"Frame link")
+                if expected=="Saved":
+                    if not js("return by('counter').textContent.startsWith('8 /')"):
+                        raise RuntimeError("Wrong linked frame")
+                elif not js("return by('name').disabled && by('empty').disabled"):
+                    raise RuntimeError("Unexpected fallback frame")
+                request(base+"/url","POST",{"url":"about:blank"})
+            print("Linked frame, missing clip and stale frame checks passed")
             request(base+"/url","POST",{"url":app+"/clips"})
             ready()
             js("""
@@ -79,10 +93,23 @@ def check(folder,live=None):
                     js("const p=by('position');p.value=p.max;p.dispatchEvent(new Event('change'))")
                     ready()
                     print(js("return [by('counter').textContent,document.documentElement.scrollWidth,innerWidth,by('status').textContent]"))
+                if event:
+                    for width in (1280,480):
+                        request(base+"/window/rect","POST",{"width":width,"height":850})
+                        request(base+"/url","POST",{"url":live+"/#run="+event})
+                        wait_for(lambda:js("return by('experiment').querySelectorAll('a[href^=\"/clips#clip=\"]').length>=2"),"No events",10)
+                        link=js("return by('experiment').querySelectorAll('a[href^=\"/clips#clip=\"]')[1].href")
+                        if not link.startswith(live+"/clips#clip="):
+                            raise RuntimeError("Wrong event origin")
+                        request(base+"/url","POST",{"url":link})
+                        ready()
+                        if not js("return Number(by('position').value)===Number(new URLSearchParams(location.hash.slice(1)).get('frame')) && document.documentElement.scrollWidth<=innerWidth"):
+                            raise RuntimeError("Linked recording position or layout")
+                        print(width,js("return by('counter').textContent"))
         finally:
             request(base,"DELETE")
 
 
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp),sys.argv[1] if len(sys.argv)>1 else None)
+        check(Path(tmp),*sys.argv[1:])
