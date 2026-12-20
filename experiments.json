@@ -8621,5 +8621,17 @@
     "result": "One, two and three days yielded 32.3%, 37.9% and 42.4% correct coverage. Precision reached 85.7%. Dexter gained 22.3 percentage points. Rowan reached only 14.7%.",
     "decision": "No release. More days also mean more photos. The effects cannot be separated here.",
     "next": "Review the private learning curves for frontal and resting Rowan views."
+  },
+  {
+    "id": "m3-review-yield-20261220",
+    "timestamp": "2026-12-20T20:18:21.679Z",
+    "revision": "8b16ffc",
+    "title": "Does review order improve later recognition?",
+    "status": "Historical training replay",
+    "recipe": "Two chronological tests comparing balanced, uncertain and diverse review samples at 10 and 20 photos per date with prior and full-day fits.",
+    "input": "125 named observations and five negatives from subsequent training dates.",
+    "result": "Balanced 20 produced 55 correct and 11 wrong, uncertain 20 gave 47 and 14, diverse 20 gave 52 and 12. Three false Dexter calls in diverse 10 matched confirmed whole-tile proposals.",
+    "decision": "Keep balanced review. Preserve all detector proposals while checking for real close-up goats.",
+    "next": "Inspect changes across the 16 private review comparisons."
   }
 ]
