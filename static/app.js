@@ -1366,8 +1366,9 @@ function headImage(strip,id,label,manual,automatic) {
   const img = document.createElement("img");
   img.alt = label;
   img.onload = () => {
-    if (!manual) return;
-    for (const [type,[x,y,r,b]] of [["manual",manual],["automatic",automatic]]) {
+    for (const [type,coords] of [["manual",manual],["automatic",automatic]]) {
+      if (!coords) continue;
+      const [x,y,r,b]=coords;
       const box = document.createElement("span");
       box.className = type;
       Object.assign(box.style,{left:100*x/img.naturalWidth+"%",top:100*y/img.naturalHeight+"%",
@@ -2035,6 +2036,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.head_pairs) showPairedHeads(run.head_pairs);
     if (run.paired_coat) showPairedCoat(run.paired_coat);
     if (run.loss_panels) showLossTiming(run.loss_panels);
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
@@ -2091,3 +2093,55 @@ else {
 }
 streamPreview();
 render();
+
+function showPairedHeads(rows) {
+  const groups=[
+    ["Removal errors",r=>r.failed],
+    ["Marked heads",r=>r.manual],
+    ["Automatic box overlap ≥ 50%",r=>r.manual && r.iou>=.5],
+    ["Automatic box overlap < 50%",r=>r.manual && r.iou<.5],
+    ["Unclear heads",r=>!r.manual]
+  ];
+  const filter=append("experiment","select","");
+  filter.setAttribute("aria-label","Head visibility group");
+  groups.forEach(([label,f])=>filter.add(new Option(label+" · "+rows.filter(f).length)));
+  const totals=append("experiment","div","");
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Cosmo or Nova training photo");
+  const strip=append("experiment","div","");
+  strip.className="ear-pair";
+  const caption=append("experiment","p","");
+  caption.setAttribute("aria-live","polite");
+  const labels={whole:"Whole",manual:"Manual",auto:"Automatic"};
+  function draw(){
+    strip.replaceChildren();
+    caption.textContent="";
+    if (choice.selectedIndex<0) return;
+    const r=rows[Number(choice.value)];
+    headImage(strip,r.id,r.name+" · Original");
+    headImage(strip,r.id,r.manual?"Solid manual · Dashed automatic":"Dashed automatic",r.manual,r.auto);
+    caption.textContent=Object.entries(labels).map(([k,v])=>v+" "+(r.scores[k]?.toFixed(3)??"unavailable")).join(" · ")+
+      (r.manual?" · IoU "+(100*r.iou).toFixed(1)+"%":" · Unclear head");
+  }
+  function update(){
+    const keep=groups[filter.selectedIndex][1];
+    const subset=rows.filter(keep);
+    totals.replaceChildren();
+    for (const [k,label] of Object.entries(labels)){
+      const selected=subset.filter(r=>r.scores[k]!=null);
+      if (!selected.length) continue;
+      const p=document.createElement("p");
+      p.textContent=label+" · "+["Cosmo","Nova"].map(n=>{
+        const targets=selected.filter(r=>r.name===n);
+        return targets.length?n+" "+targets.filter(r=>(r.scores[k]>0)===(n==="Nova")).length+"/"+targets.length+" correct":n+" absent";
+      }).join(" · ");
+      totals.append(p);
+    }
+    choice.replaceChildren();
+    rows.forEach((r,i)=>{if (keep(r)) choice.add(new Option((i+1)+" · "+r.day+" · "+r.name,i));});
+    draw();
+  }
+  choice.onchange=draw;
+  filter.onchange=update;
+  update();
+}
