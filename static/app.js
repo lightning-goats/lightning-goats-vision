@@ -2042,6 +2042,7 @@ async function showExperiment() {
     if (run.middle_cases) showMiddleCases(run.middle_cases);
     if (run.lighting_cases) showLightingCases(run.lighting_cases);
     if (run.detector_names) showDetectorNames(run.detector_names);
+    if (run.projected_panels) showProjectedPanels(run.projected_panels);
     if (run.projection_cases) showProjectionCases(run.projection_cases);
     if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
@@ -2615,5 +2616,25 @@ function showDetectorNames(data) {
     row.className="reference-strip";
     add(row,r.id,r.actual+" · manual crop");
     if (r.reference) add(row,r.reference,r.name+" · reference");
+  }
+}
+
+function showProjectedPanels(panels) {
+  const names={baseline:"Original coat",middle:"Middle band",projected:"Lighting removed"};
+  const rules={agreement:"Agreement",ridge:"Kernel ridge",daily:"Daily support"};
+  for (const panel of panels) {
+    append("experiment","h3",names[panel.arm]);
+    showMissing(panel.scores,panel.cases,true);
+    if (panel.errors.length) append("experiment","h4","Wrong names with all detections present");
+    const strip=append("experiment","div","");
+    strip.className="reference-strip";
+    for (const r of panel.errors) {
+      const link=document.createElement("a"),img=document.createElement("img");
+      link.href="/api/crops/"+encodeURIComponent(r.id)+"/image";
+      img.alt=r.actual+" → "+r.name;
+      img.src=link.href;
+      link.append(img,img.alt,document.createElement("br"),r.methods.map(k=>rules[k]).join(", "));
+      strip.append(link);
+    }
   }
 }

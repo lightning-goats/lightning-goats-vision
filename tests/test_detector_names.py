@@ -41,3 +41,16 @@ class ReplayTests(unittest.TestCase):
         result=challenge(rows,self.pred)
         self.assertEqual(result["agreement"]["transfers"],1)
         self.assertEqual(result["agreement"]["guarded"]["wrong"],0)
+
+    def test_validation_panels_match_calls(self):
+        from projected_review import panels
+        rows=[r|dict(split="validation",provenance=r["meta"]|dict(
+              frame_size=[300,200],crop_box=r["meta"]["box"],session=0,captured_utc="now"))
+              for r in self.rows]
+        arm=dict(predictions=self.pred,trials=challenge(rows,self.pred))
+        report=dict(rows=rows,results=dict.fromkeys(("baseline","middle","projected"),arm))
+        result=panels(report)
+        self.assertEqual([item["cases"][0]["actual"] for item in result],["Cosmo"]*3)
+        arm["trials"]["agreement"]["transfers"]=0
+        with self.assertRaises(ValueError):
+            panels(report)
