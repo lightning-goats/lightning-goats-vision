@@ -8417,5 +8417,17 @@
     "result": "Baseline 31 hits. Initial changes added 8 with 11 unmatched. Rejecting overlaps kept 7 with 4 unmatched. Three gains repeated a similar pose. Initial replay took 48.29 s. Two heat suspensions each in replay and inspection. Four focused tests passed.",
     "decision": "Review aid only. No production change. References postdate the query and only one reviewed date was available.",
     "next": "Evaluate using earlier references on independently reviewed dates including empty scenes."
+  },
+  {
+    "id": "m2-prior-rear-20261220",
+    "timestamp": "2026-12-20T18:44:00Z",
+    "revision": "ab3012c",
+    "title": "Rear proposals with earlier reference dates only",
+    "status": "measured",
+    "recipe": "Run guarded prior_rear.py with the two private annotation files and their frozen digests. See M2.md for sampling, baseline and inspection rules.",
+    "input": "Two sets of 11 December 19 training receipts. Provisional rear targets marked separately. December 15, 16 and 18 references only.",
+    "result": "Disjoint raised 8/24 to 13/24 and 5/22 to 10/22 with five unmatched additions per group. Interior kept 13/24 and 9/22 with two and three unmatched. No whole rear view empty. Runs took 38.80 and 41.98 seconds. 13 focused tests passed.",
+    "decision": "Keep offline. Second group lost a true match to boundary rejection. Same-day samples share lighting and poses.",
+    "next": "Require independent reviews, other dates and empty rear views for stronger evidence."
   }
 ]
