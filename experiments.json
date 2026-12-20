@@ -8861,5 +8861,17 @@
     "result": "Identical per-goat metrics. Ridge 20 correct, 2 wrong, 12 withheld. Daily 18/2/14. Agreement 15/0/19 with no names for Cosmo or Rowan. Fit 51.293 s, 36.6 MiB service peak.",
     "decision": "No improvement. Retain reviewed baseline. Keep tentative names private. Nine decisions pending independent review.",
     "next": "Measure agreement after review and prioritize distinct views of Cosmo and Rowan."
+  },
+  {
+    "id": "m3-color-contrast-20261220",
+    "timestamp": "2026-12-20T22:12:25.549Z",
+    "revision": "73c71ca / 6b58b4e / 6aec36a",
+    "title": "Why two similar Rowan views received different names",
+    "status": "Measured",
+    "recipe": "Run feature_contrast.py on the private prospective report and balanced_coat.py --drop-color on the screened export under the fit guard.",
+    "input": "Two selected validation crops. Separate leave-one-day-out comparison across 279 training crops.",
+    "result": "Lower color contributed +0.421 of the +0.533 change in Rowan minus Nova score. Omitting this band across days reduced correct ridge calls from 115 to 108 and increased wrong calls from 19 to 21.",
+    "decision": "Retain all color bands. The pair does not establish whether the change came from feet, background or shadows.",
+    "next": "Inspect separate lighting conditions with new training views."
   }
 ]
