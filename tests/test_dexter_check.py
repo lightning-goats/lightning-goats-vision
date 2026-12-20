@@ -17,3 +17,17 @@ class DexterTest(TestCase):
         self.assertEqual(result["original"]["wrong"],2)
         self.assertEqual(result["filtered"]["wrong"],0)
         self.assertEqual(result["filtered"]["correct"],1)
+
+    def test_archive_split_and_totals(self):
+        from dexter_review import compare as panels
+        gallery=[dict(id="a",canonical="a",session="s",label="Rowan",split="train")]
+        queries=[dict(id="b",canonical="b",session="v",label="Dexter",split="validation")]
+        base=dict(version="v",revision="r",gain=1.15)
+        missing=base|dict(scores={"ridge":compare(gallery,["Dexter"],[None])})
+        val=base|dict(scores={"guarded-ridge":compare(queries,["Dexter"],["Dexter"])})
+        self.assertEqual(len(panels(gallery,queries,missing,val)),2)
+        with self.assertRaises(ValueError):
+            panels(gallery,[queries[0]|dict(split="holdout")],missing,val)
+        val["scores"]["guarded-ridge"]["filtered"]["goats"]["Dexter"]["correct"]=0
+        with self.assertRaises(ValueError):
+            panels(gallery,queries,missing,val)

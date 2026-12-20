@@ -1616,6 +1616,29 @@ function showViews(cases) {
   }
 }
 
+function showDexterCheck(panels) {
+  for (const panel of panels) {
+    append("experiment","h4",panel.title);
+    for (const kept of [false,true]) {
+      const rows=panel.items.filter(r=>r.kept===kept);
+      const correct=rows.filter(r=>r.actual==="Dexter").length;
+      append("experiment","h5",(kept?"Kept":"Withheld")+" · "+correct+" correct and "+
+        (rows.length-correct)+" incorrect Dexter claims");
+      const strip=append("experiment","div","");
+      strip.className="reference-strip validation-views";
+      for (const row of rows) {
+        const link=document.createElement("a"), image=document.createElement("img");
+        link.href="/api/crops/"+encodeURIComponent(row.id)+"/image";
+        image.loading="lazy";
+        image.src=link.href;
+        image.alt="Reviewed as "+row.actual;
+        link.append(image,image.alt,document.createElement("br"),"Brighter · "+(row.bright||"Withheld"));
+        strip.append(link);
+      }
+    }
+  }
+}
+
 function showExposure(rows) {
   append("experiment","h4","Sensitivity to brightness");
   append("experiment","p","Each original training photo links to the reviewed crop. Predictions use 85%, 100% and 115% of the original RGB values. Pose notes are provisional.");
@@ -1743,6 +1766,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.dexter_panels?.length) showDexterCheck(run.dexter_panels);
     if (run.exposure?.length) showExposure(run.exposure);
     if (run.wire_cases?.length) showWireCases(run.wire_cases);
     if (run.reference_cases?.length) showReferences(run.reference_cases);
