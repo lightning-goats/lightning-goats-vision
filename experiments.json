@@ -8657,5 +8657,17 @@
     "result": "Original 115 correct and 19 wrong, uniform 117 and 27, striped 118 and 33. False Nova calls rose from 10 to 22 with stripes.",
     "decision": "Reject both variants. Rowan lost three of five correct calls with stripes.",
     "next": "Review original crops and differing predictions. Preserve separate evaluation days."
+  },
+  {
+    "id": "m3-absent-scene-20261220",
+    "timestamp": "2026-12-20T20:33:38.500Z",
+    "revision": "5a29ae3",
+    "title": "When does a missing goat’s name transfer?",
+    "status": "Training replay",
+    "recipe": "Compare fully linked operator scenes and one-at-a-time simulated losses on training groups. Recompute obstruction and name conflicts for four methods with two conflict settings.",
+    "input": "Five fully linked assisted scenes. Separate simulation on 136 snapshot groups, 217 nonempty removal trials.",
+    "result": "No absent names claimed in nine opportunities. Ridge transferred 14 names in simulations. Twelve were Nova, including 11 calls on Cosmo. Agreement still transferred four names.",
+    "decision": "Keep the stricter conflict rule disabled. Current evidence cannot support public labels.",
+    "next": "Review the three Cosmo cases that still took Nova’s name when both methods agreed."
   }
 ]
