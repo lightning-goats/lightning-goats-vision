@@ -2036,6 +2036,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
     if (run.paired_coat) showPairedCoat(run.paired_coat);
     if (run.loss_panels) showLossTiming(run.loss_panels);
@@ -2094,7 +2095,7 @@ else {
 streamPreview();
 render();
 
-function showPairedHeads(rows) {
+function showPairedHeads(rows,validation) {
   const groups=[
     ["Removal errors",r=>r.failed],
     ["Marked heads",r=>r.manual],
@@ -2102,6 +2103,14 @@ function showPairedHeads(rows) {
     ["Automatic box overlap < 50%",r=>r.manual && r.iou<.5],
     ["Unclear heads",r=>!r.manual]
   ];
+  if (validation) {
+    rows=rows.concat(validation);
+    groups.forEach(group=>{
+      const original=group[1];
+      group[1]=r=>r.day && original(r);
+    });
+    groups.unshift(["Validation Nova calls",r=>!r.day]);
+  }
   const filter=append("experiment","select","");
   filter.setAttribute("aria-label","Head visibility group");
   groups.forEach(([label,f])=>filter.add(new Option(label+" · "+rows.filter(f).length)));
@@ -2113,6 +2122,13 @@ function showPairedHeads(rows) {
   const caption=append("experiment","p","");
   caption.setAttribute("aria-live","polite");
   const labels={whole:"Whole",manual:"Manual",auto:"Automatic"};
+  function labelSet(){
+    if (!validation) return labels;
+    if (!filter.selectedIndex) return {pooled:"Pooled",spatial:"Grid"};
+    return {whole:"Whole color",manual:"Manual color",auto:"Automatic color",
+      pooled_manual:"Manual pooled",pooled_auto:"Automatic pooled",
+      spatial_manual:"Manual grid",spatial_auto:"Automatic grid"};
+  }
   function draw(){
     strip.replaceChildren();
     caption.textContent="";
@@ -2120,17 +2136,23 @@ function showPairedHeads(rows) {
     const r=rows[Number(choice.value)];
     headImage(strip,r.id,r.name+" · Original");
     headImage(strip,r.id,r.manual?"Solid manual · Dashed automatic":"Dashed automatic",r.manual,r.auto);
-    caption.textContent=Object.entries(labels).map(([k,v])=>v+" "+(r.scores[k]?.toFixed(3)??"unavailable")).join(" · ")+
-      (r.manual?" · IoU "+(100*r.iou).toFixed(1)+"%":" · Unclear head");
+    caption.textContent=Object.entries(labelSet()).map(([k,v])=>v+" "+(r.scores[k]?.toFixed(3)??"unavailable")).join(" · ")+
+      (r.manual?" · IoU "+(100*r.iou).toFixed(1)+"%":r.day?" · Unclear head":" · Automatic head only");
   }
   function update(){
     const keep=groups[filter.selectedIndex][1];
     const subset=rows.filter(keep);
     totals.replaceChildren();
-    for (const [k,label] of Object.entries(labels)){
+    for (const [k,label] of Object.entries(labelSet())){
       const selected=subset.filter(r=>r.scores[k]!=null);
       if (!selected.length) continue;
       const p=document.createElement("p");
+      if (validation && !filter.selectedIndex){
+        const kept=selected.filter(r=>r.scores[k]>0);
+        p.textContent=label+" · "+kept.length+" Nova calls kept · "+kept.filter(r=>r.name!=="Nova").length+" wrong";
+        totals.append(p);
+        continue;
+      }
       p.textContent=label+" · "+["Cosmo","Nova"].map(n=>{
         const targets=selected.filter(r=>r.name===n);
         return targets.length?n+" "+targets.filter(r=>(r.scores[k]>0)===(n==="Nova")).length+"/"+targets.length+" correct":n+" absent";
@@ -2138,7 +2160,7 @@ function showPairedHeads(rows) {
       totals.append(p);
     }
     choice.replaceChildren();
-    rows.forEach((r,i)=>{if (keep(r)) choice.add(new Option((i+1)+" · "+r.day+" · "+r.name,i));});
+    rows.forEach((r,i)=>{if (keep(r)) choice.add(new Option((i+1)+" · "+(r.day||"Validation")+" · "+r.name,i));});
     draw();
   }
   choice.onchange=draw;

@@ -37,3 +37,18 @@ class PatternTests(unittest.TestCase):
         rows[2]["split"]="holdout"
         with self.assertRaises(ValueError):
             evaluate(rows,calls,{0:.2,1:-.2})
+
+    def test_validation_panel_keeps_incorrect_claims_visible(self):
+        from pattern_review import validation_cases
+        from facial_pattern import CONFIG
+        from recognition import digest
+        base=dict(validation=True,cases=[dict(id=k,name="Nova",actual=k) for k in ["Nova","Rowan"]])
+        loc=dict(source="same",predictions=[dict(id=k,box=[1,2,3,4]) for k in ["Nova","Rowan"]])
+        report=dict(source="same",locator=digest(loc),config=CONFIG,
+                    trials=dict(spatial=dict(scores={"Nova":.1,"Rowan":-.1})))
+        items=validation_cases(base,loc,report)
+        self.assertEqual(items[0]["name"],"Rowan")
+        self.assertEqual(len(items),2)
+        del report["trials"]["spatial"]["scores"]["Rowan"]
+        with self.assertRaises(ValueError):
+            validation_cases(base,loc,report)
