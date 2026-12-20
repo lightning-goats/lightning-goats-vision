@@ -12,7 +12,7 @@ import time
 
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
-from replay_inputs import check_budget, read_crops
+from replay_inputs import check_budget, read_crops, save_gallery
 from recognition import NAMES, digest, score_predictions, split_membership
 from reviewed_dataset import FEATURE_VERSION, save, snapshot
 
@@ -198,13 +198,16 @@ def evaluate(samples, vectors, check, *, claims=None):
     return reports
 
 
-def probe(store, manifest, audit, check, *, claims=None):
+def probe(store, manifest, audit, check, *, claims=None, gallery_out=None):
     if (audit["dataset_version"]!=manifest["dataset_version"] or audit["final"] is not False
             or audit["counts"]["cross_split"] or manifest["embedding_revision"]!=FEATURE_VERSION):
         raise ValueError("Invalid split audit")
     samples = [s for s in split_membership(manifest)["train"] if s["id"] not in audit["repeated_training"]]
     check_budget(len(samples),0)
     vectors = [describe(raw) for _,raw in read_crops(store,samples,check)]
+    if gallery_out is not None:
+        import numpy as np
+        gallery_out.append(np.stack([v["combined"] for v in vectors]).tobytes())
     return dict(version=manifest["dataset_version"], support=dict(Counter(s["label"] for s in samples)),
                 days=len(set(s["day"] for s in samples)), scores=evaluate(samples,vectors,check,claims=claims))
 
@@ -213,6 +216,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--save-gallery",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         started = time.monotonic()
@@ -225,8 +229,14 @@ def main():
             if snapshot(store,days,"America/Denver") != manifest:
                 raise ValueError("Reviews changed")
         verify()
-        report = probe(store,manifest,json.loads((args.folder/"similarity.json").read_text()),check)
+        gallery = [] if args.save_gallery else None
+        report = probe(store,manifest,json.loads((args.folder/"similarity.json").read_text()),check,
+                       gallery_out=gallery)
         verify()
+        if gallery is not None:
+            save_gallery(args.folder/"proposal-gallery.f64",gallery[0],sum(report["support"].values()),
+                         report["scores"]["combined"]["feature_sha256"])
+            check()
         report.update(timestamp=datetime.now(UTC).isoformat(), elapsed_s=round(time.monotonic()-started,3),
                       revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip())
         save(args.folder/"coat-probe.json",report)

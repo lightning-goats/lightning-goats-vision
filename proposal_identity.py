@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 import subprocess
 import time
-from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 from coat_probe import describe
@@ -16,7 +15,7 @@ from crop_queue import assignments, recording_role
 from crop_similarity import SimilarityAudit
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
-from replay_inputs import check_budget, read_crops
+from replay_inputs import cached_matrix, check_budget, read_crops, save_gallery
 from recognition import NAMES, digest
 from regions import padded_box
 from reviewed_dataset import features, save, snapshot
@@ -130,18 +129,6 @@ def verify_reviews(manifest, current, frozen):
     return len(added)
 
 
-def cached_matrix(raw, count, expected):
-    import numpy as np
-    # Three 16-bin RGB bands plus six 81-bin texture histograms.
-    width = 3*3*16 + 6*81
-    if (not 1<=count<=320 or len(raw)!=count*width*8 or sha256(raw).hexdigest()!=expected):
-        raise ValueError("Training features changed")
-    result = np.frombuffer(raw,dtype=np.float64).reshape(count,width)
-    if not np.isfinite(result).all():
-        raise ValueError("Nonfinite gallery")
-    return result
-
-
 def run(store,folder,check,*,frozen=False,prepare=False,cached=False):
     import numpy as np
     started = time.monotonic()
@@ -159,16 +146,8 @@ def run(store,folder,check,*,frozen=False,prepare=False,cached=False):
     if prepare:
         current_reviews()
         data = np.stack([describe(raw)["combined"] for _,raw in read_crops(store,gallery,check)]).tobytes()
-        cached_matrix(data,len(gallery),expected)
         current_reviews()
-        with NamedTemporaryFile(dir=folder,delete=False) as out:
-            tmp = Path(out.name)
-            try:
-                out.write(data)
-                out.close()
-                tmp.replace(cache)
-            finally:
-                tmp.unlink(missing_ok=True)
+        save_gallery(cache,data,len(gallery),expected)
         return None
 
     def verify():
