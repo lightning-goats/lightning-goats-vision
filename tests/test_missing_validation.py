@@ -45,3 +45,11 @@ class MissingTest(unittest.TestCase):
         rows[1]["session"] = 2
         with self.assertRaises(ValueError):
             validation_cases(results,rows)
+
+    def test_extra_check_cannot_release_a_conflict(self):
+        rows = [row("a","Nova",10),row("c","Cosmo",60)]
+        p = [{"ridge":("Nova",)}]*2
+        r = score(rows,p,"ridge",allow=[True,False])
+        self.assertEqual(r["decisions"],[None,None])
+        self.assertEqual(r["missing"][0]["false"],[])
+        self.assertEqual(r["missing"][1]["changes"][0]["after"],"Nova")

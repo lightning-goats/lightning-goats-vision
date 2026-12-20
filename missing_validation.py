@@ -27,7 +27,7 @@ def claims(rows,predictions,method):
             for p,marks in zip(predictions,geometry,strict=True)]
 
 
-def score(rows,predictions,method):
+def score(rows,predictions,method,*,allow=None):
     sessions = defaultdict(list)
     for i,r in enumerate(rows):
         if r["split"]!="validation":
@@ -36,7 +36,11 @@ def score(rows,predictions,method):
     def show(indices):
         subset = [rows[i] for i in indices]
         names = claims(subset,[predictions[i] for i in indices],method)
-        return filter_claims([r["provenance"]["box"] for r in subset],names)
+        filtered = filter_claims([r["provenance"]["box"] for r in subset],names)
+        # Preserve the conflict veto even when one claimant fails the extra check.
+        if allow is None:
+            return filtered
+        return [n if allow[i] else None for i,n in zip(indices,filtered,strict=True)]
     shown = [None]*len(rows)
     missing = []
     for indices in sessions.values():
@@ -55,7 +59,7 @@ def score(rows,predictions,method):
     return dict(guarded=measure(rows,shown),decisions=shown,missing=missing)
 
 
-def run(folder,store,check):
+def run(folder,store,check,*,reject=False):
     import numpy as np
     start = time.monotonic()
     def load(name):
@@ -97,12 +101,39 @@ def run(folder,store,check):
         if names!=original:
             raise ValueError("Changed retained predictions")
         results[method] = score(rows,raw,method)
+    extra = {}
+    if reject:
+        from identity_rejection import SETTINGS, confidence, signals, train as fit_rejection
+        baseline = load("missing-validation")
+        nested = load("identity-rejection")
+        training = load("recurring-baseline")
+        if (baseline.pop("checksum")!=digest(baseline) or baseline["results"]!=results
+                or nested.pop("checksum")!=digest(nested) or nested["settings"]!=SETTINGS
+                or training.pop("checksum")!=digest(training) or nested["source"]!=digest(training)
+                or training["metadata"]["selection"]!=digest(gallery)
+                or nested["version"]!=manifest["dataset_version"]):
+            raise ValueError("Mismatched rejection baseline")
+        with store.connect() as db:
+            geometry = [json.loads(db.execute("SELECT provenance FROM crops WHERE id=?",
+                                             (r["id"],)).fetchone()[0]) for r in gallery]
+        if digest(geometry)!=load("coat-ridge")["geometry"]:
+            raise ValueError("Training geometry changed")
+        fitted = fit_rejection(gallery,train,flags(geometry),check)
+        if fitted["models"]!=training["models"]:
+            raise ValueError("Changed training folds")
+        values = [confidence(fitted,signals(p,s,gallery))
+                  for p,s in zip(raw,vectors@train.T,strict=True)]
+        for threshold in SETTINGS["thresholds"]:
+            allow = [v is not None and v>=threshold for v in values]
+            results[str(threshold)] = score(rows,raw,"ridge",allow=allow)
+        extra = dict(rejection=fitted,settings=SETTINGS,seed=None,values=values,
+                     training_report=digest(nested),baseline=digest(baseline))
     verify()
     report = dict(version=manifest["dataset_version"],model=model,source=digest(prior),
                   reference=digest(ridge),results=results,revision=subprocess.check_output(
                       ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
-                  elapsed_s=time.monotonic()-start,timestamp=datetime.now(UTC).isoformat())
-    save(folder/"missing-validation.json",report | dict(checksum=digest(report)))
+                  elapsed_s=time.monotonic()-start,timestamp=datetime.now(UTC).isoformat(),**extra)
+    save(folder/("rejection-validation.json" if reject else "missing-validation.json"),report | dict(checksum=digest(report)))
     print(report["elapsed_s"])
     for method,r in results.items():
         print(method,r["guarded"]["correct"],r["guarded"]["wrong"],
@@ -115,7 +146,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--reject",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        run(args.folder,Store(ROOT/config["database"],config),check)
+        run(args.folder,Store(ROOT/config["database"],config),check,reject=args.reject)
