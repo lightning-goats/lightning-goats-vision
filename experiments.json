@@ -8921,5 +8921,17 @@
     "result": "Whole-scene checks retained 3 of 3 stale names during outside motion. Sampling the previous box location cleared all three for shifts of one and three pixels per update. Ridge returned after 400 ms. Agreement also cleared but its control had no later calls.",
     "decision": "Keep prior-position checking experimental. Independent stationary and multi-goat controls are needed. The original zero-delay report for a never-cleared tag was corrected in the timeline.",
     "next": "Measure lost valid names and false freezes during small real movements."
+  },
+  {
+    "id": "m6-stationary-cost-20261220",
+    "timestamp": "2026-12-20T22:46:17.676Z",
+    "revision": "942d26f / e3c1379 / ccad44a",
+    "title": "How often does the freeze check hide a valid name?",
+    "status": "Measured simulation",
+    "recipe": "Use motion_controls.py on the screened training gallery and paired_motion.py separately for each target with December 16 excluded from fitting.",
+    "input": "271 named crops and five simulated pairs drawn from preselected correct examples. No holdout images.",
+    "result": "Initial single job timed out. Three guarded batches caught 813/813 JPEG repeats and falsely held 25/271 one-pixel shifts. The local guard lost 30/80 target calls but kept every moving companion. Firefox checked all five timelines at two widths. 57 tests passed.",
+    "decision": "Keep the local check experimental. A stationary goat was hidden 1.2 seconds per stop. Scripted motion cannot establish performance on natural poses.",
+    "next": "Collect independent stationary, occlusion and movement controls."
   }
 ]
