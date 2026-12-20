@@ -66,7 +66,21 @@ def stats(gallery,results,blocked):
     return rows
 
 
-def run(folder,paths,check):
+def combine(gallery, parts, metadata):
+    values=[]
+    for offset,record in enumerate(parts):
+        part = dict(record)
+        if (part.pop("checksum")!=digest(part) or part["metadata"]!=metadata or part["offset"]!=offset
+                or [v["id"] for v in part["values"]]!=[s["id"] for s in gallery[offset::2]]):
+            raise ValueError("Changed or incomplete batch")
+        values.extend(part["values"])
+    by_id = {v["id"]:v for v in values}
+    if len(by_id)!=len(gallery) or len(values)!=len(gallery):
+        raise ValueError("Invalid wire selection")
+    return [by_id[s["id"]] for s in gallery]
+
+
+def run(folder,paths,check,stage):
     start = time.monotonic()
     config=json.loads((ROOT/"config.json").read_text())
     store=Store(ROOT/config["database"],config)
@@ -85,12 +99,24 @@ def run(folder,paths,check):
                 or record["version"]!=manifest["dataset_version"]):
             raise ValueError("Mismatched training report")
         records.append(record)
-    values = [dict(id=s["id"],old=periodicity(raw),wire=response(raw))
-              for s,raw in read_crops(store,gallery,check)]
-    verify()
-    report = dict(version=manifest["dataset_version"],revision=subprocess.check_output(
-        ["git","rev-parse","HEAD"],text=True).strip(),timestamp=datetime.now(UTC).isoformat(),
-        values=values,comparisons=[])
+    metadata=dict(version=manifest["dataset_version"],selection=digest(gallery),
+                  revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
+    def part(index):
+        return folder/f"wire-batch-{index}.json"
+    if stage in ("0","1"):
+        offset=int(stage)
+        values=[dict(id=s["id"],old=periodicity(raw),wire=response(raw))
+                for s,raw in read_crops(store,gallery[offset::2],check)]
+        verify()
+        batch=dict(metadata=metadata,offset=offset,values=values,
+                   timestamp=datetime.now(UTC).isoformat(),elapsed_s=round(time.monotonic()-start,3))
+        save(part(offset),batch|dict(checksum=digest(batch)))
+        print(offset,len(values),batch["elapsed_s"])
+        return
+    parts=[json.loads(part(i).read_text()) for i in range(2)]
+    values=combine(gallery,parts,metadata)
+    report = dict(**metadata,timestamp=datetime.now(UTC).isoformat(),batches=[p["checksum"] for p in parts],
+                  values=values,comparisons=[])
     for record in records:
         res=record["results"]
         for feature,limit in (("old",.35),("wire",8.),("wire",12.),("wire",16.)):
@@ -102,6 +128,7 @@ def run(folder,paths,check):
         for i,r in enumerate(res["goat"]["predictions"]):
             if (r["ridge"] and r["ridge"][0]=="Dexter" and not res["none"]["predictions"][i]["ridge"]):
                 print(i,gallery[i]["label"],values[i]["old"],values[i]["wire"])
+    verify()
     report["elapsed_s"]=round(time.monotonic()-start,3)
     key=digest(report)
     save(folder/("wire-"+key[:16]+".json"),report|dict(checksum=key))
@@ -110,6 +137,9 @@ def run(folder,paths,check):
 
 if __name__=="__main__":
     import sys
-    paths=list(map(Path,sys.argv[1:]))
+    stage=sys.argv[1]
+    if stage not in ("0","1","score"):
+        raise ValueError("Expected 0, 1 or score")
+    paths=list(map(Path,sys.argv[2:]))
     with diagnostic(True) as check:
-        run(paths[0].parent,paths,check)
+        run(paths[0].parent,paths,check,stage)

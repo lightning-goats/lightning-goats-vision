@@ -27,3 +27,16 @@ class WireTest(TestCase):
         scores = stats(rows,results,[True,True,False,True])
         self.assertEqual(scores[0],dict(mode="none",method="ridge",correct=0,wrong=1,lost=1,avoided=2))
         self.assertEqual(scores[1]["lost"],0)
+
+    def test_complete_selection(self):
+        from wire_audit import combine
+        from recognition import digest
+        gallery=[dict(id=str(i)) for i in range(7)]
+        def part(i,rows):
+            data=dict(metadata="same",offset=i,values=rows)
+            return data|dict(checksum=digest(data))
+        a,b=[part(i,gallery[i::2]) for i in range(2)]
+        self.assertEqual(combine(gallery,[a,b],"same"),gallery)
+        for parts in ([a],[b,a],[a,part(1,gallery[1:3:2])],[a,b|dict(checksum="invalid")]):
+            with self.assertRaises(ValueError):
+                combine(gallery,parts,"same")
