@@ -31,3 +31,20 @@ class LossTests(unittest.TestCase):
         for bad in (dict(split="holdout"),dict(session="other")):
             with self.assertRaises(ValueError):
                 simulate([item("Nova",60),item("Cosmo",10)|bad],0,"ridge")
+
+    def test_dashboard_ticks_cannot_add_a_transfer(self):
+        from loss_review import details
+        rows=[item("Nova",100),item("Cosmo",2)]
+        t=simulate(rows,0,"ridge")
+        case=details([t],rows)[0]
+        self.assertEqual(case["timeline"]["baseline"],list(range(2,8)))
+        self.assertEqual(case["timeline"]["both"],[])
+        t["metrics"]["both"]["transfers"].append(dict(tick=0,id="Cosmo",actual="Cosmo"))
+        with self.assertRaises(ValueError):
+            details([t],rows)
+
+    def test_fresh_votes_only_after_overlap_history_clears(self):
+        rows=[item("Nova",60),item("Cosmo",85)]
+        metrics=simulate(rows,0,"ridge")["metrics"]
+        self.assertEqual([v["tick"] for v in metrics["both"]["transfers"]],[5,6,7])
+        self.assertEqual([v["tick"] for v in metrics["fresh"]["transfers"]],[7])

@@ -16,7 +16,7 @@ from reviewed_dataset import save
 from tracking import Detection,Tracker,overlapping
 from visibility_audit import flags
 
-RULES=("baseline","edge","recent","both")
+RULES=("baseline","edge","recent","both","fresh")
 SETTINGS=dict(edge_px=2,history_ticks=5,minimum_iou=.50,hz=5,warm=3,missing=8,return_ticks=4)
 
 
@@ -47,6 +47,7 @@ def simulate(group,index,method):
         raise ValueError("Invalid training loss")
     tracker=Tracker("motion")
     gate=IdentityGate(NAMES)
+    fresh_gate=IdentityGate(NAMES)
     risk=RecentOverlap()
     missing=group[index]["label"]
     rest=group[:index]+group[index+1:]
@@ -64,9 +65,18 @@ def simulate(group,index,method):
                    for m,n,b in zip(matches,calls,boxes,strict=True)]
             names=gate.update("still",tick,votes)
             recent=risk.update(boxes)
+            # Keep the conflict veto during a hold. Discard votes after conflict
+            # resolution so held observations cannot contribute to reacquisition.
+            fresh=fresh_gate.update("still",tick,votes)
+            for i,m in enumerate(matches):
+                if i in recent or near_edge(items[i]["meta"]):
+                    fresh.pop(m.track,None)
+                    fresh_gate.tracks.pop(m.track,None)
+            if any(names.get(k)!=v for k,v in fresh.items()):
+                raise ValueError("Fresh gate introduced a new claim")
             if len(set(names.values()))!=len(names):
                 raise ValueError("Duplicate names")
-            states.append([(r,names.get(m.track),near_edge(r["meta"]),j in recent)
+            states.append([(r,names.get(m.track),near_edge(r["meta"]),j in recent,fresh.get(m.track))
                            for j,(r,m) in enumerate(zip(items,matches,strict=True))])
     start=SETTINGS["warm"]
     end=start+SETTINGS["missing"]
@@ -75,7 +85,9 @@ def simulate(group,index,method):
         totals=Counter()
         transfers=[]
         for tick,frame in enumerate(states):
-            for r,name,edge,recent in frame:
+            for r,name,edge,recent,cleared in frame:
+                if rule=="fresh":
+                    name=cleared
                 if not name or edge and rule in ("edge","both") or recent and rule in ("recent","both"):
                     continue
                 if start<=tick<end:

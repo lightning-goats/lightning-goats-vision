@@ -1616,6 +1616,59 @@ function showViews(cases) {
   }
 }
 
+function showLossTiming(groups) {
+  const rules={baseline:"Default",edge:"Edge",recent:"Overlap history",both:"Both",fresh:"Both + fresh votes"};
+  const method=append("experiment","select","");
+  method.setAttribute("aria-label","Recognition method");
+  method.add(new Option("Agreement","agreement"));
+  method.add(new Option("Kernel ridge","ridge"));
+  const summary=append("experiment","div","");
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Scripted loss case");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  const chart=append("experiment","div","");
+  chart.setAttribute("aria-live","polite");
+  function showCase(){
+    chart.replaceChildren();
+    strip.replaceChildren();
+    const item=groups[method.value].cases[choice.selectedIndex];
+    if (!item) return;
+    headImage(strip,item.excluded,"Removed · "+item.name);
+    headImage(strip,item.id,"Remaining · "+item.actual);
+    const hint=document.createElement("p");
+    hint.textContent="Each block represents 200 ms. Filled blocks show the remaining goat receiving the missing name.";
+    chart.append(hint);
+    for (const [key,label] of Object.entries(rules)){
+      const ticks=item.timeline[key];
+      const row=document.createElement("p");
+      const blocks=document.createElement("span");
+      blocks.setAttribute("aria-label",ticks.length?"Wrong at "+ticks.map(i=>i*200).join(", ")+" ms":"No transfer");
+      blocks.setAttribute("role","img");
+      blocks.textContent=Array.from({length:8},(_,i)=>ticks.includes(i)?"■":"□").join(" ");
+      row.append(blocks," · "+label+" · "+ticks.length*200+" ms");
+      chart.append(row);
+    }
+  }
+  function draw(){
+    const group=groups[method.value];
+    summary.replaceChildren();
+    choice.replaceChildren();
+    for (const [key,label] of Object.entries(rules)){
+      const r=group.totals[key], p=document.createElement("p");
+      p.textContent=label+" · "+(r.correct||0)+" correct · "+(r.wrong||0)+" wrong · "+
+        (r.transfers||0)+" transfers across "+(r.affected||0)+"/"+group.trials+" trials";
+      summary.append(p);
+    }
+    group.cases.forEach((c,i)=>choice.add(new Option((i+1)+" · "+c.actual+" → "+c.name,i)));
+    choice.disabled=!choice.length;
+    showCase();
+  }
+  method.onchange=draw;
+  choice.onchange=showCase;
+  draw();
+}
+
 function showSceneAbsence(groups) {
   const choice=append("experiment","select","");
   choice.setAttribute("aria-label","Recognition rule");
@@ -1954,6 +2007,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.loss_panels) showLossTiming(run.loss_panels);
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
     if (run.stripe_panels) showStripes(run.stripe_panels);
     if (run.tile_panels) showTiles(run.tile_panels);
