@@ -70,7 +70,31 @@ def rank_audit(gallery, vectors, check):
     return totals
 
 
-def predict(gallery, train, queries, marks):
+def sample_weights(gallery, balance):
+    """Keep total named mass fixed. Each negative retains one unit."""
+    if balance not in ("none","goat","goat-day") or any(r["split"]!="train" for r in gallery):
+        raise ValueError("Invalid training balance")
+    if balance=="none":
+        return [1.]*len(gallery)
+    counts = Counter(r["label"] for r in gallery if r["label"] in NAMES)
+    if not counts:
+        raise ValueError("No named examples")
+    target = sum(counts.values())/len(counts)
+    daily = Counter((r["label"],r["day"]) for r in gallery)
+    days = Counter(n for n,_ in daily)
+    result = []
+    for row in gallery:
+        n = row["label"]
+        if n not in counts:
+            result.append(1.)
+        elif balance=="goat":
+            result.append(target/counts[n])
+        else:
+            result.append(target/(days[n]*daily[n,row["day"]]))
+    return result
+
+
+def predict(gallery, train, queries, marks, *, balance="none"):
     """Fit one fold. Query labels and timestamps are deliberately absent."""
     import numpy as np
     if (not gallery or len(train)!=len(gallery) or len(queries)!=len(marks)
@@ -89,7 +113,10 @@ def predict(gallery, train, queries, marks):
     if scale<=0:
         raise ValueError("Degenerate reference distances")
     gram = np.exp(-dist/scale)
-    gram.flat[::len(train)+1] += CONFIG["ridge"]
+    if balance=="none":
+        gram.flat[::len(train)+1] += CONFIG["ridge"]
+    else:
+        gram.flat[::len(train)+1] += CONFIG["ridge"]/np.array(sample_weights(gallery,balance))
     weights = np.linalg.solve(gram,targets)
     scores = np.exp(-distances(queries,train)/scale) @ weights
     if not np.isfinite(scores).all():
@@ -97,6 +124,8 @@ def predict(gallery, train, queries, marks):
     model = digest(dict(classes=classes,training=[s["id"] for s in gallery],
                         features=sha256(train.tobytes()).hexdigest(),scale=scale,
                         weights=weights.tolist(),config=CONFIG))
+    if balance!="none":
+        model = digest([model,balance,sample_weights(gallery,balance)])
     predictions = []
     for values,similarity,excluded in zip(scores,queries@train.T,marks,strict=True):
         winner, runner = np.argsort(-values,kind="stable")[:2]
@@ -115,7 +144,7 @@ def predict(gallery, train, queries, marks):
     return model,predictions
 
 
-def folds(samples, vectors, marks, check, omitted=None):
+def folds(samples, vectors, marks, check, omitted=None, *, balance="none"):
     if (not 1<=len(samples)<=320 or len(samples)!=len(vectors) or len(samples)!=len(marks)
             or any(s["split"]!="train" for s in samples)):
         raise ValueError("Training crops only")
@@ -127,7 +156,7 @@ def folds(samples, vectors, marks, check, omitted=None):
         fit = [i for i,s in enumerate(samples) if s["day"]!=day and s["label"]!=omitted
                and not any((k,s[k]) in related for k in ("session","related_group"))]
         models[day],rows = predict([samples[i] for i in fit],vectors[fit],vectors[test],
-                                   [marks[i] for i in test])
+                                   [marks[i] for i in test],balance=balance)
         for i,row in zip(test,rows,strict=True):
             predictions[i] = row
     return dict(models=models,predictions=predictions)
