@@ -58,8 +58,8 @@ def bridge_once(tracker, clean, observations, matches, weak):
     return accepted
 
 
-def replay(frames, boxes, method, *, dropped=(), cut=None, stride=1, start=0, bridge=False):
-    tracker = Tracker(method)
+def replay(frames, boxes, method, *, dropped=(), cut=None, stride=1, start=0, bridge=False, arrival_margin=0.):
+    tracker = Tracker(method,arrival_margin=arrival_margin)
     clean = set()
     bridges = []
     previous = None

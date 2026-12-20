@@ -66,6 +66,20 @@ def assignment(costs, missing=1.0):
     return solve(0, 0)[1]
 
 
+def contested(costs, columns, margin):
+    """Find near ties between a matched detection and an unmatched arrival."""
+    held = set()
+    arrivals = [i for i, column in enumerate(columns) if column is None]
+    for i,column in enumerate(columns):
+        if column is None:
+            continue
+        for j in arrivals:
+            alternate = costs[j][column]
+            if alternate < 1 and alternate - costs[i][column] < margin:
+                held.update((i,j))
+    return held
+
+
 def cost(track, observation, tick, method, obscured):
     if method == "overlap":
         return 1-iou(track.box, observation.box) if tick-track.tick == 1 else 1.
@@ -117,10 +131,13 @@ def spans_pair(box, previous):
 
 
 class Tracker:
-    def __init__(self, method="motion", *, guard_merges=True):
+    def __init__(self, method="motion", *, guard_merges=True, arrival_margin=0.0):
         if method not in ("overlap", "motion", "appearance"):
             raise ValueError("Unknown tracker")
         self.guard_merges = guard_merges
+        if not 0 <= arrival_margin <= 1:
+            raise ValueError("Invalid arrival margin")
+        self.arrival_margin = arrival_margin
         self.previous_boxes = ()
         self.close_pairs = []
         self.merges = []
@@ -198,7 +215,9 @@ class Tracker:
         costs = [[1. if merged[i] else cost(active[key], item, tick, self.method, blocked[i]) for key in ids]
                  for i,item in enumerate(observations)]
         matches = []
-        for index, column in enumerate(assignment(costs)):
+        columns = assignment(costs)
+        held = contested(costs, columns, self.arrival_margin) if self.arrival_margin else set()
+        for index, column in enumerate(columns):
             if merged[index]:
                 matches.append(Match(self.allocate(), True))
                 continue
@@ -219,7 +238,9 @@ class Tracker:
             if not (uncertain and old):
                 active[track_id] = Track(item.box, tick, velocity, () if uncertain else item.appearance,
                                          clean=not uncertain)
-            matches.append(Match(track_id, uncertain))
+            # A tied arrival vetoes identity evidence only. Keep the anonymous
+            # association and motion state identical for paired replays.
+            matches.append(Match(track_id, uncertain or index in held))
         if observations and self.guard_merges:
             # An overlap on entry can precede a collapsed pair even when
             # neither track has a clean history. Ignore near-duplicate boxes

@@ -46,8 +46,8 @@ def verify(report, days):
     return rows
 
 
-def replay(rows, threshold=.4, method="motion"):
-    tracker = Tracker(method)
+def replay(rows, threshold=.4, method="motion", *, arrival_margin=0.):
+    tracker = Tracker(method,arrival_margin=arrival_margin)
     counts = Counter()
     visits = Counter()
     events = []
@@ -60,7 +60,12 @@ def replay(rows, threshold=.4, method="motion"):
         matches = tracker.step("private",tick,[Detection(tuple(p["box"]),composite=p["warned"])
                                                for p in selected])
         if threshold==.4 and method=="motion":
-            if row["tracks"]!=[dict(id=m.track,blocked=m.obstructed) for m in matches]:
+            if arrival_margin:
+                if ([item["id"] for item in row["tracks"]] != [m.track for m in matches]
+                        or any(item["blocked"] and not m.obstructed
+                               for item,m in zip(row["tracks"],matches,strict=True))):
+                    raise ValueError("Changed anonymous assignment or removed hold")
+            elif row["tracks"]!=[dict(id=m.track,blocked=m.obstructed) for m in matches]:
                 raise ValueError("Recorded assignment did not replay")
         ids = {m.track for m in matches}
         visits.update(ids)
