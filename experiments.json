@@ -8897,5 +8897,17 @@
     "result": "Combined job hit the guard deadline after two heat pauses. Separate checks passed. CUDA produced 30 verified frames and one left-motion event at 500 ms. Total 65.407 seconds, 94 MiB service peak.",
     "decision": "Hardware review verified on synthetic footage. Keep both safeguards. No production setting change.",
     "next": "Check real motion and overlap when an eligible training clip becomes available."
+  },
+  {
+    "id": "m6-worker-timing-20261220",
+    "timestamp": "2026-12-20T22:25:30.323Z",
+    "revision": "6c340b0 / 97461fa",
+    "title": "Timing losses and agreement on the private worker",
+    "status": "Measured simulation",
+    "recipe": "Run private_replay.py with --rule ridge, then add --preload. Compare against --recorded --preload with the default agreement rule.",
+    "input": "Same 18 training JPEGs and recorded boxes. No live detector pass.",
+    "result": "Five gaps and 2 Newton calls after crop optimization. Two gaps and 8 calls after staging. The longer gap included 4905 ms inside the guard. At recorded timestamps agreement retained 6/11 previous names. All 630 tests passed.",
+    "decision": "Keep the heat guard and reset evidence after long gaps. Wall timing remains unsuitable for sustained labels.",
+    "next": "Check recovery across additional independently annotated encounters."
   }
 ]
