@@ -8465,5 +8465,17 @@
     "result": "650 ms allowed 40/48 rival placements at normal speed with losses. Optional motion limit produced zero rivals in 18 settings but 75/74 outside-width draws at double speed with delay and central outage. 486 tests passed.",
     "decision": "Keep options off by default. Motion limits cut useful draw time and do not validate actual video alignment.",
     "next": "Test separate deadlines for each track and measure placement during fast movement."
+  },
+  {
+    "id": "m5-independent-expiry-20261220",
+    "timestamp": "2026-12-20T19:07:05Z",
+    "revision": "8c58b7e",
+    "title": "Mixed-speed overlay deadlines and camera cuts",
+    "status": "simulated",
+    "recipe": "Run browser_zones.py --mixed-gaps and --websocket separately. See M5.md for the first stopped run and the comparative checks.",
+    "input": "108 synthetic settings in Firefox with separate speed, proximity and delay conditions. No live output.",
+    "result": "Whole snapshot, independent 300 ms and independent 200 ms yielded 6, 24 and 0 unsupported draws respectively. Strict expiry lost 4338 of 21576 draws versus 300 ms. Nine focused tests passed. Stall clear 616 ms.",
+    "decision": "Keep policies opt-in for private measurement. Stationary tracks can persist across cuts until the new epoch arrives.",
+    "next": "Check synchronized cut signals and private timing. Preserve production settings."
   }
 ]
