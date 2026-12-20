@@ -308,6 +308,7 @@ def main():
     parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
+    parser.add_argument("--gaps",action="store_true",help="Measure pointer drift and stale draws through lost packets")
     parser.add_argument("--display-audit",action="store_true",help="Score synthetic tag draws in Firefox")
     parser.add_argument("--geometry", type=Path, default=ROOT/"overlay_geometry.example.json")
     args = parser.parse_args()
@@ -323,13 +324,22 @@ def main():
         renderer = (ROOT/"overlay_static/overlay.js").read_text()
         page.write_text('<!doctype html><meta charset="utf-8"><canvas></canvas><script>' +
                         renderer + HARNESS + MOTION + (ROOT/"tests/score_replay.js").read_text() +
-                        (ROOT/"tests/display_replay.js").read_text() + '</script>')
+                        (ROOT/"tests/motion_gaps.js").read_text() + (ROOT/"tests/display_replay.js").read_text() + '</script>')
         wait_for(lambda: request(driver+"/status"), "Firefox unavailable")
         caps = {"browserName":"firefox","moz:firefoxOptions":{"args":["-headless"]}}
         session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
             request(base+"/url","POST",{"url":page.as_uri()})
+            if args.gaps:
+                from display_audit import fixture
+                from motion_gaps import measure
+                def trial(params):
+                    return request(base+"/execute/sync","POST",dict(
+                        args=params,script="return window.motionGaps(...arguments)"))["value"]
+                for row in measure(fixture()["encounters"],trial):
+                    print(json.dumps(row),flush=True)
+                return
             if args.display_audit:
                 from display_audit import evaluate,fixture
                 data = fixture()
