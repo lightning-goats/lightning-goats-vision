@@ -30,3 +30,40 @@ class WorkerRecoveryTests(TestCase):
         rows[CUT-1]["names"]=[]
         with self.assertRaises(ValueError):
             evaluate(rows)
+
+    def test_moving_patch_outside_frozen_box(self):
+        image=Image.new("RGB",(960,540),"gray")
+        prior=[SimpleNamespace(box=(60,230,240,420))]
+        p,_=alter("motion",CUT,image,[],image,prior)
+        q,_=alter("motion",CUT+1,image,[],image,prior)
+        self.assertEqual(p.getpixel((100,290)),q.getpixel((100,290)))
+        self.assertNotEqual(p.getpixel((780,290)),q.getpixel((780,290)))
+
+    def test_repeated_descriptor_cannot_vote_or_remove_duplicate_veto(self):
+        from identity import Observation
+        from private_identity import FreshGate
+        from tracking import Match
+        gate=FreshGate(["Nova","Cosmo"],(960,540))
+        def update(i,frozen,rival):
+            tracks=[Match(1,False),Match(2,False)]
+            gate.observe(tracks,[frozen,i])
+            return gate.update("test",i,[Observation(1,{"Nova":1},box=(40,20,140,80)),
+                                         Observation(2,{rival:1},box=(350,250,420,310))])
+        for i in range(3):
+            result=update(i,i,"Cosmo")
+        self.assertEqual(result,{1:"Nova",2:"Cosmo"})
+        self.assertEqual(update(3,2,"Cosmo"),{2:"Cosmo"})
+        for i in range(4,9):
+            self.assertEqual(update(i,2,"Nova"),{})
+        for i in range(9,12):
+            result=update(i,i,"Cosmo")
+        self.assertEqual(result,{1:"Nova",2:"Cosmo"})
+        self.assertTrue(all(len(history)==3 for history in gate.recent.values()))
+        gate.observe([],[])
+        self.assertEqual(gate.recent,{})
+
+    def test_never_cleared_is_not_instant_recovery(self):
+        rows=[dict(ms=i*200,names=["Cosmo"],reason=None) for i in range(18)]
+        result=evaluate(rows)
+        self.assertEqual(result["stale"],3)
+        self.assertIsNone(result["return_ms"])

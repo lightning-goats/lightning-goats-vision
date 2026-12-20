@@ -1,4 +1,5 @@
 """Isolated tracker-to-mailbox simulation. No camera, overlay server or public route."""
+from hashlib import sha256
 import math
 import time
 
@@ -26,24 +27,49 @@ def vector(crop):
     return coat_features(rgb)["combined"]
 
 
-def classify_frame(classify,image,boxes,rule):
+def classify_frame(classify,image,boxes,rule,*,fresh=False):
     import numpy as np
     if not boxes:
-        return []
+        return [],[]
     if len(boxes)>MAX_ANIMALS:
         raise ValueError("Over capacity")
     geometry=[dict(frame_size=image.size,box=b,crop_box=padded_box(b,image.size,.06),
                    session="replay",captured_utc=0) for b in boxes]
     marks=flags(geometry)
     vectors=np.stack([vector(image.crop(r["crop_box"])) for r in geometry])
-    return [p[rule][0] if p[rule] else None for p in classify(vectors,marks)]
+    votes=[p[rule][0] if p[rule] else None for p in classify(vectors,marks)]
+    return votes,[sha256(v.tobytes()).digest() for v in vectors] if fresh else []
+
+
+class FreshGate(EdgeGate):
+    """Repeated evidence can veto a duplicate name but cannot earn votes."""
+    def __init__(self,names,size):
+        super().__init__(names,size)
+        self.recent={}
+        self.repeated=set()
+
+    def observe(self,matches,keys):
+        prior=self.recent
+        self.recent={}
+        self.repeated=set()
+        for match,key in zip(matches,keys,strict=True):
+            old=() if match.new_track else prior.get(match.track,())
+            if key in old:
+                self.repeated.add(match.track)
+            self.recent[match.track]=(*old[-2:],key)
+
+    def candidate(self,observation,*,claim=False):
+        if not claim and observation.track in self.repeated:
+            return None
+        return super().candidate(observation,claim=claim)
 
 
 class PrivateConsumer(Consumer):
     """Run a prepared classifier in the tracking worker on replay input only."""
-    def __init__(self,feed,classify,*,rule="agreement",clock=time,near_freeze=False):
+    def __init__(self,feed,classify,*,rule="agreement",clock=time,near_freeze=False,fresh=False):
         if rule not in ("agreement","ridge","daily"):
             raise ValueError("Unsupported rule")
+        self.fresh=fresh
         self.rule=rule
         self.classify=classify
         self.clock=clock
@@ -70,10 +96,12 @@ class PrivateConsumer(Consumer):
             self.invalidate()
             return
         if self.names is None:
-            self.names=EdgeGate(NAMES,size)
+            self.names=(FreshGate if self.fresh else EdgeGate)(NAMES,size)
         gate=self.names
         boxes=[item.box for item in items]
-        votes=classify_frame(self.classify,image,boxes,self.rule)
+        votes,keys=classify_frame(self.classify,image,boxes,self.rule,fresh=self.fresh)
+        if self.fresh:
+            gate.observe(matches,keys)
         observed=[Observation.from_match(m,{v:1.} if v else {},b)
                   for m,v,b in zip(matches,votes,boxes,strict=True)]
         shown=gate.update(epoch,self.tick,observed)

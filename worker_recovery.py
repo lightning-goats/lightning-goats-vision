@@ -26,11 +26,29 @@ def alter(mode,i,image,boxes,frozen,prior):
         picture=frozen.copy()
         picture.paste("white",(0,0,24*(i-CUT+1),30))
         return picture,prior
-    if mode=="region":
+    if mode in ("region","motion","reencoded"):
         picture=image.copy()
         for item in prior:
             rect=padded_box(item.box,picture.size,.06)
             picture.paste(frozen.crop(rect),rect)
+        if mode!="region":
+            # Alternate a white and black patch away from the previous targets.
+            w,h=picture.size
+            for x in (w//12, 4*w//5):
+                patch=(x,h//2,x+w//10,h//2+h//8)
+                if all(patch[2]<=r[0] or patch[0]>=r[2] or patch[3]<=r[1] or patch[1]>=r[3]
+                       for r in (padded_box(item.box,picture.size,.06) for item in prior)):
+                    break
+            else:
+                raise ValueError("No safe patch location")
+            picture.paste("white" if i%2 else "black",patch)
+        if mode=="reencoded":
+            from io import BytesIO
+            from PIL import Image
+            raw=BytesIO()
+            picture.save(raw,format="JPEG",quality=(72,85,93)[i%3])
+            with Image.open(raw) as decoded:
+                picture=decoded.convert("RGB")
         return picture,prior
     raise ValueError("Unknown interruption")
 
@@ -50,14 +68,16 @@ def evaluate(rows):
                 return_ms=rows[recovery]["ms"]-rows[RESUME]["ms"] if recovery is not None else None)
 
 
-def run(store,path,check,rule,strict):
+def run(store,path,check,rule,strict,movement=False):
     start=time.monotonic()
     key,samples,size,classify,model,source,verify=registered(store,path,check)
     if len(samples)<RESUME+3:
         raise ValueError("Incomplete recording")
     clock=RecordedClock()
-    workers={mode:PrivateConsumer(Feed(),classify,rule=rule,clock=clock,near_freeze=strict)
-             for mode in ("control","repeat","clock","region")}
+    modes=(("control","motion","reencoded","fresh-control","fresh-motion","fresh-reencoded")
+           if movement else ("control","repeat","clock","region"))
+    workers={mode:PrivateConsumer(Feed(),classify,rule=rule,clock=clock,near_freeze=strict,
+                                  fresh=mode.startswith("fresh-")) for mode in modes}
     histories={k:[] for k in workers}
     frozen=prior=None
     try:
@@ -69,7 +89,7 @@ def run(store,path,check,rule,strict):
             if i==CUT-1:
                 frozen,prior=image,boxes
             for mode,w in workers.items():
-                picture,items=alter(mode,i,image,boxes,frozen,prior)
+                picture,items=alter(mode.removeprefix("fresh-"),i,image,boxes,frozen,prior)
                 now=clock.monotonic()
                 w.checked=now
                 w.feed.accept(SimpleNamespace(to_image=lambda p=picture:p),now,now)
@@ -82,13 +102,16 @@ def run(store,path,check,rule,strict):
                 if reason and (packet["tracks"] or w.epoch==old or packet["seq"]!=0):
                     raise ValueError("Interruption retained evidence")
                 histories[mode].append(dict(ms=clock.ms,reason=reason,
+                    repeated=len(getattr(w.names,"repeated",())),
                     names=sorted(t["name"] for t in packet["tracks"])))
     finally:
         for w in workers.values():
             w.invalidate()
     verify()
     metrics={k:evaluate(v) for k,v in histories.items()}
-    metrics["control"].pop("stale")
+    for k in metrics:
+        if k.endswith("control"):
+            metrics[k].pop("stale")
     report=dict(source=source,model=model,rule=rule,strict=strict,metrics=metrics,frames=histories,
                 timestamp=datetime.now(UTC).isoformat(),elapsed_s=time.monotonic()-start,
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
@@ -103,7 +126,8 @@ if __name__=="__main__":
     parser.add_argument("path",type=Path)
     parser.add_argument("--rule",choices=("ridge","agreement"),default="agreement")
     parser.add_argument("--strict",action="store_true")
+    parser.add_argument("--movement",action="store_true")
     args=parser.parse_args()
     with diagnostic(True) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.path,check,args.rule,args.strict)
+        run(Store(ROOT/config["database"],config),args.path,check,args.rule,args.strict,args.movement)
