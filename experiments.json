@@ -8957,5 +8957,17 @@
     "result": "25 tests passed. Dell Firefox loaded the pending request and displayed delays, stale status, missing closure, a frame link, expired media and reconnect. OBS sampled 30 fps and zero losses over 62 seconds.",
     "decision": "Keep phase receipts and one current report. Show the review link only when first-frame metadata is available.",
     "next": "Check the real capture outcome and independent frame annotations before any tracking comparison."
+  },
+  {
+    "id": "m4-motion-visibility-20261220",
+    "timestamp": "2026-12-20T22:57:40.152Z",
+    "revision": "0d1d8d7",
+    "title": "Motion and visibility in clip review",
+    "status": "Synthetic checks passed",
+    "recipe": "Score per-goat conditions against frozen training predictions. Verify review controls with browser_clips.py.",
+    "input": "Synthetic 12-frame session and read-only Dell browser layout check on the existing 18-frame training recording.",
+    "result": "27 tests passed. Four clear stationary observations included one correct, one wrong, one missed and one withheld. Firefox verified context, saving, navigation and conflicts. LAN page fit 1280 and 500 px. OBS sampled 30 fps and zero losses in 62.4 seconds.",
+    "decision": "Keep uncertain motion and visibility separate. Do not attribute suppression to a freeze check without paired replay.",
+    "next": "Obtain independent frame annotations and compare on clear stationary and moving goats."
   }
 ]
