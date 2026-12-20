@@ -8153,5 +8153,17 @@
     "result": "Brightness changes ≥ 0.15 coincided with 20 errors in 41 paired comparisons. Applying the brightness rule to the winner lost 2 correct without reducing 8 wrong. Cost ≤ 0.60 plus margin kept 19 correct and 2 wrong, with 20 false continuations when the target disappeared.",
     "decision": "No promotion. Use independent evidence after loss.",
     "next": "Compare wrong associations with the identity gate on reviewed examples."
+  },
+  {
+    "id": "m4-missing-identity-20261220",
+    "timestamp": "2026-12-20T16:53:57Z",
+    "revision": "4293c7d / 0b51362 / 07c4e0d",
+    "title": "Which name survives a missed detection?",
+    "status": "Private training and validation replays",
+    "recipe": "arrival_identity.py, missing_validation.py and missing_examples.py under fit limits",
+    "input": "Training continuations on a49abf5c, then separate validation on all December 17 proposals.",
+    "result": "Ridge plus appearance kept 52/190 correct and called Cosmo Nova in three removal trials. On validation, removing Nova exposed two mistaken Newton calls with ridge. Retrieval avoided those errors but reached 13/33. All 409 tests passed.",
+    "decision": "Keep original tracking and no public names.",
+    "next": "Evaluate rejection of unreliable Nova claims in training."
   }
 ]
