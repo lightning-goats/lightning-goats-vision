@@ -34,3 +34,22 @@ class TrainingViewsTest(unittest.TestCase):
         self.rows[1]["split"] = "holdout"
         with self.assertRaises(ValueError):
             self.result()
+
+    def test_marked_pose_coverage(self):
+        self.tags["2"]="LUS"
+        heads = {"0":None,"1":None,"2":[1,2,3,4],"3":None}
+        def result():
+            return {x["id"]:x for x in summarize(self.rows,self.tags,["Rowan"]*4,[],heads=heads)["items"]}
+        items=result()
+        self.assertEqual(items["0"]["pose_days"],1)
+        self.assertEqual(items["0"]["other_days"],0)
+        self.assertEqual(items["2"]["pose_days"],0)
+        self.assertTrue(items["2"]["marked"])
+        self.assertEqual(items["0"]["call"],"Rowan")
+        self.tags["0"]=self.tags["2"]="XUS"
+        self.assertIsNone(result()["0"]["pose_days"])
+        self.tags["0"]="LQS"
+        self.assertIsNone(result()["0"]["pose_days"])
+        heads["extra"]=None
+        with self.assertRaises(ValueError):
+            result()

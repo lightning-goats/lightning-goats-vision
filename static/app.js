@@ -1372,7 +1372,7 @@ function showEarRegions(results,cases) {
   render();
 }
 
-function showTrainingViews({items,fields,stats}) {
+function showTrainingViews({items,fields,stats,heads}) {
   const options = append("experiment","div","");
   options.className = "guide-filters";
   function chooser(title,values) {
@@ -1387,7 +1387,8 @@ function showTrainingViews({items,fields,stats}) {
     return select;
   }
   const filters = ["Head direction","Posture","Visibility"].map((title,i)=>chooser(title,fields[i]));
-  const focus = chooser("Focus",{rare:"No matching day",wrong:"Wrong prediction",held:"Withheld"});
+  const focus = chooser("Focus",heads ? {missing:"No matching pose",unclear:"Pose unclear",
+    lighting:"Pose only",exact:"Pose and visibility",marked:"Marked head",wrong:"Wrong prediction",held:"Withheld"} : {rare:"No matching day",wrong:"Wrong prediction",held:"Withheld"});
   const repeats = document.createElement("input");
   repeats.type = "checkbox";
   repeats.onchange = render;
@@ -1410,6 +1411,11 @@ function showTrainingViews({items,fields,stats}) {
       const matches = items.filter(x=>x.name===name &&
         filters.every((f,i)=>!f.value || x.tag[i]===f.value) &&
         (!focus.value || (focus.value==="rare" && !x.other_days) ||
+         (focus.value==="missing" && x.pose_days===0) ||
+         (focus.value==="unclear" && x.pose_days===null) ||
+         (focus.value==="lighting" && x.pose_days>0 && !x.other_days) ||
+         (focus.value==="exact" && x.other_days>0) ||
+         (focus.value==="marked" && x.marked) ||
          (focus.value==="wrong" && x.call && x.call!==x.name) ||
          (focus.value==="held" && !x.call)));
       for (const x of matches) {
@@ -1427,6 +1433,11 @@ function showTrainingViews({items,fields,stats}) {
         if (x.call && x.call!==name) call.className = "guide-error";
         link.append(img,tags,document.createElement("br"),call,document.createElement("br"),
           x.day+" · "+x.other_days+" matching days");
+        if (heads) {
+          link.lastChild.textContent = x.day+" · "+(x.marked?"Marked head":"No head mark");
+          link.append(document.createElement("br"),x.pose_days===null?"Pose unclear":
+            x.pose_days+" days with same pose · "+x.other_days+" with same visibility too");
+        }
         strip.append(link);
       }
       total += strip.children.length;
@@ -1436,7 +1447,9 @@ function showTrainingViews({items,fields,stats}) {
       column.append(heading,strip);
       grid.append(column);
     }
-    note.textContent = total+" photos shown. Matching days count other training dates with the same three tags. Select a photo for the original crop.";
+    note.textContent = total+" photos shown. "+(heads ?
+      "Pose matches require a marked head on another training date with the same direction and posture." :
+      "Matching days count other training dates with the same three tags.")+" Select a photo for the original crop.";
   }
   render();
 }

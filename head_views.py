@@ -54,7 +54,7 @@ def publish(folder,store,check):
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip(),
                   timestamp=datetime.now(UTC).isoformat(),recipe="head_views.py with local head-views and ear-visibility",
                   input="Reviewed identities with provisional pose and visibility tags. Predictions use the whole crop and automatically located head.",
-                  result=f"{len(matched)} of {len(cohort)} queries have a marked reference in the same pose on another day. {unclear} poses were unclear. {len(wrong)} of those still received wrong names.",
+                  result=f"{len(matched)} of {len(cohort)} queries have a marked reference in the same pose on another day. {unclear} poses were unclear. {len(wrong)} errors occurred despite a matching pose.",
                   decision="Use the guide to find missing views. A shared pose does not guarantee a correct match.",
                   next="Include similar photos for a complete count. Check unknown head directions separately.",
                   training_views=report|dict(heads=True))
