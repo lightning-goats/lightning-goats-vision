@@ -61,6 +61,9 @@ class Consumer:
             raise StopTrial("Stale broadcast telemetry")
         return now
 
+    def on_tracks(self, stamp, policy, image, items, matches):
+        """Optional synchronous replay hook. The anonymous reader emits no identities."""
+
     def process(self, detector):
         self.check()
         policy = self.policy
@@ -130,6 +133,8 @@ class Consumer:
         self.records.append(record)
         if not interruption and age < .65:
             self.last_result = (stamp, record, policy.generation)
+            if self.tracker is not None:
+                self.on_tracks(stamp, policy, image, items, tracks)
         if age >= .65:
             self.invalidate()
             self.interval = min(2., self.interval*2)
