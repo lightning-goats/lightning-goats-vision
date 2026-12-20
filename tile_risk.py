@@ -40,6 +40,29 @@ def impact(targets,before,after):
     return totals
 
 
+def operator_geometry(db):
+    records=[]
+    peaks=[]
+    for key,raw in db.execute("""SELECT session,record FROM scene_reviews r
+            JOIN dataset_roles d ON d.kind='session' AND d.identifier=r.session AND d.split='train'
+            WHERE revision=(SELECT MAX(revision) FROM scene_reviews WHERE session=r.session)
+            ORDER BY session"""):
+        record=json.loads(raw)
+        if (record["source"]!=key or record.get("frame_size")!=list(SIZE) or
+                record.get("kind")!="operator scene review" or
+                record["state"]!=("complete" if record["targets"] else "empty")):
+            continue
+        day=datetime.fromisoformat(record["received"]).astimezone(ZoneInfo("America/Denver")).date().isoformat()
+        if not db.execute("SELECT 1 FROM dataset_roles WHERE kind='day' AND identifier=? AND split='train'",
+                          (day,)).fetchone():
+            continue
+        records.append(record)
+        peaks.extend(risk(t) for t in record["targets"])
+    return dict(source=digest(records),frames=len(records),targets=len(peaks),
+                peak=max(peaks,default=0),at_risk=sum(v>=.5 for v in peaks),
+                assisted=sum(bool(r.get("assisted")) for r in records))
+
+
 def audit(db,drafts):
     roles=assignments(db)
     clips=[]
@@ -93,7 +116,7 @@ def audit(db,drafts):
             scores[scope].update(changed=int(kept!=new),assisted=int(record.get("assisted",False)))
     for scope,vals in peaks.items():
         scores[scope].update(peak=max(vals,default=0),at_risk=sum(v>=.5 for v in vals))
-    return dict(source=digest(sources),stats=stats,changes=changes,scenes=scores,
+    return dict(operator_geometry=operator_geometry(db),source=digest(sources),stats=stats,changes=changes,scenes=scores,
                 named=len(named),at_risk=sum(c["peak"]>=.5 for c in named),
                 closest=sorted(named,key=lambda x:-x["peak"])[:8])
 
@@ -110,7 +133,7 @@ def main():
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip())
     key=digest(result)
     save(path.parent/("tile-risk-"+key[:16]+".json"),result|dict(checksum=key))
-    print(key[:16],dict(result["stats"]),dict(result["scenes"]))
+    print(key[:16],result["operator_geometry"],dict(result["scenes"]))
     print(result["named"],result["at_risk"],[c["peak"] for c in result["closest"]])
     print([(c["day"],[x["name"] for x in c["links"]]) for c in result["changes"]])
 
