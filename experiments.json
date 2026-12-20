@@ -8945,5 +8945,17 @@
     "result": "36 focused tests passed. Real service stopped before accessing the camera on the holdout date. Timer active and enabled for 08:00 December 21. No capture or review claimed.",
     "decision": "Require a recent successful snapshot, healthy OBS, thermal and storage checks. Preserve control generation, existing timers, 64 MiB pool and seven-day clip expiry. Separate CUDA preparation.",
     "next": "Check the local journal and dashboard for recording and review outcomes. No automatic second camera attempt."
+  },
+  {
+    "id": "m4-request-status-20261220",
+    "timestamp": "2026-12-20T22:55:19.475Z",
+    "revision": "7bce018",
+    "title": "Training request status and review access",
+    "status": "Simulation passed",
+    "recipe": "Run focused clip tests and browser_request.py against the dated request on the private dashboard.",
+    "input": "Pending December 21 request and simulated browser responses. No camera access.",
+    "result": "25 tests passed. Dell Firefox loaded the pending request and displayed delays, stale status, missing closure, a frame link, expired media and reconnect. OBS sampled 30 fps and zero losses over 62 seconds.",
+    "decision": "Keep phase receipts and one current report. Show the review link only when first-frame metadata is available.",
+    "next": "Check the real capture outcome and independent frame annotations before any tracking comparison."
   }
 ]
