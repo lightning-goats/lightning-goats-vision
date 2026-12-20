@@ -133,6 +133,8 @@ for the reported object class. Only manual labels count toward each
 goat's dataset. Coverage gaps reflect missing condition tags.
 Use [Camera stills](CAMERA.md#review-while-the-broadcaster-is-running)
 to draw a crop on a saved frame even when automatic detection is paused.
+Open [Training clips](M4.md#review-a-training-clip-on-the-laptop)
+at `/clips` to annotate individual frames for tracking evaluation.
 The manifest includes sample IDs,
 provenance and label revisions. Synthetic crops are ineligible for
 training. The sample ID also identifies the image in the database.

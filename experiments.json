@@ -8333,5 +8333,17 @@
     "result": "180 decodable frames with no audio. Simulated network loss prevented saving. Reserved calendar date refused before connecting. All 454 tests passed.",
     "decision": "One shot only, 12 MiB per clip and 64 MiB total with seven-day cleanup. No new camera timer.",
     "next": "Verify the actual camera format on a training date and label a continuous encounter."
+  },
+  {
+    "id": "m4-review-clips-20261220",
+    "timestamp": "2026-12-20T18:10:42Z",
+    "revision": "99f7768",
+    "title": "Frame-by-frame training review",
+    "status": "Live private dashboard, offline footage",
+    "recipe": "prepare_clip.py under guarded limits, browser_clips.py on temporary data and LAN read-only check.",
+    "input": "One approved training video, 18 frames at 5 Hz. A separate synthetic fixture received test edits.",
+    "result": "458 tests passed. Dell Firefox confirmed source-pixel coordinates, saved revision, stale conflict and reload. First and last LAN previews served after restart.",
+    "decision": "Keep tracking annotations separate from model input. No changes to OBS or live camera settings.",
+    "next": "Verify development laptop review and score direct annotations."
   }
 ]
