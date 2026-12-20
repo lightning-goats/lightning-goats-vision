@@ -2055,6 +2055,7 @@ async function showExperiment() {
     if (run.paired_coat) showPairedCoat(run.paired_coat);
     if (run.loss_panels) showLossTiming(run.loss_panels);
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
+    if (run.motion_controls) showMotionControls(run.motion_controls);
     if (run.worker_recovery) showWorkerRecovery(run.worker_recovery);
     if (run.paired_fit) showPairedFit(run.paired_fit);
     if (run.stripe_panels) showStripes(run.stripe_panels);
@@ -2882,5 +2883,52 @@ function showWorkerRecovery(data) {
   }
   pick.onchange=draw;
   if ([...pick.options].some(o=>o.value==="clock")) pick.value="clock";
+  draw();
+}
+
+function showMotionControls(data) {
+  const target=append("experiment","select","");
+  target.setAttribute("aria-label","Subject that stops");
+  for (const name of Object.keys(data.targets)) target.add(new Option(name,name));
+  const view=append("experiment","div","");
+  view.id="paired-motion";
+  view.setAttribute("aria-live","polite");
+  function draw() {
+    view.replaceChildren();
+    const name=target.value, group=data.targets[name];
+    const note=document.createElement("p");
+    note.textContent=name+" pauses after 0.60 s. "+group.other+" moves 6 px per step throughout. Each cell lists "+name+" first and "+group.other+" second.";
+    view.append(note);
+    const table=document.createElement("table");
+    table.className="motion-table";
+    const head=table.createTHead().insertRow();
+    for (const text of ["Time (s)",name+" step","Global","Global + local"]) {
+      const th=document.createElement("th");
+      th.scope="col";
+      th.textContent=text;
+      head.append(th);
+    }
+    const body=table.createTBody();
+    data.steps.forEach((step,i)=>{
+      const row=body.insertRow();
+      row.insertCell().textContent=(i*.2).toFixed(2);
+      row.insertCell().textContent=i===0?"Start":step?step+" px":"Still";
+      for (const mode of ["global","local"]) {
+        const pair=group.calls[mode][i], cell=row.insertCell();
+        cell.textContent=pair.map(v=>({correct:"Correct",clear:"Hidden",wrong:"Wrong"})[v]).join(" / ");
+        if (pair.includes("wrong") || (i>=2 && pair.includes("clear"))) cell.className="missing";
+      }
+    });
+    view.append(table);
+    const heading=document.createElement("h4");
+    heading.textContent="Separate check across "+data.crops[name].total+" reviewed "+name+" crops";
+    view.append(heading);
+    const note2=document.createElement("p");
+    const h=data.crops[name].held;
+    note2.textContent="The local check treated "+h[1]+" as frozen after a one-pixel shift and "+h[4]+
+      " after a four-pixel shift. With no motion and JPEG quality 72, it correctly held "+h.jpeg72+".";
+    view.append(note2);
+  }
+  target.onchange=draw;
   draw();
 }

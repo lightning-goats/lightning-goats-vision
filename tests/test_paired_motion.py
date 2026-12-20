@@ -41,3 +41,19 @@ class PairTests(TestCase):
         self.assertTrue(all(r["local"][1]=="Newton" for r in rows[2:]))
         self.assertTrue(all(r["local"][0] is None for r in rows[4:8]))
         self.assertEqual(rows[-1]["local"],["Nova","Newton"])
+
+    def test_accounting_checks_names_and_folds(self):
+        from motion_review import paired,NAMES
+        def report(n,other):
+            rows=[dict(step=step,local=[None,other],**{"global":[n,other]}) for step in STEPS]
+            return dict(day="train",source="s",model="m",names=[n,other],frames=rows,ids=[n,other])
+        data=[report(n,NAMES[i-1]) for i,n in enumerate(NAMES)]
+        rows=paired(data)["targets"][NAMES[0]]["calls"]
+        self.assertEqual(rows["local"][2],["clear","correct"])
+        with self.assertRaises(ValueError):
+            paired(data[:-1])
+        with self.assertRaises(ValueError):
+            paired(data+[data[0]])
+        data[0]["model"]="changed"
+        with self.assertRaises(ValueError):
+            paired(data)
