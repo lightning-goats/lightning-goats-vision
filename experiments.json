@@ -8525,5 +8525,17 @@
     "result": "Original retained 30 stale decisions. Two grids retained zero and matched all 16 eligible names on each control. With 80 ms delay and two losses Firefox retained 14, 3 and 0 stale draws at 650, 300 and 200 ms. Valid draws fell from 48 to 27 at 200 ms. Full suite passed 500 tests. Nine focused checks passed after the thin-motion refinement.",
     "decision": "Keep off by default. Thresholds tuned on one clip. Simulated canvas time excludes real OBS delay.",
     "next": "Check event-driven clearing alongside normal delivery and independent expiry."
+  },
+  {
+    "id": "m5-feed-mailbox-20261220",
+    "timestamp": "2026-12-20T19:33:15.738Z",
+    "revision": "cfab1f6",
+    "title": "Reject delayed identities across camera interruptions and wake overlay clients",
+    "status": "Measured",
+    "recipe": "python3 browser_zones.py --feed in an isolated 40% CPU scope. Compare periodic reads and notification at three offsets. Inject delayed work and recover with a new epoch.",
+    "input": "Synthetic repeated images and scripted names. Private consumer, loopback WebSocket and headless Firefox at 1920 × 1080.",
+    "result": "From pair injection to marker-only draw, sampling took 63, 61 and 17 ms. Notification took 21, 9 and 16 ms. Six old results rejected, six clean recoveries. All 507 tests passed. Rolling 63 s OBS window had zero losses.",
+    "decision": "Keep the notification path available for private integration. No real producer attached. Camera sampling interval and actual OBS timing remain unmeasured.",
+    "next": "Replay registered identity decisions at source cadence with interruptions."
   }
 ]
