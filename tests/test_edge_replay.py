@@ -51,3 +51,19 @@ class BorderTests(unittest.TestCase):
         for i in range(4,8):
             self.assertFalse(gate.update(1,i,[b]))
         self.assertEqual(gate.update(1,8,[b]),{1:"Cosmo"})
+
+    def test_panel_rejects_released_vote_and_mixed_scope(self):
+        from edge_review import panel
+        from recognition import digest
+        meta=dict(frame_size=[1280,720],box=[2,50,85,100])
+        r=dict(id=1,canonical=1,session=1,split="train",label="Cosmo",meta=meta)
+        train=dict(rows=[r])
+        val=dict(rows=[dict(r,id=2,canonical=2,split="validation")])
+        report=dict(source=digest([train,val]),ticks=25,step_ms=200,video={},
+                    results={k:compare(v["rows"],["Nova"],k,lambda:None)
+                             for k,v in (("train",train),("validation",val))})
+        result=panel(report,train,val)
+        self.assertEqual(result["scores"]["train"][0]["wrong_ms"],4600)
+        report["results"]["validation"]["cases"][0]["ticks"][1]=[0]
+        with self.assertRaises(ValueError):
+            panel(report,train,val)

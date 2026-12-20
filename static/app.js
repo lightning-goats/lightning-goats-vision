@@ -1359,9 +1359,9 @@ function showLocatorComparison(rows,cases) {
   render();
 }
 
-function headImage(strip,id,label,manual,automatic) {
+function headImage(strip,id,label,manual,automatic,contextBox=null) {
   const link = document.createElement("a");
-  link.href = "/api/crops/"+encodeURIComponent(id)+"/image";
+  link.href = "/api/crops/"+encodeURIComponent(id)+(contextBox?"/context":"/image");
   const frame = document.createElement("div");
   const img = document.createElement("img");
   img.alt = label;
@@ -1369,10 +1369,12 @@ function headImage(strip,id,label,manual,automatic) {
     for (const [type,coords] of [["manual",manual],["automatic",automatic]]) {
       if (!coords) continue;
       const [x,y,r,b]=coords;
+      const [left,top,right,bottom]=contextBox||[0,0,img.naturalWidth,img.naturalHeight];
+      const w=right-left,h=bottom-top;
       const box = document.createElement("span");
       box.className = type;
-      Object.assign(box.style,{left:100*x/img.naturalWidth+"%",top:100*y/img.naturalHeight+"%",
-        width:100*(r-x)/img.naturalWidth+"%",height:100*(b-y)/img.naturalHeight+"%"});
+      Object.assign(box.style,{left:100*(x-left)/w+"%",top:100*(y-top)/h+"%",
+        width:100*(r-x)/w+"%",height:100*(b-y)/h+"%"});
       frame.append(box);
     }
   };
@@ -2041,6 +2043,7 @@ async function showExperiment() {
     if (run.vertical_cases) showVerticalCases(run.vertical_cases);
     if (run.middle_cases) showMiddleCases(run.middle_cases);
     if (run.lighting_cases) showLightingCases(run.lighting_cases);
+    if (run.edge_panel) showEdgeReplay(run.edge_panel);
     if (run.detector_names) showDetectorNames(run.detector_names);
     if (run.projected_panels) showProjectedPanels(run.projected_panels);
     if (run.projection_cases) showProjectionCases(run.projection_cases);
@@ -2636,5 +2639,27 @@ function showProjectedPanels(panels) {
       link.append(img,img.alt,document.createElement("br"),r.methods.map(k=>rules[k]).join(", "));
       strip.append(link);
     }
+  }
+}
+
+function showEdgeReplay(panel) {
+  for (const [split,title] of [["train","Training stills"],["validation","Validation stills"]]) {
+    const [a,b]=panel.scores[split];
+    append("experiment","h4",title+" · "+a.targets+" detected targets");
+    append("experiment","p","Correct "+a.correct+" → "+b.correct+" · Wrong "+a.wrong+" → "+b.wrong+
+      " · Total simulated wrong name time "+(a.wrong_ms/1000).toFixed(1)+" → "+(b.wrong_ms/1000).toFixed(1)+" s");
+  }
+  const v=panel.video;
+  append("experiment","h4","Recorded clip · "+v.frames+" samples");
+  append("experiment","p","Samples with a visible name "+v.shown[0].length+" → "+v.shown[1].length+
+    (v.identical?". All recorded decisions matched.":". Decisions changed.")+" Independent annotations are pending.");
+  for (const c of panel.changed) {
+    append("experiment","h4",c.actual+" · "+(c.actual===c.vote?"Correct name withheld":"Wrong name withheld"));
+    const strip=append("experiment","div","");
+    strip.className="ear-pair";
+    headImage(strip,c.id,"Reviewed crop · "+c.actual,null,null);
+    if (c.context) headImage(strip,c.id,"Surrounding view",c.box,null,c.context);
+    append("experiment","p","Simulated time showing "+c.vote+" · "+
+      c.ticks.map(ts=>(ts.length*panel.step/1000).toFixed(1)+" s").join(" → "));
   }
 }
