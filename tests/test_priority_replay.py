@@ -49,3 +49,11 @@ class ReplayTest(TestCase):
         self.assertEqual([r["label"] for r in page],[None]*3)
         check.assert_called_once()
         self.assertEqual(len(order(self.rows,self.meta,self.day,"original")),3)
+
+    def test_rebuild_carries_forward_reviewed_receipts(self):
+        self.rows[2]["session"] = "1"
+        m = json.loads(self.meta["2"])
+        m.update(session="1",box=[58,10,98,40])
+        self.meta["2"] = json.dumps(m)
+        page = order(self.rows,self.meta,self.day,"balanced",refresh=True)
+        self.assertEqual([r["id"] for r in page],["1","3","2"])

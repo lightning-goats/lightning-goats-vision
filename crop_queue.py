@@ -318,8 +318,9 @@ class CropQueue:
         roles = assignments(db)
         zone = ZoneInfo("America/Denver")
         days, views, hours = defaultdict(set), defaultdict(set), defaultdict(set)
-        if variety not in ("original", "rotate", "rare", "overlap"):
+        if variety not in ("original", "rotate", "rare", "overlap", "balanced"):
             raise ValueError("Unknown priority method")
+        reviewed = defaultdict(int)
         recent = defaultdict(list)
         seen_views = defaultdict(set)
         bins = {}
@@ -355,8 +356,9 @@ class CropQueue:
                 if item["label"] not in (None,"Defer"):
                     seen_views[cell].add(meta["session"])
             if item["label"] not in (None,"Defer"):
-                if variety == "overlap":
+                if variety in ("overlap", "balanced"):
                     recent[day].append((stamp.timestamp(), box))
+                reviewed[meta["session"]] += 1
                 days[day].add(meta["session"])
                 views[region].add(meta["session"])
                 hours[hour].add(meta["session"])
@@ -373,7 +375,8 @@ class CropQueue:
             item,day,region,hour = entry
             deferred = item["label"] is not None
             receipt = deferred,item["provenance"]["session"]
-            ranked.append(((deferred,repeats[receipt],len(days[day])),entry))
+            prior = reviewed[receipt[1]] if variety == "balanced" else 0
+            ranked.append(((deferred,prior+repeats[receipt],len(days[day])),entry))
             repeats[receipt] += 1
         # Within each tier rotate hours inside thirds, thirds inside days,
         # then days with equal support. Stable sorts preserve earlier ties.
@@ -395,7 +398,7 @@ class CropQueue:
                 turns[tier,cell] += 1
                 return tier,turn,len(seen_views[cell]) if variety == "rare" else 0
             ranked.sort(key=exposure)
-        if variety == "overlap":
+        if variety in ("overlap", "balanced"):
             for group in recent.values():
                 group.sort()
             # Do not let later proposals or deferrals displace earlier receipt tiers.

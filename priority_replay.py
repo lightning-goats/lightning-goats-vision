@@ -68,7 +68,7 @@ def measure(page, rows, pairs, day, count):
                 receipts=len({rows[i]["session"] for i in selected}), selected=selected)
 
 
-def run(store,folder,check,refresh=False):
+def run(store,folder,check,refresh_day=None):
     def load(k):
         return json.loads((folder/(k+".json")).read_text())
     manifest = load("manifest")
@@ -87,9 +87,12 @@ def run(store,folder,check,refresh=False):
     with store.connect() as db:
         meta = {r["id"]:db.execute("SELECT provenance FROM crops WHERE id=?",(r["id"],)).fetchone()[0]
                 for r in rows}
-    methods = ("original","overlap") if refresh else ("original","rotate","rare","overlap")
+    refresh = refresh_day is not None
+    methods = ("original","overlap","balanced") if refresh else ("original","rotate","rare","overlap")
     reports = {}
     for day in sorted({s["day"] for s in rows}):
+        if refresh and day != refresh_day:
+            continue
         for mode in methods:
             check()
             page = order(rows,meta,day,mode,refresh=refresh,check=check)
@@ -106,7 +109,7 @@ def run(store,folder,check,refresh=False):
             pages = [section[mode][n] for section in reports.values()]
             print(mode,n,{k:sum(p[k] for p in pages)
                           for k in ("total","named","novel","hours","receipts")})
-    name = "priority-refresh.json" if refresh else "priority-overlap.json"
+    name = f"priority-refresh-{refresh_day}.json" if refresh else "priority-overlap.json"
     save(folder/name,dict(refresh=refresh,reports=reports,selection=digest(rows),scan=digest(scan),
          version=manifest["dataset_version"],metadata=digest(meta),timestamp=datetime.now(UTC).isoformat(),
          revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()))
@@ -116,8 +119,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
-    parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--refresh-day", metavar="YYYY-MM-DD")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.folder,check,args.refresh)
+        run(Store(ROOT/config["database"],config),args.folder,check,args.refresh_day)
