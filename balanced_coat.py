@@ -33,7 +33,23 @@ def summary(samples, guesses, method):
     return result
 
 
-def run(folder, check, omitted=None):
+def drop_color(matrix, band):
+    """Omit one RGB strip and keep total color and texture weights unchanged."""
+    import numpy as np
+    if matrix.ndim!=2 or matrix.shape[1]!=630 or band not in ("upper","middle","lower"):
+        raise ValueError("Expected a three-band combined descriptor")
+    offset=48*("upper","middle","lower").index(band)
+    result=matrix.copy()
+    result[:,offset:offset+48]=0
+    color=result[:,:144]
+    retained=np.linalg.norm(color,axis=1)
+    if not np.isfinite(matrix).all() or not (retained>0).all():
+        raise ValueError("Invalid color features")
+    color*=(np.linalg.norm(matrix[:,:144],axis=1)/retained)[:,None]
+    return result
+
+
+def run(folder, check, omitted=None, *, color_ablation=False):
     start = time.monotonic()
     config = json.loads((ROOT/"config.json").read_text())
     store = Store(ROOT/config["database"],config)
@@ -60,8 +76,10 @@ def run(folder, check, omitted=None):
                   selection=digest(gallery),geometry=digest(records),feature_sha256=checksum,
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                   timestamp=datetime.now(UTC).isoformat(),omitted=omitted,results={})
-    for mode in ("none","goat","goat-day"):
-        res = folds(gallery,matrix,marks,check,omitted,balance=mode)
+    modes=("none","upper","middle","lower") if color_ablation else ("none","goat","goat-day")
+    for mode in modes:
+        vectors=drop_color(matrix,mode) if color_ablation and mode!="none" else matrix
+        res = folds(gallery,vectors,marks,check,omitted,balance="none" if color_ablation else mode)
         report["results"][mode]=res
         for method in ("ridge","daily"):
             totals = summary(gallery,res["predictions"],method)
@@ -70,7 +88,8 @@ def run(folder, check, omitted=None):
     verify()
     report["elapsed_s"]=round(time.monotonic()-start,3)
     key = digest(report)
-    save(folder/("balanced-coat-"+key[:16]+".json"),report|dict(checksum=key))
+    prefix="drop-color-" if color_ablation else "balanced-coat-"
+    save(folder/(prefix+key[:16]+".json"),report|dict(checksum=key))
     print(key[:16],report["elapsed_s"])
 
 
@@ -79,6 +98,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--omit",choices=NAMES)
+    parser.add_argument("--drop-color",action="store_true",help="Compare omitting each color band with uniform sample weights")
     args=parser.parse_args()
     with diagnostic(True) as check:
-        run(args.folder,check,args.omit)
+        run(args.folder,check,args.omit,color_ablation=args.drop_color)
