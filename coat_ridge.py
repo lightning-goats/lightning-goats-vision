@@ -303,14 +303,19 @@ def run(store,folder,check,*,validation=False,cached=False,stage=None):
         db.executemany("INSERT OR IGNORE INTO experiments VALUES (?,?)",entries)
 
 
-if __name__=="__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
     parser.add_argument("--validation",action="store_true")
     parser.add_argument("--cached-gallery",action="store_true")
     parser.add_argument("--stage",choices=(*STAGES,"summarize"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     with diagnostic(args.guarded) as check:
         config=json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.folder,check,validation=args.validation)
+        run(Store(ROOT/config["database"],config),args.folder,check,validation=args.validation,
+            cached=args.cached_gallery,stage=args.stage)
+
+
+if __name__=="__main__":
+    main()

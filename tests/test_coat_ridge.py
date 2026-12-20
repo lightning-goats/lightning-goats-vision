@@ -127,3 +127,23 @@ class RidgeTests(TestCase):
             path.write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 run("summarize")
+
+
+class RidgeCommandTest(TestCase):
+    def test_cached_stage_and_validation_reach_runner(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from coat_ridge import main
+        with TemporaryDirectory() as tmp, patch("coat_ridge.ROOT",Path(tmp)), \
+                patch("coat_ridge.diagnostic") as guard, patch("coat_ridge.Store") as store, \
+                patch("coat_ridge.run") as run:
+            (Path(tmp)/"config.json").write_text('{"database":"test"}')
+            check = guard.return_value.__enter__.return_value
+            main(["dataset","--guarded","--cached-gallery","--stage","base"])
+            guard.assert_called_once_with(True)
+            run.assert_called_once_with(store.return_value,Path("dataset"),check,
+                                        validation=False,cached=True,stage="base")
+            main(["dataset","--cached-gallery","--validation"])
+            run.assert_called_with(store.return_value,Path("dataset"),check,
+                                   validation=True,cached=True,stage=None)
