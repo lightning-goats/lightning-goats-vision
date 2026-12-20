@@ -79,7 +79,7 @@ def admit(store,now,reserve):
     return day
 
 
-def collect(store,reserve,guard):
+def collect(store,reserve,guard,*,before_open=None):
     from instar import SETTINGS,PASSWORD
     guard()
     start=datetime.now(UTC)
@@ -107,6 +107,8 @@ def collect(store,reserve,guard):
         url=profile_url(json.loads(SETTINGS.read_text()),13,PASSWORD)
         options=dict(rtsp_transport="tcp",allowed_media_types="video",analyzeduration="900000",
                      probesize="2000000",protocol_whitelist="rtsp,tcp")
+        if before_open is not None:
+            before_open()
         with av.open(url,format="rtsp",timeout=(3.,2.),options=options) as source:
             if source.streams.audio:
                 raise StopTrial("Unexpected audio")

@@ -1,0 +1,17 @@
+[Unit]
+Description=Guarded one-shot training clip on %i
+ConditionPathExists=%h/lightning-goats-vision/local/clip-request-%i/request
+ConditionPathExists=!%h/lightning-goats-vision/local/clip-request-%i/ready
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/lightning-goats-vision
+ExecStart=%h/lightning-goats-vision/.venv/bin/python clip_request.py tick %i
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+Environment=PYTHONPATH=%h/lightning-goats-vision/local/reader/usr/lib/python3/dist-packages
+Nice=19
+CPUQuota=10%
+MemoryMax=256M
+TimeoutStartSec=85
+NoNewPrivileges=yes
+UMask=0077

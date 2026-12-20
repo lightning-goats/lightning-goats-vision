@@ -1,0 +1,11 @@
+[Unit]
+Description=Check eligibility for the single training clip on %i
+
+[Timer]
+OnCalendar=%i 08..16:00/7:00 America/Denver
+OnCalendar=%i 17:00:00 America/Denver
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

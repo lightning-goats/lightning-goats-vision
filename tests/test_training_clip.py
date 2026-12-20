@@ -141,9 +141,11 @@ class ClipMediaTest(TestCase):
             "-c:v","libx264","-preset","ultrafast","-threads","1","-bf","0","-g","30",
             "-f","mpegts","pipe:1"],timeout=40)
         original=av.open
+        claimed=[]
         def open_media(file,*args,**kwargs):
             if isinstance(file,str):
                 self.assertEqual(file,"synthetic")
+                self.assertTrue(claimed)
                 return original(BytesIO(data),format="mpegts")
             return original(file,*args,**kwargs)
         reading=dict(active=True,reconnecting=False,fps=30,settings_id="demo",duration_ms=9000,
@@ -158,7 +160,8 @@ class ClipMediaTest(TestCase):
             (root/"recording-days.json").write_text('{"2026-12-21":"train"}')
             clock.now.return_value=datetime(2026,12,21,18,tzinfo=UTC)
             store=Store(root/"dashboard.db")
-            record=collect(store,0,lambda:None)
+            record=collect(store,0,lambda:None,before_open=lambda:claimed.append(True))
+            self.assertEqual(claimed,[True])
             self.assertEqual(record["packets"],180)
             path=root/"recordings"/"sequences"/record["clip"]
             with original(str(path)) as output:
