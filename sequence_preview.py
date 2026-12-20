@@ -64,6 +64,17 @@ def timeline(index,frames):
     return rows
 
 
+def next_delay(rows,start,elapsed_ms,body):
+    """Wait for the next source timestamp, accounting for time spent sending this packet."""
+    if not body:
+        return .1
+    last=json.loads(body)
+    i=last["seq"]+1
+    offset=rows[i][0] if i<len(rows) else rows[-1][0]+400
+    remaining=last["epoch_ms"]-start+offset-elapsed_ms
+    return max(.001,min(.1,remaining/1000))
+
+
 def packet(rows,epoch,start,elapsed_ms):
     cycle,offset=divmod(elapsed_ms,rows[-1][0]+400)
     seq=bisect_right(rows,offset,key=lambda row:row[0])-1

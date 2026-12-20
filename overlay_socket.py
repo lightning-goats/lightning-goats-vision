@@ -8,7 +8,7 @@ from websockets.http11 import Response
 from websockets.sync.server import serve
 
 
-def run(args,resource):
+def run(args,resource,preview_delay=None):
     paths = {"/stream":"/snapshot"}
     if args.demo:
         paths["/preview-stream"] = "/preview-snapshot"
@@ -45,7 +45,8 @@ def run(args,resource):
                         return
                     previous = body
                 try:
-                    ws.recv(timeout=.1)
+                    wait = preview_delay(body) if preview_delay and path=="/preview-snapshot" else .1
+                    ws.recv(timeout=wait)
                 except TimeoutError:
                     continue
                 ws.close(1008,"Read only")

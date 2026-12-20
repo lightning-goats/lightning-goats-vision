@@ -152,7 +152,9 @@ def main():
 
     if args.websocket:
         from overlay_socket import run
-        return run(args,resource)
+        def delay(body):
+            return sequence_preview.next_delay(rows,epoch_ms,(time.monotonic()-started)*1000,body)
+        return run(args,resource,delay if rows else None)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
