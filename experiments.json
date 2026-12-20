@@ -8705,5 +8705,17 @@
     "result": "Color retained 35 correct and three wrong Nova calls. The persistent overlap scored 0.679 on Cosmo and 0.451 on Nova. Both passed.",
     "decision": "Keep disabled. All three variants still accepted the overlapping Cosmo as Nova.",
     "next": "Evaluate whether independently localized face features separate the two animals."
+  },
+  {
+    "id": "m3-paired-head-20261220",
+    "timestamp": "2026-12-20T20:49:48.519Z",
+    "revision": "28f1399",
+    "title": "Can better head placement correct Cosmo and Nova errors?",
+    "status": "Training diagnostic",
+    "recipe": "Use aligned gradient localization and paired color differences on 17 same-frame pairs. Compare whole crops and marked or predicted heads on other dates.",
+    "input": "143 screened training photos. 100 marked heads and 43 unclear views.",
+    "result": "On the 100 marked photos, whole crops got 70 correct, marked heads 57 and automatic heads 59. The automatic box reversed the persistent error at 43.6% overlap. Marked heads failed all three removal errors.",
+    "decision": "Reject the head color veto. Manual and automatic head scores agreed on 35 incorrect calls.",
+    "next": "Inspect differences in facial markings across independent dates."
   }
 ]
