@@ -60,15 +60,24 @@ def reviewed(samples,metadata,anchors,trace):
 
 def decode(stream,trace,check):
     import av
+    from av.codec.hwaccel import HWAccel
+    from pascal_probe import telemetry,check_headroom
+    check_headroom(telemetry())
     import numpy as np
     vectors,geometry = [],[]
-    with av.open(stream,format="matroska",options={"protocol_whitelist":"file"}) as video:
+    with av.open(stream,format="matroska",options={"protocol_whitelist":"file"},
+                 hwaccel=HWAccel("cuda",allow_software_fallback=False)) as video:
         codec=video.streams.video[0].codec_context
         if (codec.width,codec.height)!=(1920,1080):
             raise ValueError("Unexpected geometry")
         codec.thread_count=1
         index=0
         for n,frame in enumerate(video.decode(video=0)):
+            if not codec.is_hwaccel:
+                raise ValueError("Hardware decode unavailable")
+            if n%30==0:
+                print("Decoded",n,flush=True)
+                check_headroom(telemetry())
             if n%10==0:
                 check()
             if n>300 or frame.time is None or (frame.width,frame.height)!=(1920,1080):
