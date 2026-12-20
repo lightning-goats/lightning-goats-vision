@@ -8093,5 +8093,17 @@
     "result": "Two larger targets matched. Two small targets missed from 0.05 to 0.50. Rear panels added no match. CUDA traces showed 230 convolutions per first call. Sampled OBS windows had zero losses.",
     "decision": "Keep 0.40 and the existing live settings. No changes to operator reviews. Only the retained outline can be staged on this scene.",
     "next": "Verify the visible extent behind the mesh in the training omissions queue. Collect independent validation boxes."
+  },
+  {
+    "id": "m4-arrival-20261220",
+    "timestamp": "2026-12-20T16:28:12Z",
+    "revision": "d27fa82",
+    "title": "An incoming goat can inherit a name without a duplicate claim",
+    "status": "Private tracking comparison · no deployment",
+    "recipe": "Run arrival_replay.py and arrival_audit.py. See M4.md for paired timelines.",
+    "input": "Five scripted burst lengths, five offsets and two orders at 5 Hz, plus saved training traces from December 15 and 18.",
+    "result": "Across ten one-error motion trials, wrong names lasted 1000 ms total originally, 400 ms with near-tie holds and zero with wider holds. For five-error trials the wider hold still allowed 4000 ms. On clean scores correct observations fell from 205 to 190 of 270. All 377 tests passed.",
+    "decision": "Keep the live configuration unchanged. The two extra holds on the 0.20 recorded trace lack independent identity evidence.",
+    "next": "Measure additional confirmation after an ambiguous arrival, including the delay to a correct name."
   }
 ]
