@@ -8441,5 +8441,17 @@
     "result": "Seven focused tests passed. WebSocket disconnect cleared in 15, 9 and 16 ms. HTTP cleared in 577, 623 and 624 ms. Restart reconnected and stalled producer cleared in 569 ms before fresh output resumed. Program geometry matched prior survey.",
     "decision": "Keep the new transport optional in private preview. Canvas clearance does not prove OBS timing or payment animation safety.",
     "next": "Verify actual dynamic exclusions and camera-to-program sync before public use."
+  },
+  {
+    "id": "m5-sequence-socket-20261220",
+    "timestamp": "2026-12-20T18:54:13Z",
+    "revision": "c4f4d00",
+    "title": "Recorded decisions through the WebSocket preview",
+    "status": "measured",
+    "recipe": "Run browser_sequence.py with the registered private sequence report at 238ef13 and twice at c4f4d00. See M5.md.",
+    "input": "18 training observations and a final empty update per cycle. Isolated Firefox at 512 × 288 and 1920 × 1080. No video or reference images sent.",
+    "result": "All 11 names and eight clears matched per cycle. Fixed interval p95 113/98 ms. Timestamp scheduling p95 5/7 then 68/22 ms. Pointer p95 1.16/4.36 px. Eleven focused tests passed.",
+    "decision": "Keep scheduled preview reads. Timing measures rebased replay to canvas only. No production deployment.",
+    "next": "Measure motion and gap handling on more complex tracks. Verify live camera timing separately."
   }
 ]

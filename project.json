@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T18:49:39+00:00",
+  "updated": "2026-12-20T18:54:29+00:00",
   "summary": "December 20 · Dell streaming at 30 fps · scheduled CUDA imports verified · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
@@ -7,7 +7,7 @@
     "M2 · Earlier reference frames recovered five new provisional matches per group on Dec 19, with five extra unmatched boxes each. Boundary rejection lost one hit. No deployment.",
     "M3 · Masked review trials matched 46/48 and 37/37 suggestions. Verified-only ridge still led at 20 correct and two wrong on 34 validation crops. No promotion.",
     "M4 · Platform replay showed 11/18 Newton names, three misses and four withheld. Rear mesh animals missed throughout. Direct reviews and real crossings remain pending.",
-    "M5 · Read-only WebSocket preview verified. Firefox cleared names within 16 ms after shutdown and 569 ms during a stall. Program geometry unchanged. Animated exclusions and real sync pending.",
+    "M5 · Recorded decisions reached both Firefox canvases over the private socket. All 11 expected names and eight empty updates painted per cycle. Live alignment and dynamic exclusions remain unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
     "M7 · Optional integration deferred until the overlay is stable.",
     "M8 · Both sizes retained all 42 names and matched synthetic scores in crossing replay. No verified upstream totals, agreed start date or OBS preview yet."
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Measure timing against a matched camera and program recording when available. Keep real labels disabled. Continue training-only identity and rear detection checks."
+  "next": "Check replay timing on moving multi-goat tracks and dropped updates. Validate actual camera-to-program alignment separately. Keep public tags disabled."
 }
