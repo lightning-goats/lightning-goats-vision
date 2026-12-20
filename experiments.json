@@ -8645,5 +8645,17 @@
     "result": "193 boxes became 188. All five removals were reviewed as Not a goat. Matches on provisional targets remained 29/63. Peak possible overlap with an operator target was 19.3%.",
     "decision": "Keep disabled. A synthetic close-up lost its only detection. No operator scene had a matching pass log.",
     "next": "Review new real close-ups near tile boundaries on eligible days."
+  },
+  {
+    "id": "m3-stripe-fit-20261220",
+    "timestamp": "2026-12-20T20:29:48.449Z",
+    "revision": "9ae637f",
+    "title": "Do simulated fence shadows improve identification?",
+    "status": "Rejected after training replay",
+    "recipe": "Cross-day ridge with paired illumination kernels and uniform gain control, unchanged queries and thresholds.",
+    "input": "279 training queries, including 12 provisional striped-light examples of Rowan and Cosmo.",
+    "result": "Original 115 correct and 19 wrong, uniform 117 and 27, striped 118 and 33. False Nova calls rose from 10 to 22 with stripes.",
+    "decision": "Reject both variants. Rowan lost three of five correct calls with stripes.",
+    "next": "Review original crops and differing predictions. Preserve separate evaluation days."
   }
 ]
