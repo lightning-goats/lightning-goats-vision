@@ -2037,6 +2037,7 @@ async function showExperiment() {
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
     if (run.rank_cases) showRankCases(run.rank_cases);
+    if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
     if (run.paired_coat) showPairedCoat(run.paired_coat);
@@ -2238,5 +2239,42 @@ function showRankCases(rows) {
   choice.onchange=photo;
   filter.onchange=list;
   method.onchange=feature.onchange=refresh;
+  refresh();
+}
+
+function showTransferCases(rows) {
+  const goat=append("experiment","select","");
+  goat.setAttribute("aria-label","Goat to inspect");
+  for (const name of [...new Set(rows.map(r=>r.label))].sort()) goat.add(new Option(name,name));
+  const stats=append("experiment","p","");
+  const photo=append("experiment","select","");
+  photo.setAttribute("aria-label","Head location photo");
+  const strip=append("experiment","div","");
+  strip.className="ear-pair";
+  function draw() {
+    strip.replaceChildren();
+    const row=rows[Number(photo.value)];
+    if (!row) return;
+    for (const [k,label] of [["balanced","Equal weights"],["rank","Photo ranking"]]) {
+      const score=row.manual?"IoU "+row[k].iou.toFixed(2):"unclear";
+      headImage(strip,row.id,label+" · "+score,row.manual,row[k].box);
+    }
+  }
+  function refresh() {
+    const subset=rows.filter(r=>r.label===goat.value);
+    const clear=subset.filter(r=>r.manual);
+    const hits=k=>clear.filter(r=>r[k].iou>=.5).length;
+    stats.textContent=clear.length+" marked heads · "+hits("balanced")+" equal weight hits · "+
+      hits("rank")+" ranking hits · "+(subset.length-clear.length)+" unclear";
+    photo.replaceChildren();
+    subset.forEach((r,i)=>{
+      const outcome=k=>r[k].iou>=.5?"hit":"miss";
+      const label=r.manual?outcome("balanced")+" / "+outcome("rank"):"unclear";
+      photo.add(new Option((i+1)+" · "+r.day+" · "+label,String(rows.indexOf(r))));
+    });
+    draw();
+  }
+  goat.onchange=refresh;
+  photo.onchange=draw;
   refresh();
 }
