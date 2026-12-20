@@ -39,7 +39,37 @@ def head_box(box, width, height):
     return tuple(box)
 
 
-def audit(store, folder, check, prior_boxes=None):
+def automatic(store, gallery, previous, boxes, claims, check):
+    from head_location import locate, CONFIG as head_config
+    from PIL import Image
+    import numpy as np
+
+    rows = [s for s in gallery if s["id"] in boxes]
+    raw = {s["id"]: data for s, data in read_crops(store, rows, check)}
+    result = locate(rows, boxes, raw.__getitem__, check, references=set(previous), queries=claims)
+    labels = {s["id"]: s["label"] for s in rows}
+    counts = defaultdict(Counter)
+    for i, p in enumerate(result["predictions"]):
+        if i % 8 == 0:
+            check()
+        with Image.open(BytesIO(raw[p["id"]]), formats=["PNG"]) as image:
+            region = image.crop(head_box(p["box"], *image.size))
+            rgb = np.asarray(region.convert("RGB").resize((64, 64), Image.Resampling.BOX))
+        p["bright"] = marking(rgb)
+        p["actual"] = labels[p["id"]]
+        p["accepted"] = p["score"] >= head_config["minimum"] and p["bright"] >= 8
+        stats = counts[p["method"]]
+        stats["queries"] += 1
+        if p["accepted"]:
+            stats[p["actual"]] += 1
+            stats["hit" if p["iou"] >= .5 else "miss" if p["visible"] else "unclear"] += 1
+            if p["actual"] == "Nova" and p["iou"] >= .5:
+                stats["nova_hit"] += 1
+    result["claims"] = counts
+    return result
+
+
+def audit(store, folder, check, prior_boxes=None, automatic_heads=False):
     import numpy as np
     from PIL import Image
     manifest, screen, trial, report = [
@@ -61,6 +91,8 @@ def audit(store, folder, check, prior_boxes=None):
             raise ValueError("Changed reviews")
 
     verify()
+    if automatic_heads and not prior_boxes:
+        raise ValueError("Head references required")
     boxes = None
     if prior_boxes:
         previous = json.loads(prior_boxes.read_text())
@@ -70,6 +102,22 @@ def audit(store, folder, check, prior_boxes=None):
         if draft["selection"] != digest(gallery) or set(draft["items"]) != claims - set(previous):
             raise ValueError("Head annotations do not match training claims")
         boxes = previous | draft["items"]
+        if automatic_heads:
+            import subprocess
+            from datetime import datetime, UTC
+            from reviewed_dataset import save
+            frozen = json.loads(prior_boxes.with_name("head-location.json").read_text())
+            if frozen["selection"] != digest(previous):
+                raise ValueError("Changed original head annotations")
+            result = automatic(store, gallery, previous, boxes, claims, check)
+            result.update(version=manifest["dataset_version"], origin=metadata,
+                          references=digest(previous), threshold=8,
+                          revision=subprocess.check_output(["git", "rev-parse", "HEAD"],
+                                                           cwd=ROOT, text=True).strip(),
+                          timestamp=datetime.now(UTC).isoformat())
+            verify()
+            save(folder / "daily-head-automatic.json", result)
+            return {k: result[k] for k in ("claims", "summary")}
     counts = defaultdict(Counter)
     for (row, raw), prediction in zip(read_crops(store, gallery, check),
                                       trial["result"]["predictions"], strict=True):
@@ -99,7 +147,8 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--guarded", action="store_true")
     parser.add_argument("--prior-boxes", type=Path, help="Restrict to annotated daily Nova heads")
+    parser.add_argument("--automatic", action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as guard:
         config = json.loads((ROOT / "config.json").read_text())
-        print(json.dumps(audit(Store(ROOT / config["database"], config), args.folder, guard, args.prior_boxes)))
+        print(json.dumps(audit(Store(ROOT / config["database"], config), args.folder, guard, args.prior_boxes, args.automatic)))

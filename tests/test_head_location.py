@@ -54,3 +54,29 @@ class LocationTest(TestCase):
         rows[0]["split"] = "holdout"
         with self.assertRaises(ValueError):
             compare(rows,boxes,images.__getitem__,Mock())
+
+    def test_independent_reference_pool(self):
+        from head_location import eligible, locate
+        images, boxes, rows = {}, {}, []
+        for i in range(7):
+            raw = self.scene(i)
+            key = sha256(raw).hexdigest()
+            images[key] = raw
+            rows.append(dict(id=key, day=str(i//2), split="train", session=str(i),
+                             related_group=str(i)))
+            boxes[key] = [0,0,24,24]
+        rows[2]["session"] = "0"
+        rows[3]["related_group"] = "0"
+        refs = set(images) - {rows[6]["id"]}
+        query = {rows[0]["id"]}
+        self.assertEqual(eligible(rows, "0", refs, query), [4,5])
+        def run():
+            return locate(rows, boxes, images.__getitem__, Mock(),
+                          references=refs, queries=query | {rows[6]["id"]})
+        a = run()
+        boxes[rows[6]["id"]] = None
+        self.assertEqual(a["models"], run()["models"])
+        self.assertEqual(len(a["predictions"]), 4)
+        rows[0]["split"] = "validation"
+        with self.assertRaises(ValueError):
+            run()

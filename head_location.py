@@ -75,10 +75,30 @@ def fit(x, iou, hard=None):
 
 
 def compare(gallery, boxes, read, check):
-    import numpy as np
     rows = selection(gallery)
     if not rows or set(boxes)!={r["id"] for r in rows}:
         raise ValueError("Need exact training selection")
+    return locate(rows, boxes, read, check)
+
+
+def eligible(rows, day, references, queries):
+    excluded = {(k, r[k]) for r in rows if r["day"] == day and r["id"] in queries
+                for k in ("session", "related_group")}
+    return [i for i, r in enumerate(rows) if r["day"] != day and r["id"] in references
+            and all((k, r[k]) not in excluded for k in ("session", "related_group"))]
+
+
+def locate(rows, boxes, read, check, *, references=None, queries=None):
+    import numpy as np
+    if not rows or any(r["split"] != "train" for r in rows):
+        raise ValueError("Training only")
+    separate = references is not None or queries is not None
+    if separate:
+        if (not references or not queries or len(rows) > 160 or len(rows) != len(boxes)
+                or set(boxes) != references | queries or {r["id"] for r in rows} != set(boxes)
+                or any(not r["session"] or not r["related_group"]
+                       for r in rows)):
+            raise ValueError("Need complete independent training inputs")
     data = []
     for i,row in enumerate(rows):
         if i%8==0:
@@ -93,13 +113,14 @@ def compare(gallery, boxes, read, check):
         data.append((proposals,truth,dict(position=location,appearance=patch,
                                          combined=joined,mined=joined)))
     predictions,models = [],{}
-    for day in sorted({r["day"] for r in rows}):
-        train = [i for i,r in enumerate(rows) if r["day"]!=day]
+    for day in sorted({r["day"] for r in rows if not separate or r["id"] in queries}):
+        train = (eligible(rows, day, references, queries) if separate else
+                 [i for i,r in enumerate(rows) if r["day"]!=day])
         if not train:
             raise ValueError("Need independent training days")
         y = np.concatenate([data[i][1] for i in train])
         models[day] = {}
-        for method in data[0][2]:
+        for method in (("combined", "mined") if separate else data[0][2]):
             check()
             x = np.vstack([data[i][2][method] for i in train])
             weights,bias = fit(x,y)
@@ -115,7 +136,7 @@ def compare(gallery, boxes, read, check):
             models[day][method] = digest(dict(config=CONFIG, training=[rows[i]["id"] for i in train],
                                              weights=weights.tolist(),bias=bias))
             for r,(regions,truth,vectors) in zip(rows,data,strict=True):
-                if r["day"]!=day:
+                if r["day"]!=day or (separate and r["id"] not in queries):
                     continue
                 scores = vectors[method]@weights+bias
                 best = int(scores.argmax())
@@ -123,7 +144,7 @@ def compare(gallery, boxes, read, check):
                                         visible=boxes[r["id"]] is not None,score=float(scores[best]),
                                         iou=float(truth[best]),oracle=float(truth.max())))
     summary = {}
-    for method in data[0][2]:
+    for method in sorted({p["method"] for p in predictions}):
         counts = Counter()
         for p in predictions:
             if p["method"]!=method:
