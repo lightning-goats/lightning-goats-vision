@@ -45,3 +45,13 @@ class OverlayTest(unittest.TestCase):
             packet = json.dumps({"simulated": False, "tracks": []}).encode()
             path.write_bytes(packet)
             self.assertEqual(read_snapshot(path), packet)
+
+    def test_broadcast_metadata_only(self):
+        from overlay import real_packet
+        packet=synthetic_snapshot("example",1000,1,.8) | {"simulated":False}
+        self.assertTrue(real_packet(packet))
+        for update in ({"image":"private"},{"scores":{}},{"reserved":[[0,0,"bytes",1]]},
+                       {"tracks":packet["tracks"]*2},{"epoch":["image"]}):
+            self.assertFalse(real_packet(packet|update))
+        for update in ({"crop":"private"},{"name":"Other"},{"goat_id":"other"},{"box":[0,0,2,2]}):
+            self.assertFalse(real_packet(packet|{"tracks":[packet["tracks"][0]|update]}))

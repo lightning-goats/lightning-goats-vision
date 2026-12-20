@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import signal
 import sys
 import time
 from pathlib import Path
@@ -223,7 +224,7 @@ def recorded_trial(base, files, layout):
             print(json.dumps(result),flush=True)
 
 
-def shutdown_trials(base, folder):
+def shutdown_trials(base, folder, websocket=False):
     """Measure the first marker-only draw following termination of each isolated demo."""
     path = Path(folder)/"geometry.json"
     geometry = json.loads((ROOT/"overlay_geometry.example.json").read_text())
@@ -236,6 +237,8 @@ def shutdown_trials(base, folder):
         request(base+"/window/rect","POST",dict(zip(["width","height"],size)))
         op=port()
         command = [sys.executable,'overlay.py','--demo','--geometry',str(path),'--port',str(op)]
+        if websocket:
+            command.append("--websocket")
         if index:
             command.append("--demo-scores")
         with process(command) as server:
@@ -280,10 +283,29 @@ def shutdown_trials(base, folder):
             print(json.dumps({"viewport":timing[:2],"clear_ms":delay,"scores":bool(index)}),flush=True)
             if not 0 <= delay < 1000:
                 raise RuntimeError("Clear outside the one-second target")
+            if websocket and index==1:
+                # Only the isolated demo child is suspended. The renderer stays connected.
+                with process(command) as replacement:
+                    wait_for(lambda:request(root+"/geometry"),"No replacement")
+                    wait_for(lambda:js("return window.lastName > "+str(killed)+" && !window.emptyAt"),
+                             "No recovery after restart",8)
+                    frozen=time.time_ns()//1000000
+                    replacement.send_signal(signal.SIGSTOP)
+                    try:
+                        wait_for(lambda:js("return !!window.emptyAt"),"Watchdog failed",3)
+                        cleared=js("return window.emptyAt")
+                        if not 0<=cleared-frozen<1000:
+                            raise RuntimeError("Stalled publisher did not expire in time")
+                    finally:
+                        replacement.send_signal(signal.SIGCONT)
+                    wait_for(lambda:js("return window.lastName > "+str(cleared)+" && !window.emptyAt"),
+                             "No fresh labels after resume",6)
+                    print(json.dumps(dict(restart=True,stall_clear_ms=cleared-frozen,resume=True)),flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
     parser.add_argument("--display-audit",action="store_true",help="Score synthetic tag draws in Firefox")
@@ -334,7 +356,7 @@ def main():
                         "script":"return document.querySelector('canvas').toDataURL()"})["value"]
                     (ROOT/"local"/f"score-example-{size[0]}.png").write_bytes(
                         base64.b64decode(uri.split(",",1)[1],validate=True))
-            shutdown_trials(base, folder)
+            shutdown_trials(base, folder, args.websocket)
         finally:
             request(base,"DELETE")
 

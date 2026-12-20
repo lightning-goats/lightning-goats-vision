@@ -43,6 +43,43 @@ def synthetic_snapshot(epoch, epoch_ms, seq, elapsed, *, scores=False):
     return packet
 
 
+def real_packet(packet):
+    """Allow only bounded name and geometry metadata on the broadcast route."""
+    from recognition import NAMES
+    fields = {"version","epoch","epoch_ms","seq","frame_ms","expires_ms","simulated","reserved","tracks"}
+    def token(value):
+        return isinstance(value,str) and 0<len(value)<=64
+    def rectangle(value):
+        return (isinstance(value,list) and len(value)==4
+                and all(type(n) in (int,float) and 0<=n<=1 for n in value)
+                and value[2]>0 and value[3]>0 and value[0]+value[2]<=1.000001
+                and value[1]+value[3]<=1.000001)
+    if not isinstance(packet,dict) or packet.get("simulated") is not False or set(packet)-fields:
+        return False
+    tracks = packet.get("tracks")
+    zones = packet.get("reserved",[])
+    if (not isinstance(tracks,list) or len(tracks)>5 or not isinstance(zones,list) or len(zones)>16
+            or not all(map(rectangle,zones))):
+        return False
+    if tracks and fields-{"reserved"}-packet.keys():
+        return False
+    if "epoch" in packet and not token(packet["epoch"]):
+        return False
+    for key in ("version","epoch_ms","seq","frame_ms","expires_ms"):
+        if key in packet and (type(packet[key]) is not int or not 0<=packet[key]<2**53):
+            return False
+    ids,names=set(),set()
+    for t in tracks:
+        if (not isinstance(t,dict) or set(t)-{"id","name","box","goat_id"}
+                or not token(t.get("id")) or t.get("name") not in NAMES or not rectangle(t.get("box"))
+                or t["id"] in ids or t["name"] in names
+                or ("goat_id" in t and t["goat_id"]!=t["name"].lower())):
+            return False
+        ids.add(t["id"])
+        names.add(t["name"])
+    return True
+
+
 def read_snapshot(path):
     if path is None:
         return b""
@@ -51,8 +88,9 @@ def read_snapshot(path):
             data = source.read(MAX_SNAPSHOT + 1)
         if len(data) <= MAX_SNAPSHOT:
             packet = json.loads(data)
-            if isinstance(packet, dict) and packet.get("simulated") is False:
-                return data
+            if real_packet(packet):
+                clean = json.dumps(packet,allow_nan=False).encode()
+                return clean if len(clean)<=MAX_SNAPSHOT else b""
     except (OSError, ValueError, RecursionError):
         pass
     return b""
@@ -60,6 +98,7 @@ def read_snapshot(path):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--websocket", action="store_true", help="Use optional same-origin WebSocket updates")
     parser.add_argument("--port", type=int, default=8793)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--demo", action="store_true", help="Enable only the private synthetic preview")
@@ -78,36 +117,43 @@ def main():
         parser.error("Geometry exceeds the size limit")
     json.loads(geometry)
 
+    def resource(path):
+        mime = "application/json"
+        if path == "/" or (path == "/preview" and args.demo):
+            body = (ROOT / "overlay_static" / "index.html").read_bytes()
+            mime = "text/html"
+        elif path in ASSETS:
+            name, mime = ASSETS[path]
+            body = (ROOT / "overlay_static" / name).read_bytes()
+        elif path == "/geometry":
+            body = geometry
+        elif path == "/snapshot":
+            body = read_snapshot(args.snapshot_file) if gate.allows_output() else b""
+        elif path == "/preview-snapshot" and args.demo:
+            elapsed = time.monotonic() - started
+            body = (json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed, scores=args.demo_scores)).encode()
+                    if gate.allows_output() else b"")
+        else:
+            return 404, {}, b""
+        return (200 if body else 204), {
+            "Content-Type":mime, "Content-Length":str(len(body)), "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Content-Security-Policy":"default-src 'self'; object-src 'none'; connect-src 'self' ws://127.0.0.1:"+str(args.port)
+        }, body
+
+    if args.websocket:
+        from overlay_socket import run
+        return run(args,resource)
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.headers.get("Host") != f"127.0.0.1:{args.port}":
                 self.send_error(403)
                 return
-            path = self.path
-            mime = "application/json"
-            if path == "/" or (path == "/preview" and args.demo):
-                body = (ROOT / "overlay_static" / "index.html").read_bytes()
-                mime = "text/html"
-            elif path in ASSETS:
-                name, mime = ASSETS[path]
-                body = (ROOT / "overlay_static" / name).read_bytes()
-            elif path == "/geometry":
-                body = geometry
-            elif path == "/snapshot":
-                body = read_snapshot(args.snapshot_file) if gate.allows_output() else b""
-            elif path == "/preview-snapshot" and args.demo:
-                elapsed = time.monotonic() - started
-                body = (json.dumps(synthetic_snapshot(epoch, epoch_ms, int(elapsed * 10), elapsed, scores=args.demo_scores)).encode()
-                        if gate.allows_output() else b"")
-            else:
-                self.send_error(404)
-                return
-            self.send_response(200 if body else 204)
-            self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'")
+            status,headers,body = resource(self.path)
+            self.send_response(status)
+            for k,v in headers.items():
+                self.send_header(k,v)
             self.end_headers()
             self.wfile.write(body)
 
