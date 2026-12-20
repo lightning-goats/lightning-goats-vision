@@ -1616,6 +1616,19 @@ function showViews(cases) {
   }
 }
 
+function showTiles({removed,closest}) {
+  for (const [title,items] of [["Removed predictions",removed],["Highest possible overlap with a whole tile",closest]]){
+    append("experiment","h4",title);
+    const strip=append("experiment","div","");
+    strip.className="reference-strip";
+    for (const item of items){
+      const detail=item.peak===undefined?"Detector score "+item.score.toFixed(3):
+        "Maximum IoU "+(item.peak*100).toFixed(1)+"%";
+      headImage(strip,item.id,item.name+" · "+detail);
+    }
+  }
+}
+
 function showReviewYield(rows) {
   const choice=append("experiment","select","");
   choice.setAttribute("aria-label","Training date and review strategy");
@@ -1860,6 +1873,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.tile_panels) showTiles(run.tile_panels);
     if (run.review_yield) showReviewYield(run.review_yield);
     if (run.day_curve) showDayCurve(run.day_curve);
     if (run.influence?.length) showInfluence(run.influence);
