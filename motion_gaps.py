@@ -5,7 +5,7 @@ COUNTS=("visible","drawn","wrong","absent","outside","unsupported","duplicate","
 
 
 def summarize(rows,limit):
-    if limit=="guard":
+    if limit in ("guard","motion"):
         limit=300
     def quantiles(key):
         values=sorted(v for r in rows.values() for v in r[key])
@@ -27,8 +27,11 @@ def measure(clips,trial,*,fast=False):
         cases=((0,0,0),(80,0,0),(80,3,-1),(80,3,0),(80,3,1)) if fast else (
             (0,0,0),(0,3,0),(80,0,0),(80,3,0))
         for delay,drops,shift in cases:
-            for limit in (650,250,200,"guard"):
+            for limit in (650,250,200,"guard","motion"):
                 rows=trial([clips,width,height,delay,drops,limit,fast,shift])
                 if set(rows)!={c["encounter"] for c in clips}:
                     raise ValueError("Incomplete cases")
-                yield dict(width=width,fast=fast,shift=shift,delay=delay,drops=drops,limit=limit,**summarize(rows,limit))
+                totals=summarize(rows,limit)
+                if limit=="motion" and (totals["wrong"] or totals["absent"] or totals["unsupported"]):
+                    raise ValueError("Motion guard displayed an unsupported or misplaced tag")
+                yield dict(width=width,fast=fast,shift=shift,delay=delay,drops=drops,limit=limit,**totals)

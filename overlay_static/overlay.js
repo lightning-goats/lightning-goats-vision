@@ -72,13 +72,25 @@ function rect(value) {
 
 // At 5 Hz a lost update can leave pointers over a neighboring goat.
 // Shorten the entire snapshot when two named boxes are within half a body.
-function displayExpiry(packet) {
+function displayExpiry(packet, previous) {
   if (!geometry?.five_hz_guard) return packet.expires_ms;
   const close = packet.tracks.some(({box:[x,y,w,h]},i) =>
     packet.tracks.slice(i+1).some(({box:[a,b,c,d]}) =>
       Math.abs(x+w/2-a-c/2) <= .75*(w+c) &&
       Math.abs(y+h/2-b-d/2) <= .75*(h+d)));
-  return Math.min(packet.expires_ms,packet.frame_ms+(close ? 200 : 300));
+  let budget = close ? 200 : 300;
+  const dt = packet.frame_ms - previous?.frame_ms;
+  if (geometry.motion_limit && previous?.epoch === packet.epoch && dt >= 150 && dt <= 250 &&
+      Array.isArray(previous.tracks)) {
+    for (const track of packet.tracks) {
+      const prior = previous.tracks.find(p => p?.id === track.id && p.name === track.name && rect(p.box));
+      if (!prior) continue;
+      const [x,y,w,h] = track.box, [a,b,c,d] = prior.box;
+      const travel = Math.max(Math.abs(x+w/2-a-c/2)/w,Math.abs(y-b)/h);
+      if (travel > 0) budget = Math.min(budget,Math.max(1,Math.floor(.45*dt/travel)));
+    }
+  }
+  return Math.min(packet.expires_ms,packet.frame_ms+budget);
 }
 
 function accept(packet) {
@@ -98,6 +110,7 @@ function accept(packet) {
     clear();
     latestScores = undefined;
   }
+  const previousPacket = ordering;
   ordering = packet;
   // Consume this sequence even if its transient exclusions are unusable.
   // A delayed packet must not restore a label over an animation.
@@ -112,7 +125,7 @@ function accept(packet) {
     ids.add(track.id);
     names.add(track.name);
   }
-  const expiry = displayExpiry(packet);
+  const expiry = displayExpiry(packet,previousPacket);
   if (expiry <= now) return clear();
   active = {...packet, expires_ms:expiry, reserved, scores: previewScores(packet.scores, now),
     deadline: performance.now() + Math.min(850, expiry - now)};

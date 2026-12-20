@@ -5,7 +5,8 @@ window.motionGaps = function(clips,width,height,delay,drops,limit,fast,shift) {
   canvas.style.width=width+"px";
   canvas.style.height=height+"px";
   geometry={crop:[0,0,1,1],scene:[0,0,1,1],mirror:false,reserved:[]};
-  geometry.five_hz_guard=limit==="guard";
+  geometry.motion_limit=limit==="motion";
+  geometry.five_hz_guard=limit==="guard" || geometry.motion_limit;
   if(geometry.five_hz_guard)limit=650;
   const results={};
   try {
