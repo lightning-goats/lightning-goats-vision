@@ -58,16 +58,8 @@ def evaluate(rows,data,boxes,weights,models,check):
     return dict(cases=cases,summary=totals)
 
 
-def run(source,annotations,previous,locator,archive,weights,check):
+def extract(rows,boxes,check):
     import numpy as np
-    start=time.monotonic()
-    base,gallery,_,_,_,verify=training_inputs(source,check)
-    tags,old,loc,rank=map(checked,(annotations,previous,locator,archive))
-    if (loc["source"]!=digest([tags,base]) or rank["source"]!=digest(loc)
-            or rank["config"]!=RECIPE):
-        raise ValueError("Incompatible archive")
-    pair,other=cohorts(gallery,tags,old,rank["models"])
-    rows,boxes=(other,old["boxes"]) if weights else (pair,tags["boxes"])
     config=json.loads((ROOT/"config.json").read_text())
     store=Store(ROOT/config["database"],config)
     data=[]
@@ -76,6 +68,19 @@ def run(source,annotations,previous,locator,archive,weights,check):
         size=tuple(int.from_bytes(raw[i:i+4],"big") for i in (16,20))
         x=np.hstack([positions,align_patches(hog,candidates,size[0])])
         data.append((candidates,x,overlaps(candidates,boxes[row["id"]],size)))
+    return data
+
+
+def run(source,annotations,previous,locator,archive,weights,check):
+    start=time.monotonic()
+    base,gallery,_,_,_,verify=training_inputs(source,check)
+    tags,old,loc,rank=map(checked,(annotations,previous,locator,archive))
+    if (loc["source"]!=digest([tags,base]) or rank["source"]!=digest(loc)
+            or rank["config"]!=RECIPE):
+        raise ValueError("Incompatible archive")
+    pair,other=cohorts(gallery,tags,old,rank["models"])
+    rows,boxes=(other,old["boxes"]) if weights else (pair,tags["boxes"])
+    data=extract(rows,boxes,check)
     if weights:
         frozen=checked(weights)
         if frozen["source"]!=digest(rank):
