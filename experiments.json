@@ -7961,5 +7961,17 @@
     "result": "Nova 7/11, Newton 4/9, Dexter 2/7, Rowan 0/5, Cosmo 0/1. No wrong names. All 348 tests passed. The 21 selected optional hints matched later reviews, which could see the hints.",
     "decision": "Do not promote. Zero wrong claims on one validation day does not establish public safety. No additional gallery extraction was needed.",
     "next": "Examine which incorrect references defeat Cosmo and Rowan without opening holdout images."
+  },
+  {
+    "id": "m3-daily-20261220",
+    "title": "Daily coat comparisons recovered Rowan once and made three false Nova claims",
+    "timestamp": "2026-12-20T15:41:27Z",
+    "revision": "7dd3559",
+    "status": "Private comparison · no promotion",
+    "recipe": "Run coat_ridge.py --guarded --cached-gallery with --stage base, each goat separately, then --stage summarize. Run --validation separately. See M3.md.",
+    "input": "a49abf5c. 271 training observations after repeat filtering. 34 retained December 17 validation crops. Holdout excluded.",
+    "result": "Daily wins on training days gave 99 correct and 12 wrong. On validation, three receipts gave 15 correct and zero wrong. Daily wins gave 18 correct and three wrong, including two Newton and one Rowan called Nova. Omitted identity rejection fell from 30/33 to 15/33. All 353 tests passed.",
+    "decision": "Keep the conservative baseline. Leave live names disabled and require confirmation for suggested labels.",
+    "next": "Audit training views that favor Nova over Newton or Rowan for background and occlusion."
   }
 ]
