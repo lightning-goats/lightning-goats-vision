@@ -84,12 +84,23 @@ if __name__=="__main__":
     parser.add_argument("--cuda",action="store_true")
     args=parser.parse_args()
     start=time.monotonic()
+    from vision_control import OverlayGate
+    session=OverlayGate()
     with diagnostic(True) as guard:
+        if args.cuda:
+            from pascal_probe import check_headroom,telemetry
+            check_headroom(telemetry())
+        raw=fixture(guard)
+        guard()
+    print("Generated fixture",round(time.monotonic()-start,3),flush=True)
+    with diagnostic(True) as guard:
+        if not session.allows_output():
+            raise SystemExit("Vision control changed between stages")
         if args.cuda:
             from pascal_probe import check_headroom,telemetry
             check_headroom(telemetry())
         config=json.loads((ROOT/"config.json").read_text())
         with TemporaryDirectory(dir=ROOT/"local") as tmp:
-            result=exercise(Path(tmp),fixture(guard),config.get("reserve_bytes",DEFAULT_RESERVE),
+            result=exercise(Path(tmp),raw,config.get("reserve_bytes",DEFAULT_RESERVE),
                             guard,cuda=args.cuda)
     print(json.dumps(result|dict(elapsed_s=round(time.monotonic()-start,3))))
