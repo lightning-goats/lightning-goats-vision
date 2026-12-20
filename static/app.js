@@ -1616,6 +1616,34 @@ function showViews(cases) {
   }
 }
 
+function showPairedCoat({labels,cases,vetoed}) {
+  const titles={coat:"Coat",color:"Color",both:"Both"};
+  for (const l of labels) append("experiment","p",titles[l.method]+" · "+l.ordered+"/"+l.pairs+
+    " pairs ranked correctly · "+l.correct+" correct and "+l.wrong+" wrong Nova calls retained · "+
+    l.transfers.agreement+" transfers after agreement and removal");
+  append("experiment","p","Each photo shows its reviewed identity and the original ridge call with both crops present. Error markers refer to the separate removal test.");
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Paired snapshot or withheld Nova call");
+  cases.forEach((c,i)=>choice.add(new Option((i+1)+" · "+c.day+(c.failed.length?
+    " · "+(c.failed.includes("agreement")?"Agreement error":"Ridge error"):""))));
+  choice.add(new Option("Withheld by color · "+vetoed.length));
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  function draw(){
+    strip.replaceChildren();
+    for (const item of cases[choice.selectedIndex]?.photos||vetoed){
+      const link=document.createElement("a"), img=document.createElement("img");
+      img.alt="Reviewed as "+item.actual;
+      link.href=img.src="/api/crops/"+encodeURIComponent(item.id)+"/image";
+      link.append(img,item.actual+" → "+(item.call||"Unnamed"));
+      labels.forEach((l,i)=>link.append(document.createElement("br"),titles[l.method]+" "+item.scores[i].toFixed(3)));
+      strip.append(link);
+    }
+  }
+  choice.onchange=draw;
+  draw();
+}
+
 function showLossTiming(groups) {
   const rules={baseline:"Default",edge:"Edge",recent:"Overlap history",both:"Both",fresh:"Both + fresh votes"};
   const method=append("experiment","select","");
@@ -2007,6 +2035,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.paired_coat) showPairedCoat(run.paired_coat);
     if (run.loss_panels) showLossTiming(run.loss_panels);
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
     if (run.stripe_panels) showStripes(run.stripe_panels);

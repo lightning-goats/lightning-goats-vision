@@ -26,3 +26,26 @@ class PairTest(unittest.TestCase):
         rows[-1]["split"]="holdout"
         with self.assertRaises(ValueError):
             pairs(rows)
+
+    def test_color_context_and_equal_brightness(self):
+        from io import BytesIO
+        from PIL import Image
+        from paired_coat import color
+        import numpy as np
+        def feature(rgb):
+            image=Image.new("RGB",(64,64),(25,25,25))
+            image.paste(rgb,(20,20,44,44))
+            out=BytesIO()
+            image.save(out,format="PNG")
+            return color(out.getvalue())
+        brown=feature((150,95,55))
+        gray=feature((100,100,100))
+        self.assertEqual(len(brown),192)
+        self.assertAlmostEqual(np.linalg.norm(brown),1.)
+        self.assertFalse(np.array_equal(brown,gray))
+
+    def test_correct_pair_order_is_not_sufficient_to_reject(self):
+        from paired_coat import metrics
+        rows=[dict(id=n,label=n,split="train",session="a",captured_utc="same") for n in ("Cosmo","Nova")]
+        stats=metrics(rows,[.1,.8],["Nova","Nova"],{"agreement":{"Cosmo"}})
+        self.assertEqual(stats,dict(ordered=1,pairs=1,correct=1,wrong=1,transfers={"agreement":1}))
