@@ -8489,5 +8489,17 @@
     "result": "Real guard remained armed through the 2 s check. Client received null in 1.40–1.86 ms after simulated cuts. Fresh packets stayed suppressed. 491 suite tests and 12 focused checks passed. Rolling OBS 62.6 s at 30 fps with zero losses.",
     "decision": "Require a pinned scene and fresh frame before serving real names. No production pin or public activation.",
     "next": "Measure browser repaint and distinguish in-feed cuts from OBS scene changes."
+  },
+  {
+    "id": "m5-firefox-program-cut-20261220",
+    "timestamp": "2026-12-20T19:16:08.368Z",
+    "revision": "7de399b",
+    "title": "Scene notification through first marker-only Firefox draw",
+    "status": "Measured",
+    "recipe": "python3 browser_zones.py --cuts with headless Firefox, 40% CPU quota and 950 MiB limit. Check tag pixels before and scan the full canvas after each cut.",
+    "input": "Stationary simulated Nova, fake OBS connection, two canvas sizes, three offsets, two WebSocket delivery settings.",
+    "result": "Two early attempts had pre-cut timing failures during full pixel scans. With smaller initial checks all 12 trials cleared. At 1080p wake took 12–19 ms and sample 90–93 ms. At 500 × 432 wake took 13–20 ms and sample 45–165 ms. No restoration. Twelve focused tests passed. OBS showed zero losses across 1863 frames.",
+    "decision": "Keep immediate notification. Actual OBS event generation and compositing delay remain unknown.",
+    "next": "Check discontinuities within a single camera feed."
   }
 ]
