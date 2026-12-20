@@ -93,6 +93,29 @@ def compare(rows,refs,queries,check,*,same_pose=None):
                 summary=summary,decisions=decisions)
 
 
+def visibility_audit(decisions, boxes, scores):
+    """Evaluate pre-existing margins without using manual visibility in decisions."""
+    from head_location import CONFIG as locator
+    counts = {}
+    for d in decisions:
+        key = d["id"]
+        whole,fused = (d["results"][m] for m in ("whole","fused"))
+        for method,choice,accept in (
+                ("whole",whole,True),("fused",fused,True),
+                ("located",fused,scores[key]>=locator["minimum"]),
+                ("agreement",fused,whole["name"]==fused["name"])):
+            for group in ("all","clear" if boxes[key] else "unclear",d["actual"]):
+                c = counts.setdefault(group,{}).setdefault(method,Counter())
+                c["support"]+=1
+                if not accept or choice["margin"]<=CONFIG["margin"]:
+                    c["abstained"]+=1
+                elif choice["name"]==d["actual"]:
+                    c["correct"]+=1
+                else:
+                    c["wrong"]+=1
+    return counts
+
+
 def run(folder,store,check,stage):
     start = time.monotonic()
     def load(name):
@@ -128,12 +151,16 @@ def run(folder,store,check,stage):
         print(report["location"]["summary"])
     else:
         refs,queries = {},{}
-        if stage in ("automatic","kernel"):
+        if stage in ("automatic","kernel","visibility"):
             loc = checked("ear-locate")
             if loc["source"]!=source:
                 raise ValueError("Changed locator inputs")
             auto = {p["id"]:p["box"] for p in loc["location"]["predictions"] if p["method"]=="mined"}
             report["locator"] = digest(loc)
+            if stage=="visibility":
+                scores = {p["id"]:p["score"] for p in loc["location"]["predictions"] if p["method"]=="mined"}
+                if set(auto)!=set(boxes):
+                    raise ValueError("Missing automatic proposal")
             if stage=="kernel":
                 candidate = checked("head-kernel")
                 if candidate["source"]!=digest(loc):
@@ -146,6 +173,7 @@ def run(folder,store,check,stage):
             k = r["id"]
             if boxes[k]:
                 refs[k] = extract(raw,boxes[k])
+            if boxes[k] or stage=="visibility":
                 queries[k] = refs[k] if stage=="manual" else extract(raw,auto[k])
         pair = [r for r in rows if r["label"] in ("Cosmo","Rowan")]
         for name,test,pose in (("five",rows,None),("pair",pair,None),("pose",pair,tags["views"])):
@@ -153,17 +181,26 @@ def run(folder,store,check,stage):
             report[name] = result
             print(name,result["total"],dict(result["support"]),result["summary"])
         report["references"] = digest({k:sha256(v["fused_color"].tobytes()).hexdigest() for k,v in refs.items()})
-    if stage=="kernel":
+    if stage in ("kernel","visibility"):
         old = checked("ear-automatic")
         if (old["references"]!=report["references"] or old["source"]!=report["source"]
                 or old["config"]!=report["config"] or old["locator"]!=report["locator"]):
             raise ValueError("Inconsistent automatic comparison")
         for task in ("pair","pose","five"):
-            for a,b in zip(old[task]["decisions"],report[task]["decisions"],strict=True):
+            retained = [d for d in report[task]["decisions"] if boxes[d["id"]]]
+            if stage=="visibility" and retained!=old[task]["decisions"]:
+                raise ValueError("Clear head replay changed")
+            for a,b in zip(old[task]["decisions"],retained,strict=True):
                 if (a["id"]!=b["id"] or a["actual"]!=b["actual"]
                         or a["results"]["whole"]!=b["results"]["whole"]):
                     raise ValueError("Changed query or baseline")
         report["baseline"] = digest(old)
+        if stage=="visibility":
+            decisions = report["five"]["decisions"]
+            if len(decisions)!=len(rows):
+                raise ValueError("Incomplete visibility replay")
+            report["visibility"] = visibility_audit(decisions,boxes,scores)
+            print(json.dumps(report["visibility"]))
     verify()
     report.update(elapsed_s=time.monotonic()-start,timestamp=datetime.now(UTC).isoformat(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
@@ -174,7 +211,7 @@ def run(folder,store,check,stage):
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
-    parser.add_argument("stage",choices=("manual","locate","automatic","kernel"))
+    parser.add_argument("stage",choices=("manual","locate","automatic","kernel","visibility"))
     parser.add_argument("--guarded",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:

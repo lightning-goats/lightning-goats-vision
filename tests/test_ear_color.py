@@ -28,3 +28,17 @@ class EarColorTest(unittest.TestCase):
         rows[1]["split"]="validation"
         with self.assertRaises(ValueError):
             replay()
+
+    def test_unclear_queries_never_filtered_by_manual_visibility(self):
+        from ear_color import visibility_audit
+        choices = dict(whole=dict(name="Rowan",margin=.02),fused=dict(name="Cosmo",margin=.03))
+        decisions = [dict(id=0,actual="Rowan",results=choices),dict(id=1,actual="Cosmo",results=choices)]
+        def audit(boxes):
+            return visibility_audit(decisions,boxes,[.8,.79])
+        result = audit([None,[0,0,20,20]])
+        self.assertEqual(result["all"],audit([[0,0,20,20],None])["all"])
+        self.assertEqual(result["unclear"]["located"]["wrong"],1)
+        self.assertEqual(result["clear"]["located"]["abstained"],1)
+        self.assertEqual(result["all"]["agreement"]["abstained"],2)
+        self.assertEqual(result["all"]["whole"]["abstained"],2)
+        self.assertEqual(result["all"]["fused"]["correct"],1)
