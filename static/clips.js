@@ -142,7 +142,7 @@ async function metrics() {
     }
   } catch {if(reportRequest===token)el("progress").textContent="Metrics unavailable. Reload to refresh.";}
 }
-async function load(target,refresh=false) {
+async function load(target,refresh=false,link=null) {
   if (busy||start) return;
   resetMetrics();busy=true;dirty=false;stale=false;boxes=[];image=null;frame=null;draw();controls();
   status("Loading…");
@@ -151,11 +151,16 @@ async function load(target,refresh=false) {
       const response=await fetch("/api/clips");
       if (!response.ok) throw Error();
       clips=await response.json();
-      const previous=clip?.session;
+      const previous=link?.session??clip?.session;
       el("clip").replaceChildren();
       clips.forEach((c,i)=>el("clip").add(new Option(c.day+" · "+c.frames+" frames · "+c.session.slice(0,8),String(i))));
       if (!clips.length) {status("No training clips available.");return;}
       const match=clips.findIndex(c=>c.session===previous);
+      if (link && (match<0 || target>=clips[match].frames)) {
+        el("clip").selectedIndex=-1;
+        status("Linked training frame unavailable or expired. Choose another recording.",true);
+        return;
+      }
       if (match<0) target=0;
       el("clip").selectedIndex=Math.max(0,match);
     }
@@ -164,6 +169,12 @@ async function load(target,refresh=false) {
     const response=await fetch(route());
     if (!response.ok) throw Error();
     frame=await response.json();
+    if (link && (frame.hash!==link.hash || frame.frame!==target)) {
+      frame=null;clip=null;stale=true;
+      el("clip").selectedIndex=-1;
+      status("Linked frame has changed. Choose a recording to continue.",true);
+      return;
+    }
     const img=new Image();img.src=route()+"/image";await img.decode();
     if (img.naturalWidth!==960||img.naturalHeight!==540) throw Error();
     image=img;boxes=frame.boxes.slice();
@@ -203,4 +214,7 @@ window.addEventListener("keydown",e=>{
   if(e.key==="ArrowLeft")el("prev").click();
   if(e.key==="ArrowRight")el("next").click();
 });
-load(0,true);
+const linked=/^#clip=([a-f0-9]{64})&frame=(\d{1,2})&hash=([a-f0-9]{64})$/.exec(location.hash);
+if (linked) load(Number(linked[2]),true,{session:linked[1],hash:linked[3]});
+else if (location.hash) status("Invalid training frame link. Reload the clip list to continue.",true);
+else load(0,true);

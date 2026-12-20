@@ -98,9 +98,11 @@ def register(store,session,index,report):
             old=json.loads(prior[0])
             if old.pop("checksum")!=digest(old) or any(old[k]!=run[k] for k in ("session","index","frames","model")):
                 raise ValueError("Existing run differs")
-            return "matched existing decisions"
-        db.execute("INSERT INTO clip_runs VALUES (?,?)",(session,json.dumps(run|dict(checksum=digest(run)))))
-        return "registered"
+        else:
+            db.execute("INSERT INTO clip_runs VALUES (?,?)",(session,json.dumps(run|dict(checksum=digest(run)))))
+        from clip_events import publish
+        publish(db,store.path.parent,session,index,report)
+        return "matched existing decisions" if prior else "registered"
 
 
 def read_index(store,db,session):

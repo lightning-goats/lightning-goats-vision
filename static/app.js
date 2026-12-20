@@ -2044,6 +2044,7 @@ async function showExperiment() {
     if (run.middle_cases) showMiddleCases(run.middle_cases);
     if (run.lighting_cases) showLightingCases(run.lighting_cases);
     if (run.edge_panel) showEdgeReplay(run.edge_panel);
+    if (run.clip_events) showClipEvents(run.clip_events);
     if (run.border_motion) showBorderMotion(run.border_motion);
     if (run.detector_names) showDetectorNames(run.detector_names);
     if (run.projected_panels) showProjectedPanels(run.projected_panels);
@@ -2690,4 +2691,29 @@ function showBorderMotion(cases) {
   }
   mode.onchange=draw;
   draw();
+}
+
+function showClipEvents(clip) {
+  const labels={inward:"Moving inward",outward:"Moving outward",gap:"Brief detection gap",
+    border:"Boundary contact",arrivals:"Several tracks appeared",overlap:"Overlapping boxes",crowd:"Five or more boxes"};
+  const status=append("experiment","p","Checking clip availability…");
+  const container=append("experiment","div","");
+  function link(i,title) {
+    const a=document.createElement("a");
+    a.href="/clips#clip="+clip.session+"&frame="+i+"&hash="+clip.hashes[i];
+    a.textContent=title+" · Frame "+(i+1);
+    const p=document.createElement("p");
+    p.append(a);
+    container.append(p);
+  }
+  get("/api/clips").then(({data})=>{
+    const item=data.find(c=>c.session===clip.session && c.frames===clip.hashes.length);
+    if (!item) {
+      status.textContent="Recording unavailable or expired. The original event counts remain in this report.";
+      return;
+    }
+    status.textContent=item.reviewed+" of "+item.frames+" frames reviewed. Use the arrow keys to inspect adjacent samples.";
+    link(0,"Start review");
+    for (const event of clip.events) link(event.frame,labels[event.kind]+" · "+(event.ms/1000).toFixed(2)+" s");
+  }).catch(()=>{status.textContent="Unable to check recording availability. Reload to retry.";});
 }
