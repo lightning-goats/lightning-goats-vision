@@ -9,8 +9,8 @@ from tracking import Detection, Tracker
 
 def simulate(*, margin, reverse=False, offset=0, burst=1, method="motion", gap=False,
              arrival_needed=None, reciprocal=False, missing=False, ticks=16,
-             replacement_iou=None, shift=0):
-    tracker = Tracker(method, arrival_margin=margin)
+             replacement_iou=None, shift=0, reset_velocity=False, stride=0):
+    tracker = Tracker(method, arrival_margin=margin, reset_arrival_velocity=reset_velocity)
     gate = IdentityGate(NAMES,arrival_needed=arrival_needed,
                         replacement_iou=replacement_iou)
     rows, counts = [], Counter()
@@ -25,6 +25,10 @@ def simulate(*, margin, reverse=False, offset=0, burst=1, method="motion", gap=F
             incumbent = ("Cosmo" if reciprocal else None) if wrong else "Nova"
             frame = [("Nova",50+offset,incumbent),
                      ("Cosmo",150+offset,"Nova" if wrong else "Cosmo")]
+            if stride:
+                # Continue the original motion, then stop after two updates.
+                steps = min(tick-5,2)
+                frame[0] = ("Nova",50+offset-steps*stride,incumbent)
             if tick >= 7:
                 frame = [(truth,x+shift,name) for truth,x,name in frame]
             if missing and tick == 6:

@@ -78,7 +78,37 @@ def replacement_check():
             for i,frame in enumerate(report["frames"])))
 
 
+def velocity_check():
+    """Compare anonymous IDs only on the saved crossing with verified geometry."""
+    from tracking import Detection, Tracker
+
+    raw = (LOCAL/"reader-20261218T201342187399Z.json").read_bytes()
+    reference = json.loads((LOCAL/"reader-20261218T201342187399Z.foreground.json").read_text())
+    days = json.loads((LOCAL/"recording-days.json").read_text())
+    shadow_replay.audit(raw,reference,days)
+    rows = shadow_replay.verify(json.loads(raw),days)
+    for threshold in (.4,.2):
+        baseline = shadow_replay.replay(rows,threshold,arrival_margin=1.)["events"]
+        tracker = Tracker(arrival_margin=1.,reset_arrival_velocity=True)
+        revised = []
+        changed = 0
+        for row,original in zip(rows,baseline,strict=True):
+            geo = row["geometry"]
+            boxes = [Detection(tuple(p["box"]),composite=p["warned"])
+                     for p in geo["proposals"] if p["score"]>=threshold]
+            matches = tracker.step("private",geo["tick"],boxes)
+            changed += sum(m.track!=old["track"] for m,old in zip(matches,original["tracks"],strict=True))
+            revised.append(dict(frame=row["frame"],tracks=[
+                dict(box=list(b.box),track=m.track,blocked=m.obstructed)
+                for b,m in zip(boxes,matches,strict=True)]))
+        print("changed IDs",threshold,changed)
+        for events in (baseline,revised):
+            r = shadow_replay.score(events,reference["samples"])
+            print(r["counts"],[d["tracks"] for d in r["details"]])
+
+
 if __name__ == "__main__":
     crossing()
     platform()
     replacement_check()
+    velocity_check()

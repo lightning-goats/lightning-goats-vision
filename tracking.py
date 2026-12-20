@@ -133,13 +133,15 @@ def spans_pair(box, previous):
 
 
 class Tracker:
-    def __init__(self, method="motion", *, guard_merges=True, arrival_margin=0.0):
+    def __init__(self, method="motion", *, guard_merges=True, arrival_margin=0.0,
+                 reset_arrival_velocity=False):
         if method not in ("overlap", "motion", "appearance"):
             raise ValueError("Unknown tracker")
         self.guard_merges = guard_merges
         if not 0 <= arrival_margin <= 1:
             raise ValueError("Invalid arrival margin")
         self.arrival_margin = arrival_margin
+        self.reset_arrival_velocity = reset_arrival_velocity
         self.previous_boxes = ()
         self.close_pairs = []
         self.merges = []
@@ -231,7 +233,9 @@ class Tracker:
             if old and column is not None and costs[index][column] > close[0]:
                 uncertain = True
             velocity = (0., 0.)
-            if old:
+            # Displacement at a competing arrival may be a change of animal.
+            # Optionally wait for a second position before extrapolating.
+            if old and not (self.reset_arrival_velocity and index in held):
                 a,b = center(old.box)
                 x,y = center(item.box)
                 gap = tick-old.tick
@@ -240,8 +244,7 @@ class Tracker:
             if not (uncertain and old):
                 active[track_id] = Track(item.box, tick, velocity, () if uncertain else item.appearance,
                                          clean=not uncertain)
-            # A tied arrival vetoes identity evidence only. Keep the anonymous
-            # association and motion state identical for paired replays.
+            # The warning never changes the current assignment.
             matches.append(Match(track_id, uncertain or index in held, contested=index in held,
                                  new_track=column is None))
         if observations and self.guard_merges:
