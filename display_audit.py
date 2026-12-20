@@ -72,7 +72,7 @@ def summarize(groups):
 
 
 def evaluate(data):
-    if data["step_ms"]!=STEP or data["scope"] not in ("synthetic","validation","holdout"):
+    if data["step_ms"]!=STEP or data["scope"] not in ("synthetic","training","validation","holdout"):
         raise ValueError("Expected fixed 5 Hz evaluation and explicit scope")
     grouped = defaultdict(list)
     errors,duplicates,crossings,recoveries = [],[],[],[]

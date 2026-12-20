@@ -17,8 +17,14 @@
 <button id="next" disabled>Next</button><strong id="counter"></strong></div>
 <canvas id="frame" width="960" height="540" aria-label="Training frame, drag to mark a goat"></canvas>
 <div class="queue-bar"><label>Identity <select id="name" disabled></select></label>
+<label>Crossing <select id="crossing" disabled><option value="">Choose…</option><option value="no">No crossing</option><option value="yes">Goats crossing</option></select></label>
 <button id="save" disabled>Save frame</button><button id="empty" disabled>Confirm empty frame</button>
 <button id="reload">Reload</button></div>
-<p>Choose a name and drag a rectangle. Use Unknown if unsure. Remove an outline to correct it. Save each frame before moving on. Arrow keys move between frames.</p>
+<p>Choose a name and drag a rectangle. Use Unknown if unsure. Remove an outline to correct it. Mark whether goats are crossing, then save each frame before moving on. Arrow keys move between frames.</p>
 <div id="boxes" class="queue-bar"></div>
+</section>
+<section><h2>Tracking accuracy</h2>
+<p>Offline predictions at 5 Hz. Confirm all frames to score this encounter. Unknown and deferred goats count as visible, with no verified name.</p>
+<p id="progress" role="status"></p><button id="pending" hidden>Next incomplete frame</button>
+<div id="scores"></div>
 </section></main></body></html>

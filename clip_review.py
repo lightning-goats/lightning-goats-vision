@@ -8,6 +8,9 @@ import time
 from recognition import NAMES
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS clip_runs(session TEXT PRIMARY KEY, report TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS clip_crossings(session TEXT, frame INTEGER, revision INTEGER,
+    crossing INTEGER NOT NULL, PRIMARY KEY(session,frame,revision));
 CREATE TABLE IF NOT EXISTS clip_index(session TEXT PRIMARY KEY, manifest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS clip_edits(session TEXT, frame INTEGER, revision INTEGER,
     boxes TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(session,frame,revision));
@@ -99,7 +102,8 @@ def frame(store,session,index,*,image=False,edit=None):
         status=200
         w,h=m["size"]
         if edit is not None:
-            if (not isinstance(edit,dict) or set(edit)!={"revision","boxes","hash"}
+            if (not isinstance(edit,dict) or set(edit)-{"crossing"}!={"revision","boxes","hash"}
+                    or ("crossing" in edit and type(edit["crossing"]) is not bool)
                     or type(edit["revision"]) is not int or edit["hash"]!=f["hash"]):
                 raise ValueError("Invalid request")
             validate(edit["boxes"],w,h)
@@ -110,7 +114,11 @@ def frame(store,session,index,*,image=False,edit=None):
                 boxes=json.dumps(edit["boxes"])
                 updated=datetime.now(UTC).isoformat()
                 db.execute("INSERT INTO clip_edits VALUES (?,?,?,?,?)",(session,index,revision,boxes,updated))
-        return status,dict(frame=index,ms=f["ms"],hash=f["hash"],size=m["size"],revision=revision,
+                if "crossing" in edit:
+                    db.execute("INSERT INTO clip_crossings VALUES (?,?,?,?)",(session,index,revision,edit["crossing"]))
+        marked=db.execute("SELECT crossing FROM clip_crossings WHERE session=? AND frame=? AND revision=?",
+                          (session,index,revision)).fetchone()
+        return status,dict(crossing=bool(marked[0]) if marked else None,frame=index,ms=f["ms"],hash=f["hash"],size=m["size"],revision=revision,
                            updated=updated,boxes=json.loads(boxes))
 
 
@@ -119,6 +127,10 @@ def dispatch(store,method,path,body):
     try:
         if path=="/api/clips" and method=="GET":
             return json_response(200,listing(store))
+        score_path=re.fullmatch(r"/api/clips/([0-9a-f]{64})/metrics",path)
+        if score_path and method=="GET":
+            from clip_metrics import current
+            return json_response(200,current(store,score_path[1]))
         match=re.fullmatch(r"/api/clips/([0-9a-f]{64})/([0-9]{1,2})(/image)?",path)
         if not match or method not in ("GET","POST"):
             raise ValueError("Unknown path")

@@ -8,7 +8,11 @@ from browser_reconnect import process,request,port,wait_for
 
 def check(folder,live=None):
     from tests.test_clip_review import fixture
+    from tests.test_clip_metrics import synthetic_run,mark
     store,key=fixture(folder)
+    synthetic_run(store,key)
+    for i in range(1,12):
+        mark(store,key,i)
     server_port,driver_port=port(),port()
     app=f"http://127.0.0.1:{server_port}"
     driver=f"http://127.0.0.1:{driver_port}"
@@ -35,10 +39,19 @@ def check(folder,live=None):
               c.setPointerCapture=()=>{};by('name').value='Newton';
               for(const [type,f] of [['pointerdown',.25],['pointerup',.75]])
                 c.dispatchEvent(new PointerEvent(type,{isPrimary:true,clientX:r.left+r.width*f,clientY:r.top+r.height*f}));
+              by('crossing').value='no';by('crossing').dispatchEvent(new Event('change'));
               if(!by('next').disabled || by('save').disabled)throw Error("Edit availability");
               by('save').click();
             """)
             wait_for(lambda:js("return by('status').textContent.includes('revision 1')"),"Not saved")
+            wait_for(lambda:js("return by('scores').querySelectorAll('tr').length===7"),"Missing tracking scores")
+            js("""const b=[...by('scores').querySelectorAll('button')].find(x=>x.textContent.startsWith('Crossing'));
+                  b.click();""")
+            ready()
+            if not js("return by('counter').textContent.startsWith('5 /') && by('crossing').value==='yes'"):
+                raise RuntimeError("Wrong crossing frame")
+            js("const p=by('position');p.value=0;p.dispatchEvent(new Event('change'))")
+            ready()
             url=app+"/api/clips/"+key+"/0"
             row=request(url)
             if row["boxes"][0]["name"]!="Newton" or any(abs(a-b)>3 for a,b in zip(row["boxes"][0]["box"],[320,180,960,540])):

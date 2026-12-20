@@ -17,7 +17,9 @@ function controls() {
   el("prev").disabled=locked||dirty||index===0;
   el("next").disabled=locked||dirty||index>=clip.frames-1;
   el("name").disabled=locked;
-  el("save").disabled=locked||!dirty||!boxes.length;
+  el("crossing").disabled=locked||!boxes.length;
+  el("pending").disabled=locked||dirty;
+  el("save").disabled=locked||!dirty||!boxes.length||!el("crossing").value;
   el("empty").disabled=locked||!!boxes.length;
   el("reload").disabled=busy||!!start;
   el("reload").textContent=dirty?"Discard and reload":"Reload";
@@ -48,7 +50,9 @@ function draw(end) {
     ctx.fillStyle=color;ctx.fillText(text,left+5,top+19);
   });
 }
+el("crossing").onchange=changed;
 function changed() {
+  if (!boxes.length) el("crossing").value="";
   dirty=true;status("Unsaved changes · save or discard before moving on.",true);
   draw();controls();
 }
@@ -81,9 +85,57 @@ canvas.onlostpointercapture=()=>{if(start){start=null;draw();controls();}};
 function saved() {
   status((frame.revision?"Saved · revision "+frame.revision:"Unreviewed")+" · "+clip.reviewed+" of "+clip.frames+" frames reviewed");
 }
+let reportRequest=0;
+function resetMetrics() {
+  reportRequest++;
+  el("progress").textContent="";
+  el("scores").replaceChildren();el("pending").hidden=true;
+}
+async function metrics() {
+  resetMetrics();
+  const token=reportRequest;
+  try {
+    const response=await fetch("/api/clips/"+clip.session+"/metrics");
+    if(!response.ok) throw Error();
+    const {pending,total,has_run,metrics:m,ambiguous}=await response.json();
+    if(reportRequest!==token)return;
+    el("progress").textContent=(total-pending.length)+" / "+total+" frames complete. "+
+      (!has_run?"Waiting for detector and identity replay.":ambiguous?"Overlapping boxes make the match ambiguous. Review the outlines.":m?"Confirmed names before overlay layout.":"Predictions ready.");
+    if(pending.length) {
+      el("pending").hidden=false;
+      el("pending").onclick=()=>load(pending.find(i=>i>index)??pending[0]);
+    }
+    if(!m)return;
+    const table=document.createElement("table");
+    table.className="motion-table";
+    const header=table.insertRow();
+    for(const label of ["Goat","Correct","Named","Identifiable","Precision","Coverage"]) {
+      const th=document.createElement("th");th.textContent=label;header.append(th);
+    }
+    const pct=n=>n===null?"—":(100*n).toFixed(1)+"%";
+    for(const [name,s] of Object.entries({Overall:m.overall,...m.goats})) {
+      const row=table.insertRow();
+      for(const value of [name,s.correct,s.named,s.identifiable,pct(s.precision),pct(s.coverage)]) row.insertCell().textContent=value;
+    }
+    const p=document.createElement("p");
+    p.textContent="Detections "+m.detections.hits+" / "+m.overall.visible+" · Extra "+m.detections.extra+
+      " · Duplicate name frames "+m.duplicate_frames.length+" · Switches "+m.overall.switches+
+      " · Longest error "+m.longest_error_ms+" ms · Unnamed "+m.overall.unnamed*200+" ms across goats";
+    el("scores").append(table,p);
+    for(const [label,events] of [["Error",m.errors],["Crossing",m.crossings],["Recovery",m.recoveries],["Duplicate",m.duplicate_frames]]) {
+      for(const event of events) {
+        const b=document.createElement("button"), i=(event.start_ms??event.ms)/200;
+        b.textContent=label+" · frame "+(i+1)+(event.shown?" · "+event.expected+" → "+event.shown:"")+
+          (label==="Recovery"?" · "+event.name+" · "+(event.delay_ms===null?"Not recovered":event.delay_ms+" ms"):"");
+        b.onclick=()=>{if(!busy&&!dirty&&!start&&!stale){load(i);canvas.scrollIntoView();}};
+        el("scores").append(b);
+      }
+    }
+  } catch {if(reportRequest===token)el("progress").textContent="Metrics unavailable. Reload to refresh.";}
+}
 async function load(target,refresh=false) {
   if (busy||start) return;
-  busy=true;dirty=false;stale=false;boxes=[];image=null;frame=null;draw();controls();
+  resetMetrics();busy=true;dirty=false;stale=false;boxes=[];image=null;frame=null;draw();controls();
   status("Loading…");
   try {
     if (refresh) {
@@ -106,6 +158,8 @@ async function load(target,refresh=false) {
     const img=new Image();img.src=route()+"/image";await img.decode();
     if (img.naturalWidth!==960||img.naturalHeight!==540) throw Error();
     image=img;boxes=frame.boxes.slice();
+    el("crossing").value=frame.crossing===null?"":frame.crossing?"yes":"no";
+    metrics();
     el("counter").textContent=(index+1)+" / "+clip.frames+" · "+(frame.ms/1000).toFixed(2)+" s";
     draw();saved();
   } catch {stale=true;status("Frame unavailable. Reload to refresh the clip list.",true);}
@@ -114,16 +168,16 @@ async function load(target,refresh=false) {
 async function save() {
   if (busy||stale||!frame||start) return;
   busy=true;controls();status("Saving…");
-  const edit={revision:frame.revision,hash:frame.hash,boxes};
+  const edit={revision:frame.revision,hash:frame.hash,boxes,crossing:!!boxes.length && el("crossing").value==="yes"};
   try {
     const response=await fetch(route(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(edit)});
-    if (response.status===409) {stale=true;status("Conflict · another review was saved. Reload before editing.",true);return;}
+    if (response.status===409) {resetMetrics();stale=true;status("Conflict · another review was saved. Reload before editing.",true);return;}
     if (!response.ok) throw Error();
     const updated=await response.json();
     if (updated.hash!==frame.hash||updated.revision!==frame.revision+1) throw Error();
     if (!frame.revision) clip.reviewed++;
-    frame=updated;dirty=false;saved();
-  } catch {stale=true;status("Save unconfirmed. Reload to check the stored revision.",true);}
+    frame=updated;dirty=false;saved();metrics();
+  } catch {resetMetrics();stale=true;status("Save unconfirmed. Reload to check the stored revision.",true);}
   finally {busy=false;controls();}
 }
 el("prev").onclick=()=>load(index-1);
