@@ -8381,5 +8381,17 @@
     "result": "46/48 suggestions matched on Dec 19, both errors Rowan called Dexter. Dec 18 restricted choices matched 37/37. Ridge correct/wrong counts were 18/3 and 19/3 versus full 20/2. Fits took 18.39 and 18.50 s.",
     "decision": "Preserve verified labels. Skipped hard cases mattered even after correcting suggestions. Repeated views limit independence. No promotion.",
     "next": "Evaluate prospectively with suspected Rowan and Dexter routed for direct review."
+  },
+  {
+    "id": "m2-masked-review-20261220",
+    "timestamp": "2026-12-20T18:29:19Z",
+    "revision": "34694ac",
+    "title": "Hidden choices for prospective training review",
+    "status": "measured",
+    "recipe": "Run unittest discovery and browser_masked.py with a temporary Firefox profile. Inspect masked_review in the LAN dataset response after dashboard restart.",
+    "input": "Isolated synthetic fixture for browser edits. Live dashboard counts only.",
+    "result": "467 tests passed in 60.705 s. Initial originless script edit rejected with HTTP 403. Firefox label buttons then verified a hidden choice, disagreement and corrected agreement. LAN counts all zero with no pending training crops. OBS process unchanged, 30 fps with zero reported losses in latest 62 s.",
+    "decision": "Keep choices separate from verified labels. Report prospective evidence only once fresh images receive independent reviews.",
+    "next": "Use the first eligible new training receipts. No holdout submissions."
   }
 ]
