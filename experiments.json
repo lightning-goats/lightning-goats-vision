@@ -8213,5 +8213,17 @@
     "result": "Kernel found 30/85 vs 33/85. Three of four small heads found, but only three of 19 Rowan heads. Among 52 agreements, 23 were on unclear crops. All 422 tests passed.",
     "decision": "Keep experimental. Whole plus head retrieval lost three correct first choices.",
     "next": "Seek novel upright and small training views."
+  },
+  {
+    "id": "m2-draft-crops-20261220",
+    "timestamp": "2026-12-20T17:22:16Z",
+    "revision": "bfe01c9",
+    "title": "Identity review from inspected training scenes",
+    "status": "Pending independent review",
+    "recipe": "Guarded draft_crops.py dry run then apply. Verify context, priority queue and export.",
+    "input": "20 training scene drafts inspected. Selected eight distinct targets from eight scenes.",
+    "result": "All eight passed duplicate screening. Seven tentative names, one obscured face. 1,020,268 image bytes. Zero new verified labels. All 425 tests passed.",
+    "decision": "Keep suggestions separate from verified training data. No live output.",
+    "next": "Check the eight priority crops and fit on verified changes."
   }
 ]

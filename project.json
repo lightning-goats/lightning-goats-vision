@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-20T17:15:36+00:00",
+  "updated": "2026-12-20T17:22:35+00:00",
   "summary": "December 20 · Dell streaming at 30 fps · scheduled CUDA imports verified · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
-    "M2 · 20 drafts await review. One training omission has two overlapping outlines, only the retained crop can be staged. Five hourly validation stills are available.",
+    "M2 · Eight new training crops await review, seven with optional names. 20 scene drafts, one omission and five hourly validation stills remain available.",
     "M3 · The kernel head locator improved small heads from 0/4 to 3/4 but fell from 33/85 to 30/85 overall. Five-way first choices fell from 56 to 53. Keep retrieval as reference.",
     "M4 · Joint appearance and ridge kept 52/190 known-name continuations. Removing the target caused three false continuations, all Nova on Cosmo. Live output disabled.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Prioritize independent frontal, upright and small-head training examples. Check whether training scene drafts can fill the gaps. Keep validation and final evaluation separate."
+  "next": "Confirm or correct the eight priority crops before fitting. Seek clearer upright Rowan and frontal Cosmo examples. Keep final evaluation separate."
 }
