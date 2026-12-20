@@ -34,3 +34,20 @@ class InfluenceTest(TestCase):
         gallery[0]["split"]="validation"
         with self.assertRaises(ValueError):
             audit(gallery,train,train,claims,lambda:None)
+
+
+class PanelTest(TestCase):
+    def test_training_scope_and_complete_receipts(self):
+        from influence_review import panels
+        gallery=[dict(id=str(i),label="Nova" if i else "Rowan",session=i>0,day=i>0,
+                      split="train",related_group=i) for i in range(3)]
+        case=dict(id="0",actual="Rowan",name="Nova",reference="1",worst=["1","2"],tested=1)
+        def build(row):
+            return list(panels(gallery,gallery,dict(validation=False,cases=[row])))
+        self.assertEqual(len(build(case)[0]["worst"]),2)
+        for bad in (dict(worst=["1"]),dict(reference="0"),dict(tested=2)):
+            with self.assertRaises(ValueError):
+                build(case|bad)
+        gallery[1]["split"]="holdout"
+        with self.assertRaises(ValueError):
+            build(case)

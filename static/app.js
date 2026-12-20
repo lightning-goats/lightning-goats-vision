@@ -1616,6 +1616,35 @@ function showViews(cases) {
   }
 }
 
+function showInfluence(rows) {
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Select a receipt removal case");
+  const cases=[...rows].sort((a,b)=>Number(a.actual===a.name)-Number(b.actual===b.name));
+  cases.forEach((row,i)=>choice.add(new Option(
+    (i+1)+" · "+row.scope+" · "+row.actual+" → "+row.name+" · "+row.failed+" failed",i)));
+  const detail=append("experiment","p","");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  function draw(){
+    const row=cases[choice.selectedIndex];
+    detail.textContent=row.failed+" of "+row.tested+" removals invalidated this name. "+
+      "Weakest result · score "+row.score.toFixed(3)+" → "+row.without_score.toFixed(3)+
+      " · lead "+row.margin.toFixed(3)+" → "+row.without_margin.toFixed(3)+
+      ". Minimum score 0.5 and lead above 0.2 required.";
+    strip.replaceChildren();
+    [row,row.reference,...row.worst].forEach((item,i)=>{
+      const link=document.createElement("a"), photo=document.createElement("img");
+      link.href="/api/crops/"+encodeURIComponent(item.id)+"/image";
+      photo.src=link.href;
+      photo.alt=(i===0?"Query":i===1?"Nearest":"Removed")+" · "+(item.label||item.actual);
+      link.append(photo,photo.alt);
+      strip.append(link);
+    });
+  }
+  choice.onchange=draw;
+  draw();
+}
+
 function showDexterCheck(panels) {
   for (const panel of panels) {
     append("experiment","h4",panel.title);
@@ -1766,6 +1795,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.influence?.length) showInfluence(run.influence);
     if (run.dexter_panels?.length) showDexterCheck(run.dexter_panels);
     if (run.exposure?.length) showExposure(run.exposure);
     if (run.wire_cases?.length) showWireCases(run.wire_cases);
