@@ -8717,5 +8717,17 @@
     "result": "On the 100 marked photos, whole crops got 70 correct, marked heads 57 and automatic heads 59. The automatic box reversed the persistent error at 43.6% overlap. Marked heads failed all three removal errors.",
     "decision": "Reject the head color veto. Manual and automatic head scores agreed on 35 incorrect calls.",
     "next": "Inspect differences in facial markings across independent dates."
+  },
+  {
+    "id": "m3-facial-pattern-20261220",
+    "timestamp": "2026-12-20T20:57:28.331Z",
+    "revision": "b941d7c",
+    "title": "Does the placement of facial markings matter?",
+    "status": "Private diagnostic",
+    "recipe": "Train on 17 paired views across dates. Compare pooled two-sided contrast with a symmetric grid. Apply frozen rules to ten validation Nova calls after overlap and duplicate checks.",
+    "input": "143 training crops, 100 with marked heads, and 36 archived proposals on a previously examined validation date. No holdout queries.",
+    "result": "Grid gave 90/100 with marked heads and 75/100 with automatic heads. Pooled gave 84 and 80. Grid retained 16 correct and zero wrong names on 33 named validation targets, losing one correct Nova. Six of ten automatic boxes reached 50% overlap.",
+    "decision": "Keep experimental. Two accepted Nova calls had less than 1% head overlap. A correct classification can come from other image regions.",
+    "next": "Inspect automatic head boxes in the private comparison before choosing the next localization experiment."
   }
 ]
