@@ -2037,6 +2037,7 @@ async function showExperiment() {
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
     if (run.rank_cases) showRankCases(run.rank_cases);
+    if (run.herd_cases) showTransferCases(run.herd_cases,true);
     if (run.transfer_cases) showTransferCases(run.transfer_cases);
     if (run.pattern_cases) showPairedHeads(run.pattern_cases.training,run.pattern_cases.validation);
     if (run.head_pairs) showPairedHeads(run.head_pairs);
@@ -2242,7 +2243,17 @@ function showRankCases(rows) {
   refresh();
 }
 
-function showTransferCases(rows) {
+function showTransferCases(rows,herd=false) {
+  const methods=[["balanced","Equal weights"],["rank","Photo ranking"]];
+  const columns=herd?[["before","Two goats"],["after","Five goats"]]:methods;
+  let method;
+  if (herd) {
+    method=append("experiment","select","");
+    method.setAttribute("aria-label","Head location method");
+    for (const [key,label] of methods) method.add(new Option(label,key));
+    method.onchange=refresh;
+  }
+  const prediction=(row,key)=>herd?row[key][method.value]:row[key];
   const goat=append("experiment","select","");
   goat.setAttribute("aria-label","Goat to inspect");
   for (const name of [...new Set(rows.map(r=>r.label))].sort()) goat.add(new Option(name,name));
@@ -2255,21 +2266,21 @@ function showTransferCases(rows) {
     strip.replaceChildren();
     const row=rows[Number(photo.value)];
     if (!row) return;
-    for (const [k,label] of [["balanced","Equal weights"],["rank","Photo ranking"]]) {
-      const score=row.manual?"IoU "+row[k].iou.toFixed(2):"unclear";
-      headImage(strip,row.id,label+" · "+score,row.manual,row[k].box);
+    for (const [k,label] of columns) {
+      const score=row.manual?"IoU "+prediction(row,k).iou.toFixed(2):"unclear";
+      headImage(strip,row.id,label+" · "+score,row.manual,prediction(row,k).box);
     }
   }
   function refresh() {
     const subset=rows.filter(r=>r.label===goat.value);
     const clear=subset.filter(r=>r.manual);
-    const hits=k=>clear.filter(r=>r[k].iou>=.5).length;
-    stats.textContent=clear.length+" marked heads · "+hits("balanced")+" equal weight hits · "+
-      hits("rank")+" ranking hits · "+(subset.length-clear.length)+" unclear";
+    const hits=k=>clear.filter(r=>prediction(r,k).iou>=.5).length;
+    const counts=columns.map(([k,label])=>label+" "+hits(k)+"/"+clear.length).join(" · ");
+    stats.textContent=counts+" · "+(subset.length-clear.length)+" unclear";
     photo.replaceChildren();
     subset.forEach((r,i)=>{
-      const outcome=k=>r[k].iou>=.5?"hit":"miss";
-      const label=r.manual?outcome("balanced")+" / "+outcome("rank"):"unclear";
+      const outcome=k=>prediction(r,k).iou>=.5?"hit":"miss";
+      const label=r.manual?columns.map(([k])=>outcome(k)).join(" / "):"unclear";
       photo.add(new Option((i+1)+" · "+r.day+" · "+label,String(rows.indexOf(r))));
     });
     draw();
