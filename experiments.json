@@ -8105,5 +8105,17 @@
     "result": "Across ten one-error motion trials, wrong names lasted 1000 ms total originally, 400 ms with near-tie holds and zero with wider holds. For five-error trials the wider hold still allowed 4000 ms. On clean scores correct observations fell from 205 to 190 of 270. All 377 tests passed.",
     "decision": "Keep the live configuration unchanged. The two extra holds on the 0.20 recorded trace lack independent identity evidence.",
     "next": "Measure additional confirmation after an ambiguous arrival, including the delay to a correct name."
+  },
+  {
+    "id": "m4-confirmation-20261220",
+    "timestamp": "2026-12-20T16:34:00Z",
+    "revision": "7ef534b",
+    "title": "Competing arrivals and lost tracks",
+    "status": "Synthetic only",
+    "recipe": "python3 arrival_confirmation.py",
+    "input": "5 Hz, two goats, three confirmation lengths, ten variants per burst.",
+    "result": "Six fresh observations reduced clean correct coverage from 350/430 to 290/430. One missed frame let a wrong name through for 400 ms on a new ID. All 382 tests passed.",
+    "decision": "Keep defaults. Persistent swaps still get through.",
+    "next": "Check spatial continuity across track replacement."
   }
 ]
