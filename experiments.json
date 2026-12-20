@@ -8249,5 +8249,17 @@
     "result": "Two days kept 17 correct and eight wrong, down from 30 correct and nine wrong. Every false Rowan match survived. Requiring different frame locations kept 11 correct and seven wrong.",
     "decision": "Reject both filters and the stronger rival check. No live changes.",
     "next": "Compare head galleries with balanced reference counts."
+  },
+  {
+    "id": "m3-balanced-gallery-20261220",
+    "timestamp": "2026-12-20T17:34:35Z",
+    "revision": "47b7672",
+    "title": "Equal head reference counts by goat",
+    "status": "Private comparison rejected",
+    "recipe": "ear_support.py --balance 0 and 1 then ear_balance.py. Batches ran in 42.3 and 40.2 s. Camera guard delayed batch 1. All 433 tests passed.",
+    "input": "136 training images with four or six references per identity averaged across every subset. Same original predictions verified.",
+    "result": "Precision fell from 30/39 to 31/51. Four Rowan images were called Dexter. Dell Firefox verified the private comparison at both widths.",
+    "decision": "Keep this method out of live output. No final evaluation data used.",
+    "next": "Inspect missing reference poses. Laptop check pending."
   }
 ]
