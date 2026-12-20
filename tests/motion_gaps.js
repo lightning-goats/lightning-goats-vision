@@ -1,16 +1,18 @@
 // Exercise the regular canvas renderer at 30 Hz between 5 Hz observations.
 // The scripted motion is linear except at camera cuts and visibility changes.
-window.motionGaps = function(clips,width,height,delay,drops,limit) {
+window.motionGaps = function(clips,width,height,delay,drops,limit,fast,shift) {
   const now=Date.now, origin=now(), line=ctx.lineTo, text=ctx.fillText;
   canvas.style.width=width+"px";
   canvas.style.height=height+"px";
   geometry={crop:[0,0,1,1],scene:[0,0,1,1],mirror:false,reserved:[]};
+  geometry.five_hz_guard=limit==="guard";
+  if(geometry.five_hz_guard)limit=650;
   const results={};
   try {
     for(const clip of clips) {
       clear();
       ordering=undefined;
-      const rows=clip.frames, gap=clip.encounter==="crowd"?6:9;
+      const rows=clip.frames, gap=Math.ceil((clip.encounter==="crowd"?6:9)/(fast?2:1))+shift;
       const stats={visible:0,drawn:0,wrong:0,absent:0,outside:0,unsupported:0,duplicate:0,
                    expired:0,ages:[],distances:[]};
       let next=0, epoch, start, painted, tip;
@@ -44,7 +46,7 @@ window.motionGaps = function(clips,width,height,delay,drops,limit) {
           stats.drawn++;
           const age=Date.now()-active.frame_ms;
           stats.ages.push(age);
-          if(age>=limit)stats.expired++;
+          if(age>=limit || Date.now()>=active.expires_ms)stats.expired++;
           if(!current.tags.some(tag=>tag.name===name))stats.unsupported++;
           const own=animals.find(a=>a.name===name);
           const distance=a=>Math.hypot(a.x-px,a.y-py);

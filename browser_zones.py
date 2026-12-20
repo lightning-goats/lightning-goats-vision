@@ -308,6 +308,7 @@ def main():
     parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
+    parser.add_argument("--fast-gaps",action="store_true",help="Replay at double motion speed with shifted outages")
     parser.add_argument("--gaps",action="store_true",help="Measure pointer drift and stale draws through lost packets")
     parser.add_argument("--display-audit",action="store_true",help="Score synthetic tag draws in Firefox")
     parser.add_argument("--geometry", type=Path, default=ROOT/"overlay_geometry.example.json")
@@ -331,13 +332,14 @@ def main():
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
             request(base+"/url","POST",{"url":page.as_uri()})
-            if args.gaps:
+            if args.gaps or args.fast_gaps:
                 from display_audit import fixture
                 from motion_gaps import measure
                 def trial(params):
                     return request(base+"/execute/sync","POST",dict(
                         args=params,script="return window.motionGaps(...arguments)"))["value"]
-                for row in measure(fixture()["encounters"],trial):
+                clips=fixture(stride=2 if args.fast_gaps else 1)["encounters"]
+                for row in measure(clips,trial,fast=args.fast_gaps):
                     print(json.dumps(row),flush=True)
                 return
             if args.display_audit:

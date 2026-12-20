@@ -70,6 +70,17 @@ function rect(value) {
     value[0] + value[2] <= 1.000001 && value[1] + value[3] <= 1.000001;
 }
 
+// At 5 Hz a lost update can leave pointers over a neighboring goat.
+// Shorten the entire snapshot when two named boxes are within half a body.
+function displayExpiry(packet) {
+  if (!geometry?.five_hz_guard) return packet.expires_ms;
+  const close = packet.tracks.some(({box:[x,y,w,h]},i) =>
+    packet.tracks.slice(i+1).some(({box:[a,b,c,d]}) =>
+      Math.abs(x+w/2-a-c/2) <= .75*(w+c) &&
+      Math.abs(y+h/2-b-d/2) <= .75*(h+d)));
+  return Math.min(packet.expires_ms,packet.frame_ms+(close ? 200 : 300));
+}
+
 function accept(packet) {
   const now = Date.now();
   if (!packet || packet.version !== 1 || packet.simulated !== preview ||
@@ -101,8 +112,10 @@ function accept(packet) {
     ids.add(track.id);
     names.add(track.name);
   }
-  active = {...packet, reserved, scores: previewScores(packet.scores, now),
-    deadline: performance.now() + Math.min(850, packet.expires_ms - now)};
+  const expiry = displayExpiry(packet);
+  if (expiry <= now) return clear();
+  active = {...packet, expires_ms:expiry, reserved, scores: previewScores(packet.scores, now),
+    deadline: performance.now() + Math.min(850, expiry - now)};
   clearTimeout(expiryTimer);
   const accepted = active;
   if (!packet.tracks.length) positions.clear();

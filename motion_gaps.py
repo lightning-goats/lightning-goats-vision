@@ -5,6 +5,8 @@ COUNTS=("visible","drawn","wrong","absent","outside","unsupported","duplicate","
 
 
 def summarize(rows,limit):
+    if limit=="guard":
+        limit=300
     def quantiles(key):
         values=sorted(v for r in rows.values() for v in r[key])
         if not values:
@@ -20,11 +22,13 @@ def summarize(rows,limit):
                 cases={k:{n:r[n] for n in COUNTS} for k,r in rows.items()})
 
 
-def measure(clips,trial):
+def measure(clips,trial,*,fast=False):
     for width,height in ((512,288),(1920,1080)):
-        for delay,drops in ((0,0),(0,3),(80,0),(80,3)):
-            for limit in (650,250,200):
-                rows=trial([clips,width,height,delay,drops,limit])
+        cases=((0,0,0),(80,0,0),(80,3,-1),(80,3,0),(80,3,1)) if fast else (
+            (0,0,0),(0,3,0),(80,0,0),(80,3,0))
+        for delay,drops,shift in cases:
+            for limit in (650,250,200,"guard"):
+                rows=trial([clips,width,height,delay,drops,limit,fast,shift])
                 if set(rows)!={c["encounter"] for c in clips}:
                     raise ValueError("Incomplete cases")
-                yield dict(width=width,delay=delay,drops=drops,limit=limit,**summarize(rows,limit))
+                yield dict(width=width,fast=fast,shift=shift,delay=delay,drops=drops,limit=limit,**summarize(rows,limit))

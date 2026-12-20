@@ -34,6 +34,7 @@ async function start() {
     if (!response.ok) throw Error();
     const configured = await response.json();
     if (!rect(configured.crop) || !rect(configured.scene) || typeof configured.mirror !== "boolean" ||
+        (configured.five_hz_guard !== undefined && typeof configured.five_hz_guard !== "boolean") ||
         (configured.require_dynamic !== undefined && typeof configured.require_dynamic !== "boolean") ||
         !Array.isArray(configured.reserved) || !configured.reserved.every(rect)) return;
     geometry = configured;
