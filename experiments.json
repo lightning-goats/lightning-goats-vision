@@ -8453,5 +8453,17 @@
     "result": "All 11 names and eight clears matched per cycle. Fixed interval p95 113/98 ms. Timestamp scheduling p95 5/7 then 68/22 ms. Pointer p95 1.16/4.36 px. Eleven focused tests passed.",
     "decision": "Keep scheduled preview reads. Timing measures rebased replay to canvas only. No production deployment.",
     "next": "Measure motion and gap handling on more complex tracks. Verify live camera timing separately."
+  },
+  {
+    "id": "m5-motion-gaps-20261220",
+    "timestamp": "2026-12-20T19:02:14Z",
+    "revision": "d817454",
+    "title": "Crossing drift between 5 Hz observations",
+    "status": "simulated",
+    "recipe": "Run browser_zones.py --gaps and --fast-gaps separately in isolated Firefox. See M5.md for the proximity and motion limits.",
+    "input": "Five scripted tracker encounters at 30 simulated draw ticks per second. Two sizes, 90 combinations, 80 ms delay and shifted three-packet outages.",
+    "result": "650 ms allowed 40/48 rival placements at normal speed with losses. Optional motion limit produced zero rivals in 18 settings but 75/74 outside-width draws at double speed with delay and central outage. 486 tests passed.",
+    "decision": "Keep options off by default. Motion limits cut useful draw time and do not validate actual video alignment.",
+    "next": "Test separate deadlines for each track and measure placement during fast movement."
   }
 ]
