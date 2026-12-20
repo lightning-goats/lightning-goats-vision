@@ -8,7 +8,7 @@ from recognition import digest
 from sequence_identity import project
 
 
-def load(path,root):
+def load(path,root, *, with_frames=False):
     if path.stat().st_size>512*1024:
         raise ValueError("Oversized sequence")
     data=json.loads(path.read_text())
@@ -33,7 +33,8 @@ def load(path,root):
             or digest(index)!=run["index"] or run["index"]!=data["index"]
             or project(data["frames"])!=run["frames"]):
         raise ValueError("Unregistered decisions")
-    return timeline(index,data["frames"])
+    rows = timeline(index,data["frames"])
+    return (key, rows, data["frames"]) if with_frames else rows
 
 
 def timeline(index,frames):

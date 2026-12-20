@@ -23,7 +23,7 @@ ctx.fillText=function(label,x,y){
   else if(canvas.dataset.sample && window.samples.length<100) {
     const [epoch,seq,stamp]=JSON.parse(canvas.dataset.sample),last=window.samples.at(-1);
     if(!last || last.epoch!==epoch || last.seq!==seq)
-      window.samples.push({epoch,seq,age:Date.now()-stamp,tags});
+      window.samples.push({epoch,seq,stamp,age:Date.now()-stamp,tags});
   }
   return out;
 };

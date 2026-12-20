@@ -306,6 +306,7 @@ def shutdown_trials(base, folder, websocket=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--freeze", action="store_true", help="Replay visual freeze decisions in the canvas")
+    parser.add_argument("--interrupted-report",type=Path,help="Replay a verified private sequence with a freeze")
     parser.add_argument("--feed",action="store_true",help="Measure private feed reset and recovery")
     parser.add_argument("--cuts",action="store_true",help="Measure simulated program cuts over WebSocket")
     parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
@@ -335,6 +336,9 @@ def main():
         session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
+            if args.interrupted_report:
+                from sequence_interruption import trials
+                return trials(base,folder,args.interrupted_report)
             if args.feed:
                 from browser_feed import trials
                 return trials(base, folder)
