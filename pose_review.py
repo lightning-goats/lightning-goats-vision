@@ -29,7 +29,7 @@ def checked_scores(report,gate):
 
 
 def publish(folder,store,check):
-    _,tags,vis,report = inputs(folder,store,check)
+    _,tags,vis,report = inputs(folder,store,check,archive=True)
     gate = json.loads((folder/"pose-gate.json").read_text())
     if gate.pop("checksum")!=digest(gate) or gate["source"]!=digest([tags,vis,report]):
         raise ValueError("Inconsistent pose reports")
@@ -39,7 +39,7 @@ def publish(folder,store,check):
                   status="Private training replay",revision=gate["revision"],
                   timestamp=datetime.now(UTC).isoformat(),
                   recipe="pose_gate.py and pose_review.py with one training day held out at a time.",
-                  input="Reviewed training goats with provisional direction and posture tags.",
+                  input="Archived replay on 136 training images. Later reviews are excluded. Direction and posture tags are provisional.",
                   result="Select a visibility check to compare retained errors and lost correct names. Scores are not probabilities.",
                   decision="Keep these filters experimental.",next="Review retained errors under each check.",
                   training_views=report|dict(heads=True,items=items,threshold=CONFIG["threshold"]))

@@ -61,3 +61,14 @@ class PoseGateTest(TestCase):
         gate["predictions"].append(p)
         with self.assertRaises(ValueError):
             checked_scores(report,gate)
+
+    def test_archive_only_allows_additions_outside_validation(self):
+        from head_views import archived_subset
+        from recurring_views import unchanged
+        first = dict(id=1,split="train",revision=1)
+        original = dict(samples=[first])
+        added = dict(samples=[first,dict(id=2,split="train")])
+        self.assertTrue(archived_subset(original,added))
+        self.assertFalse(unchanged(original,added))
+        for samples in ([],[first|dict(revision=2)],[first,dict(id=2,split="validation")]):
+            self.assertFalse(archived_subset(original,dict(samples=samples)))

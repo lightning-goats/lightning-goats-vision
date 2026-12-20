@@ -16,7 +16,16 @@ from reviewed_dataset import snapshot
 from training_views import summarize
 
 
-def inputs(folder,store,check):
+def archived_subset(frozen,current):
+    """Only for displaying finished reports. All original reviews must survive exactly."""
+    ids = {r["id"] for r in frozen["samples"]}
+    if any(r["id"] not in ids and r["split"] not in ("train","holdout") for r in current["samples"]):
+        return False
+    subset = current | dict(samples=[r for r in current["samples"] if r["id"] in ids])
+    return unchanged(frozen,subset)
+
+
+def inputs(folder,store,check,*,archive=False):
     def load(name):
         return json.loads((folder/(name+".json")).read_text())
     def checked(name):
@@ -44,7 +53,8 @@ def inputs(folder,store,check):
     report = summarize(rows,tags["views"],guesses,scan["pairs"],heads=boxes)
     days = json.loads((store.path.parent/"recording-days.json").read_text())
     check()
-    if not unchanged(manifest,snapshot(store,days,"America/Denver")):
+    valid = archived_subset if archive else unchanged
+    if not valid(manifest,snapshot(store,days,"America/Denver")):
         raise ValueError("Reviews changed")
     return cohort,tags,vis,report
 
