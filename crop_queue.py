@@ -309,7 +309,8 @@ class CropQueue:
                 db.execute("INSERT INTO crop_context VALUES (?, ?)", (crop_id, context))
         return crop_id, True
 
-    def priority_page(self, db, filters, values, offset):
+    @staticmethod
+    def priority_page(db, filters, values, offset, *, variety="original"):
         """Balance training receipts across recording days, positions and hours."""
         db.execute("BEGIN")
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='dataset_roles'").fetchone():
@@ -317,6 +318,10 @@ class CropQueue:
         roles = assignments(db)
         zone = ZoneInfo("America/Denver")
         days, views, hours = defaultdict(set), defaultdict(set), defaultdict(set)
+        if variety not in ("original", "rotate", "rare"):
+            raise ValueError("Unknown priority method")
+        seen_views = defaultdict(set)
+        bins = {}
         pending = []
         rows = db.execute("""
             SELECT id, provenance, label, revision, updated, (""" + " AND ".join(filters) + """) AS eligible
@@ -341,6 +346,13 @@ class CropQueue:
             day = (camera,stamp.date().isoformat())
             region = (camera,third)
             hour = (camera,stamp.hour)
+            if variety != "original":
+                aspect = (box[2]-box[0])/(box[3]-box[1])
+                cell = (camera, 4*(box[0]+box[2])//frame[0], 2*(box[1]+box[3])//frame[1],
+                        "wide" if aspect>1.25 else "tall" if aspect<.8 else "square")
+                bins[item["id"]] = cell
+                if item["label"] not in (None,"Defer"):
+                    seen_views[cell].add(meta["session"])
             if item["label"] not in (None,"Defer"):
                 days[day].add(meta["session"])
                 views[region].add(meta["session"])
@@ -370,6 +382,16 @@ class CropQueue:
                 seen[bucket] += 1
                 return tier,seen[bucket]
             ranked.sort(key=round_number)
+        if variety != "original":
+            # Rotate within the same fresh/deferred, receipt and day support tiers.
+            turns = defaultdict(int)
+            def exposure(pair):
+                tier,entry = pair
+                cell = bins[entry[0]["id"]]
+                turn = turns[tier,cell]
+                turns[tier,cell] += 1
+                return tier,turn,len(seen_views[cell]) if variety == "rare" else 0
+            ranked.sort(key=exposure)
         page = []
         for _,(item,day,region,hour) in ranked[offset:offset+50]:
             item["priority"] = {"day":day[1],"day_receipts":len(days[day]),
