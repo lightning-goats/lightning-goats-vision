@@ -16,7 +16,7 @@ from reviewed_dataset import snapshot
 from training_views import summarize
 
 
-def publish(folder,store,check):
+def inputs(folder,store,check):
     def load(name):
         return json.loads((folder/(name+".json")).read_text())
     def checked(name):
@@ -46,6 +46,11 @@ def publish(folder,store,check):
     check()
     if not unchanged(manifest,snapshot(store,days,"America/Denver")):
         raise ValueError("Reviews changed")
+    return cohort,tags,vis,report
+
+
+def publish(folder,store,check):
+    cohort,tags,vis,report = inputs(folder,store,check)
     matched = [x for x in report["items"] if x["pose_days"]]
     unclear = sum(x["pose_days"] is None for x in report["items"])
     wrong = [x for x in matched if x["call"] and x["call"]!=x["name"]]
