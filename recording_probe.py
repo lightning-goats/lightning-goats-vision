@@ -30,12 +30,22 @@ def capture(path, anchors, db, report):
         raise ValueError("Expected an approved local MKV")
     if managed and (path.is_symlink() or not PATTERN.fullmatch(path.name) or path.stat().st_size>LIMIT):
         raise ValueError("Invalid managed clip")
-    if not 1 <= len(anchors["boxes"]) <= 30:
-        raise ValueError("Select at most six seconds")
+
     with path.open("rb") as f:
         session = file_digest(f, "sha256").hexdigest()
     if managed and path.stem[-64:]!=session:
         raise ValueError("Changed clip")
+    if anchors is None:
+        row=db.execute("SELECT manifest FROM clip_index WHERE session=?",(session,)).fetchone()
+        if not row:
+            raise ValueError("Prepare training clip first")
+        index=json.loads(row[0])
+        from clip_review import permitted
+        if not permitted(db,LOCAL,session,index):
+            raise ValueError("Training clip required")
+        anchors=dict(source=session,boxes=[None]*len(index["frames"]))
+    if not 1 <= len(anchors["boxes"]) <= 30:
+        raise ValueError("Select at most six seconds")
     check_sample(db, session, anchors)
     gate = OverlayGate()
     guard = SnapshotGuard()
@@ -84,7 +94,7 @@ def main():
     from instar import save
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
-    parser.add_argument("annotations", type=Path)
+    parser.add_argument("annotations", type=Path,nargs="?",help="Omit to use indexed sample count")
     args = parser.parse_args()
     stamp = datetime.now(UTC)
     path = LOCAL / stamp.strftime("motion-%Y%m%dT%H%M%S%fZ.json")
@@ -93,7 +103,7 @@ def main():
     database = ROOT / json.loads((ROOT/"config.json").read_text())["database"]
     try:
         with closing(sqlite3.connect(database.as_uri()+"?mode=ro", uri=True)) as db:
-            capture(args.recording,json.loads(args.annotations.read_text()),db,report)
+            capture(args.recording,json.loads(args.annotations.read_text()) if args.annotations else None,db,report)
         report["status"] = "measured"
     except Exception as exc:
         report["status"] = type(exc).__name__

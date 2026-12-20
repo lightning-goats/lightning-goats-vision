@@ -64,11 +64,14 @@ def decode(stream,trace,check):
     from pascal_probe import telemetry,check_headroom
     check_headroom(telemetry())
     import numpy as np
+    size=tuple(trace.get("frame_size",(1920,1080)))
+    if size not in ((1920,1080),(1280,720)):
+        raise ValueError("Unsupported dimensions")
     vectors,geometry = [],[]
     with av.open(stream,format="matroska",options={"protocol_whitelist":"file"},
                  hwaccel=HWAccel("cuda",allow_software_fallback=False)) as video:
         codec=video.streams.video[0].codec_context
-        if (codec.width,codec.height)!=(1920,1080):
+        if (codec.width,codec.height)!=size:
             raise ValueError("Unexpected geometry")
         codec.thread_count=1
         index=0
@@ -80,15 +83,16 @@ def decode(stream,trace,check):
                 check_headroom(telemetry())
             if n%10==0:
                 check()
-            if n>300 or frame.time is None or (frame.width,frame.height)!=(1920,1080):
+            if n>300 or frame.time is None or (frame.width,frame.height)!=size:
                 raise ValueError("Unexpected frame")
             row=trace["frames"][index]
             if frame.time<row["timestamp"]-.0005:
                 continue
             if abs(frame.time-row["timestamp"])>.0005:
                 raise ValueError("Recording timestamps changed")
-            for item in row["items"]:
+            if row["items"]:
                 image=frame.to_image()
+            for item in row["items"]:
                 b=item["box"]
                 if max(abs(a-v) for a,v in zip(appearance(image,b),item["appearance"],strict=True))>2/255:
                     raise ValueError("Recording colors changed")
@@ -99,7 +103,7 @@ def decode(stream,trace,check):
                                      captured_utc=row["timestamp"]))
             index+=1
             if index==len(trace["frames"]):
-                return np.stack(vectors),flags(geometry)
+                return (np.stack(vectors) if vectors else np.empty((0,630))),flags(geometry)
     raise ValueError("Incomplete recording")
 
 
