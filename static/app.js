@@ -776,6 +776,11 @@ async function loadSummary() {
       ? "Dell training jobs · " + (jobs.join(" · ") || "No jobs submitted")
       : "Training status unavailable";
     byId("dataset-status").textContent = `${data.pending} pending of ${data.recorded} recorded crops · ${data.duplicates || 0} duplicate views excluded · ${data.synthetic} synthetic crops excluded`;
+    const masked = data.masked_review;
+    if (masked) {
+      byId("dataset-status").append(document.createElement("br"),
+        `Hidden assistant suggestions · ${masked.agreed} agreed · ${masked.disagreed} disagreed · ${masked.withheld} withheld · ${masked.pending} awaiting review · ${masked.excluded} excluded · ${masked.expired} expired`);
+    }
     byId("progress").replaceChildren();
     for (const [name, counts] of Object.entries(data.goats)) {
       const item = append("progress", "div", "");

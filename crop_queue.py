@@ -36,6 +36,19 @@ CREATE TRIGGER IF NOT EXISTS remove_visual_suggestion AFTER DELETE ON crops
 BEGIN
     DELETE FROM visual_suggestions WHERE crop_id=OLD.id;
 END;
+CREATE TABLE IF NOT EXISTS masked_votes (
+    crop_id TEXT PRIMARY KEY, batch TEXT NOT NULL, day TEXT NOT NULL,
+    name TEXT, updated TEXT NOT NULL, expired INTEGER NOT NULL DEFAULT 0
+);
+CREATE TRIGGER IF NOT EXISTS expire_masked_vote AFTER DELETE ON crops
+BEGIN
+    UPDATE masked_votes SET expired=1 WHERE crop_id=OLD.id;
+END;
+CREATE TRIGGER IF NOT EXISTS prevent_hint BEFORE INSERT ON visual_suggestions
+WHEN EXISTS(SELECT 1 FROM masked_votes WHERE crop_id=NEW.crop_id AND expired=0)
+BEGIN
+    SELECT RAISE(ABORT, 'Independent review pending');
+END;
 CREATE TABLE IF NOT EXISTS crop_context (
     crop_id TEXT PRIMARY KEY REFERENCES crops(id), image BLOB NOT NULL
 );
@@ -474,6 +487,8 @@ class CropQueue:
                              (crop_id,)).fetchone()
             if not row or recording_role(review_fields(row),assignments(db))[0]!="train":
                 raise ValueError("Need a fresh training crop")
+            if db.execute("SELECT 1 FROM masked_votes WHERE crop_id=? AND expired=0",(crop_id,)).fetchone():
+                raise ValueError("Independent review pending")
             db.execute("INSERT OR REPLACE INTO visual_suggestions VALUES (?,?,?,?)",
                        (crop_id,name,cue.strip(),datetime.now(UTC).isoformat()))
 
@@ -524,6 +539,8 @@ class CropQueue:
             decisions = []
             conflicts, duplicates = review_groups(items, names, db,decisions)
             held = {key for group in conflicts for key in group["ids"]}
+            from masked_review import tally
+            masked = tally(db,items,roles,held.union(duplicates))
             for row in items:
                 meta = row["provenance"]
                 if meta["source"] != "approved-recording":
@@ -548,7 +565,7 @@ class CropQueue:
         free = shutil.disk_usage(self.path.parent).free
         goats = {name: {"verified": counts[name], "days": len(days[name]),
                         "missing_conditions": sorted(missing[name])} for name in names}
-        return {"goats": goats, "splits": support, "initial_target": 200, "recorded": recorded,
+        return {"goats": goats, "masked_review": masked, "splits": support, "initial_target": 200, "recorded": recorded,
                 "confirmed_pairs":[p for p in decisions if p["chosen"]][-12:],
                 "conflicts": conflicts[:12], "held": len(held), "duplicates": len(duplicates),
                 "pending": pending, "synthetic": synthetic, "used_bytes": used,
