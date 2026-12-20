@@ -114,6 +114,7 @@ function controls() {
   queue.disabled = busy || !queue.length;
   byId("queue-next").disabled = busy || !hasNextPage;
   byId("queue-prev").disabled = busy || !queueOffset;
+  byId("training-guide").hidden = !byId("training-guide").hasAttribute("href") || byId("queue-split").value !== "train";
   byId("priority-refresh").hidden = byId("queue-filter").value !== "priority";
   byId("priority-refresh").disabled = busy;
   byId("skip").disabled = busy || (queue.length < 2 && !hasNextPage);
@@ -1097,6 +1098,12 @@ async function loadProject() {
     link.textContent = report.title + " · " + report.status;
     row.append(link);
   }
+  const guide = reports.filter(r=>r.id.startsWith("training-views-"))
+    .sort((a,b)=>b.timestamp.localeCompare(a.timestamp))[0];
+  if (guide) {
+    byId("training-guide").href = "#run=" + encodeURIComponent(guide.id);
+    byId("training-guide").hidden = byId("queue-split").value !== "train";
+  }
   const recognitionRuns = reports.filter((run) => run.recognition)
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   if (recognitionRuns.length >= 2) {
@@ -1212,6 +1219,75 @@ function showIdentityCases(cases) {
     panel.replaceChildren(note,table);
   }
   select.onchange = render;
+  render();
+}
+
+function showTrainingViews({items,fields,stats}) {
+  const options = append("experiment","div","");
+  options.className = "guide-filters";
+  function chooser(title,values) {
+    const label = document.createElement("label");
+    label.textContent = title;
+    const select = document.createElement("select");
+    select.add(new Option("All",""));
+    for (const [code,text] of Object.entries(values)) select.add(new Option(text,code));
+    select.onchange = render;
+    label.append(select);
+    options.append(label);
+    return select;
+  }
+  const filters = ["Head direction","Posture","Visibility"].map((title,i)=>chooser(title,fields[i]));
+  const focus = chooser("Focus",{rare:"No matching day",wrong:"Wrong prediction",held:"Withheld"});
+  const repeats = document.createElement("input");
+  repeats.type = "checkbox";
+  repeats.onchange = render;
+  const repeatLabel = document.createElement("label");
+  repeatLabel.append(repeats," Include similar photos");
+  options.append(repeatLabel);
+  const note = append("experiment","p","");
+  note.setAttribute("aria-live","polite");
+  const grid = append("experiment","div","");
+  grid.className = "guide-columns";
+  function render() {
+    grid.replaceChildren();
+    let total = 0;
+    for (const [name,summary] of Object.entries(stats)) {
+      const column = document.createElement("div");
+      const heading = document.createElement("h4");
+      const strip = document.createElement("div");
+      strip.className = "reference-strip guide-examples";
+      const seen = new Set();
+      const matches = items.filter(x=>x.name===name &&
+        filters.every((f,i)=>!f.value || x.tag[i]===f.value) &&
+        (!focus.value || (focus.value==="rare" && !x.other_days) ||
+         (focus.value==="wrong" && x.call && x.call!==x.name) ||
+         (focus.value==="held" && !x.call)));
+      for (const x of matches) {
+        if (!repeats.checked && seen.has(x.group)) continue;
+        seen.add(x.group);
+        const link = document.createElement("a");
+        link.href = "/api/crops/"+encodeURIComponent(x.id)+"/image";
+        const img = document.createElement("img");
+        const tags = fields.map((field,i)=>field[x.tag[i]]).join(" · ");
+        img.alt = name+" · "+tags;
+        img.loading = "lazy";
+        img.src = link.href;
+        const call = document.createElement("strong");
+        call.textContent = x.call ? "Called "+x.call : "Withheld";
+        if (x.call && x.call!==name) call.className = "guide-error";
+        link.append(img,tags,document.createElement("br"),call,document.createElement("br"),
+          x.day+" · "+x.other_days+" matching days");
+        strip.append(link);
+      }
+      total += strip.children.length;
+      heading.textContent = name+" · "+strip.children.length+" shown of "+matches.length+
+        " matching photos ("+summary.total+" total)";
+      if (!matches.length) strip.textContent = "No training photos for this combination.";
+      column.append(heading,strip);
+      grid.append(column);
+    }
+    note.textContent = total+" photos shown. Matching days count other training dates with the same three tags. Select a photo for the original crop.";
+  }
   render();
 }
 
@@ -1365,6 +1441,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.training_views) showTrainingViews(run.training_views);
     if (run.missing_scores) showMissing(run.missing_scores,run.missing_cases,run.rejection);
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
