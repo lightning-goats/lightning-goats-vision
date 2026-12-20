@@ -45,12 +45,12 @@ def check(folder):
         try:
             request(base+"/url","POST",{"url":app+"/"})
             expect("1 awaiting review")
-            wait_for(lambda:js(f"return el('queue-item').value === '{key}'"),"Missing crop")
+            wait_for(lambda:js(f"return el('queue-item').value === '{key}' && !el('labels').children[0].disabled"),"Missing crop")
             if not js("return el('visual-suggestion').hidden && !el('suggestion-cue').textContent"):
                 raise RuntimeError("Unexpected visible hint")
-            for revision,(name,status) in enumerate([("Nova","1 disagreed"),("Newton","1 agreed")]):
-                request(app+"/api/crops/"+key,"POST",dict(label=name,revision=revision))
-                js("loadSummary()")
+            for name,status in [("Nova","1 disagreed"),("Newton","1 agreed")]:
+                wait_for(lambda:js("return !el('labels').children[0].disabled"),"Edit unavailable")
+                js(f"[...el('labels').children].find(b=>b.textContent.endsWith(' · {name}')).click()")
                 expect(status)
             print("Private suggestion hidden, disagreement and correction displayed")
         finally:
