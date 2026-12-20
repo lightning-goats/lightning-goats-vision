@@ -8777,5 +8777,17 @@
     "result": "Middle raised correct agreement from 61 to 71 with four errors. Lower doubled errors to eight. False claims on omitted identities rose from 26 to 27 with middle features.",
     "decision": "No promotion. Rowan had three correct ridge calls and one correct retrieval call on different photos.",
     "next": "Inspect the three correct Rowan ridge calls missing retrieval support and the opposite disagreement before changing thresholds."
+  },
+  {
+    "id": "m3-middle-support-20261220",
+    "timestamp": "2026-12-20T21:24:52.718Z",
+    "revision": "3388e15",
+    "title": "Why the two methods disagree on Rowan",
+    "status": "Training diagnostic",
+    "recipe": "Remove reference sessions in turn, then compare each candidate against all rival names using simultaneous pairs on other dates.",
+    "input": "279 screened training views, 34 Rowan queries and 271 omission trials.",
+    "result": "All four agreement errors survived session removal. Pairwise checks reduced correct agreement from 71 to 59, errors from four to three, and omission failures from 27 to 24.",
+    "decision": "Reject the pairwise veto. The broadside white-foot view failed against both Cosmo and Nova.",
+    "next": "Quantify how often shared fence and lighting patterns attract rival matches across all goats. Prioritize clear side views on different backgrounds on the next training day."
   }
 ]
