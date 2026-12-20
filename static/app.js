@@ -2694,7 +2694,8 @@ function showBorderMotion(cases) {
 }
 
 function showClipEvents(clip) {
-  const labels={inward:"Moving inward",outward:"Moving outward",gap:"Brief detection gap",
+  const labels={motion_left:"Left edge movement",motion_right:"Right edge movement",
+    motion_top:"Top edge movement",motion_bottom:"Bottom edge movement",inward:"Moving inward",outward:"Moving outward",gap:"Brief detection gap",
     border:"Boundary contact",arrivals:"Several tracks appeared",overlap:"Overlapping boxes",crowd:"Five or more boxes"};
   const status=append("experiment","p","Checking clip availability…");
   const container=append("experiment","div","");

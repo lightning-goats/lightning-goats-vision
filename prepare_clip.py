@@ -15,7 +15,7 @@ from instar import save
 from pascal_probe import check_headroom,telemetry
 
 
-def pack(images):
+def pack(images,*,motion=None):
     data=bytearray()
     frames=[]
     for i,(ms,image) in enumerate(images):
@@ -27,6 +27,10 @@ def pack(images):
         if len(raw)>MAX_FRAME or len(data)+len(raw)>LIMIT:
             raise ValueError("Frame exceeds budget")
         frames.append(dict(ms=ms,offset=len(data),bytes=len(raw),hash=sha256(raw).hexdigest()))
+        if motion is not None:
+            from PIL import Image
+            with Image.open(BytesIO(raw),formats=["JPEG"]) as preview:
+                motion.observe(ms,preview)
         data.extend(raw)
     if len(frames)<12:
         raise ValueError("Insufficient sequence")
@@ -67,7 +71,9 @@ def register(store,key,day,size,images,check):
             raise ValueError("Date changed")
     with store.connect() as db:
         verify(db)
-    data,frames=pack(images)
+    from boundary_motion import BoundaryMotion,publish
+    motion=BoundaryMotion()
+    data,frames=pack(images,motion=motion)
     check()
     now=datetime.now(UTC)
     folder=available(root,reserve,now.timestamp())
@@ -86,6 +92,7 @@ def register(store,key,day,size,images,check):
                 raise ValueError("Already indexed")
         save(folder/name,data)
         db.execute("INSERT OR REPLACE INTO clip_index VALUES (?,?)",(key,json.dumps(record)))
+        publish(db,key,record,motion,"boundary-v1",now.isoformat())
     print(len(frames),len(data))
 
 
