@@ -23,6 +23,14 @@ def audit(store, notes):
         index, run = map(json.loads,row)
         if not permitted(db,store.path.parent,key,index) or run.pop("checksum") != digest(run):
             raise ValueError("Training scope or predictions changed")
+    edits = scenarios(store,key,index,notes)
+    return dict(source="assistant-training-only",notes=digest(notes),
+                results={mode:score(key,index,rows,run) for mode,rows in edits.items()})
+
+
+def scenarios(store,key,index,notes):
+    if key!=notes["session"]:
+        raise ValueError("Wrong notes session")
     edits = dict(conservative=[],inclusive=[])
     for i,(f,seen) in enumerate(zip(index["frames"],notes["frames"],strict=True)):
         if seen["hash"] != f["hash"] or seen["ms"] != f["ms"]:
@@ -32,11 +40,10 @@ def audit(store, notes):
             if type(target["uncertain"]) is not bool:
                 raise ValueError("Explicit visibility required")
         for mode,rows in edits.items():
-            boxes = [dict(name=t["name"],box=t["box"]) for t in seen["targets"]
+            boxes = [{k:v for k,v in t.items() if k!="uncertain"} for t in seen["targets"]
                      if mode=="inclusive" or not t["uncertain"]]
             rows.append(dict(frame=i,revision=1,crossing=seen["crossing"],boxes=boxes))
-    return dict(source="assistant-training-only",notes=digest(notes),
-                results={mode:score(key,index,rows,run) for mode,rows in edits.items()})
+    return edits
 
 
 if __name__ == "__main__":
