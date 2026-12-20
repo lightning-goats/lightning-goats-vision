@@ -69,3 +69,36 @@ class RidgeTests(TestCase):
         queries[0]["split"]="holdout"
         with self.assertRaises(ValueError):
             run()
+
+    def test_daily_requires_competition_and_global_win(self):
+        from coat_ridge import day_support
+        name = NAMES[0]
+        gallery = [dict(label=label,day=day) for day in ("a","b") for label in (name,NAMES[1])]
+        self.assertTrue(day_support(gallery,[.9,.7,.75,.6],name))
+        self.assertFalse(day_support(gallery,[.9,.7,.6,.6],name))
+        self.assertFalse(day_support(gallery[:-1],[.9,.7,.75],name))
+        self.assertFalse(day_support(gallery+[dict(label="Unknown",day="c")],[.9,.7,.75,.6,.95],name))
+        self.assertFalse(day_support(gallery+[dict(label="Not a goat",day="a")],[.9,.9,.75,.6,.9],name))
+        self.assertFalse(day_support([r|dict(day="a") for r in gallery],[.9,.7,.75,.6],name))
+
+    def test_ranking_counts_outside_the_query_day(self):
+        from coat_ridge import rank_audit
+        import numpy as np
+        result = rank_audit(self.samples,self.x,lambda:None)
+        self.assertEqual(result[NAMES[0]]["stage"],{"pass":4})
+        x = self.x.copy()
+        x[0] = x[1]
+        result = rank_audit(self.samples,x,lambda:None)
+        self.assertEqual(result[NAMES[0]]["stage"]["outranked"],1)
+        self.assertEqual(result[NAMES[0]]["closer"],{NAMES[1]:1})
+        self.assertEqual(result[NAMES[0]]["stage"]["receipts"],3)
+        x[0] = np.zeros(5)
+        self.assertEqual(rank_audit(self.samples,x,lambda:None)[NAMES[0]]["stage"]["tie"],1)
+        self.samples[0]["split"]="holdout"
+        with self.assertRaises(ValueError):
+            rank_audit(self.samples,x,lambda:None)
+
+    def test_day_support_blocks_ridge_when_only_one_competing_day(self):
+        _,rows = predict(self.samples[:5],self.x[:5],self.x[:1],[set()])
+        self.assertIsNotNone(rows[0]["ridge"])
+        self.assertIsNone(rows[0]["daily"])

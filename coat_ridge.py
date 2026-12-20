@@ -14,11 +14,60 @@ from dashboard import ROOT, Store
 from fit_guard import diagnostic
 from recognition import NAMES, digest, fraction, score_predictions
 from reviewed_dataset import save, snapshot
+from replay_inputs import cached_matrix, check_budget, read_crops
 from visibility_audit import flags
 
 
 CONFIG = dict(kernel="exp(-squared distance / median off-diagonal squared distance)",
-              ridge=.1, minimum=.5, margin=.2, support=3)
+              ridge=.1, minimum=.5, margin=.2, support=3, independent_days=2)
+
+
+def day_support(gallery, similarity, name):
+    """Require the same unique global winner and independent daily wins."""
+    by_day = {}
+    for row,value in zip(gallery,similarity,strict=True):
+        scores = by_day.setdefault(row["day"],[float("-inf"),float("-inf")])
+        side = int(row["label"]!=name)
+        scores[side] = max(scores[side],float(value))
+    # A day with no competitor is not evidence for discrimination.
+    return (max(a for a,b in by_day.values()) > max(b for a,b in by_day.values())
+            and sum(a>b>float("-inf") for a,b in by_day.values())>=CONFIG["independent_days"])
+
+
+def rank_audit(gallery, vectors, check):
+    """Explain the first retrieval failure for each named query, before geometry."""
+    if len(gallery)!=len(vectors) or any(s["split"]!="train" for s in gallery):
+        raise ValueError("Expected training gallery")
+    totals = {n:dict(stage=Counter(),closer=Counter()) for n in NAMES}
+    for i,(query,values) in enumerate(zip(gallery,vectors@vectors.T,strict=True)):
+        if i%24==0:
+            check()
+        name = query["label"]
+        if name not in NAMES:
+            continue
+        candidates = [(float(v),r) for v,r in zip(values,gallery,strict=True)
+                      if all(query[k]!=r[k] for k in ("day","session","related_group"))]
+        own = [(v,r) for v,r in candidates if r["label"]==name]
+        other = [(v,r) for v,r in candidates if r["label"]!=name]
+        if not own or not other:
+            totals[name]["stage"]["missing"]+=1
+            continue
+        contrary, rival = max(other,key=lambda pair:pair[0])
+        lead = max(v for v,r in own)-contrary
+        peers = [r for v,r in own if v>contrary]
+        if lead<=0:
+            stage = "outranked" if lead<0 else "tie"
+            totals[name]["closer"][rival["label"]]+=1
+        elif lead<=.02:
+            stage = "margin"
+        elif len({r["session"] for r in peers})<CONFIG["support"]:
+            stage = "receipts"
+        elif len({r["day"] for r in peers})<CONFIG["independent_days"]:
+            stage = "days"
+        else:
+            stage = "pass"
+        totals[name]["stage"][stage]+=1
+    return totals
 
 
 def predict(gallery, train, queries, marks):
@@ -61,12 +110,13 @@ def predict(gallery, train, queries, marks):
         ridge = (name,gallery[best]["id"],margin)
         retrieval = (near["name"],near["reference_id"],near["margin"]) if near else None
         predictions.append(dict(retrieval=retrieval, ridge=ridge if accepted else None,
-                                agreement=ridge if accepted and support else None))
+                                agreement=ridge if accepted and support else None,
+                                daily=ridge if accepted and day_support(gallery,similarity,name) else None))
     return model,predictions
 
 
 def folds(samples, vectors, marks, check, omitted=None):
-    if (not 1<=len(samples)<=256 or len(samples)!=len(vectors) or len(samples)!=len(marks)
+    if (not 1<=len(samples)<=320 or len(samples)!=len(vectors) or len(samples)!=len(marks)
             or any(s["split"]!="train" for s in samples)):
         raise ValueError("Training crops only")
     models, predictions = {},[None]*len(samples)
@@ -88,7 +138,8 @@ def evaluate(samples, vectors, marks, check):
 
 
 def validate(gallery,train,queries,vectors,marks,check):
-    if (not gallery or not queries or len(gallery)+len(queries)>256 or len(queries)!=len(vectors)
+    check_budget(len(gallery),len(queries))
+    if (not gallery or not queries or len(queries)!=len(vectors)
             or len(gallery)!=len(train) or any(s["split"]!="train" for s in gallery)
             or any(s["split"]!="validation" for s in queries)):
         raise ValueError("Separate training and validation crops required")
@@ -109,7 +160,7 @@ def summarize(samples,gallery,run_one,*,validation=False):
     keys = ("id","label") if validation else ("id","label","day")
     evaluation = digest(sorted(tuple(s[k] for k in keys) for s in samples))
     reports = {}
-    for method in ("retrieval","ridge","agreement"):
+    for method in ("retrieval","ridge","agreement","daily"):
         decisions = {s["id"]:row[method] for s,row in zip(samples,base["predictions"],strict=True)}
         rows = [(s,d[0] if d else "Abstain",True) for s in samples for d in [decisions[s["id"]]]]
         rows.sort(key=lambda row: -decisions[row[0]["id"]][2]
@@ -146,7 +197,7 @@ def summarize(samples,gallery,run_one,*,validation=False):
     return base,reports
 
 
-def run(store,folder,check,*,validation=False):
+def run(store,folder,check,*,validation=False,cached=False):
     import numpy as np
     start = time.monotonic()
     manifest,audit,prior = [json.loads((folder/name).read_text()) for name in
@@ -167,26 +218,27 @@ def run(store,folder,check,*,validation=False):
     with store.connect() as db:
         records = [json.loads(db.execute("SELECT provenance FROM crops WHERE id=?",(s["id"],)).fetchone()[0])
                    for s in samples]
-    features = []
-    for i,s in enumerate(gallery+queries if validation else gallery):
-        if i%16==0:
-            check()
-        raw = store.crops.image(s["id"])
-        if not raw or sha256(raw).hexdigest()!=s["id"]:
-            raise ValueError("Changed training crop")
-        features.append(describe(raw)["combined"])
-    vectors = np.stack(features)
-    checksum = sha256(vectors[:len(gallery)].tobytes()).hexdigest()
-    if checksum!=prior["scores"]["combined"]["feature_sha256"]:
+    expected = prior["scores"]["combined"]["feature_sha256"]
+    if cached:
+        with (folder/"proposal-gallery.f64").open("rb") as source:
+            train = cached_matrix(source.read(320*630*8+1),len(gallery),expected)
+    else:
+        train = np.stack([describe(raw)["combined"] for _,raw in read_crops(store,gallery,check)])
+    checksum = sha256(train.tobytes()).hexdigest()
+    if checksum!=expected:
         raise ValueError("Training descriptor mismatch")
     if validation:
-        base,reports = validate(gallery,vectors[:len(gallery)],queries,vectors[len(gallery):],flags(records),check)
+        if prior_fit["feature_sha256"]!=checksum:
+            raise ValueError("Training run descriptor mismatch")
+        vectors = np.stack([describe(raw)["combined"] for _,raw in read_crops(store,queries,check)])
+        base,reports = validate(gallery,train,queries,vectors,flags(records),check)
     else:
-        base,reports = evaluate(samples,vectors,flags(records),check)
+        base,reports = evaluate(samples,train,flags(records),check)
+        base["ranking"] = rank_audit(gallery,train,check)
     verify()
     stamp = datetime.now(UTC).isoformat()
     revision = subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=ROOT).strip()
-    report = dict(version=manifest["dataset_version"],revision=revision,config=CONFIG,seed=None,
+    report = dict(version=manifest["dataset_version"],revision=revision,config=CONFIG,seed=None,cached=cached,
                   timestamp=stamp,elapsed_s=round(time.monotonic()-start,3),feature_sha256=checksum,
                   selection=digest(samples),geometry=digest(records),folds=base,reports=reports)
     title = "Validation" if validation else "Training days"
@@ -216,6 +268,7 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
     parser.add_argument("--validation",action="store_true")
+    parser.add_argument("--cached-gallery",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config=json.loads((ROOT/"config.json").read_text())
