@@ -21,10 +21,17 @@ FIELDS = [
 ]
 
 
-def summarize(rows,tags,guesses,pairs):
+def summarize(rows,tags,guesses,pairs,*,heads=None):
+    from recognition import NAMES
+    goats = GOATS if heads is None else NAMES
     if any(r["split"]!="train" for r in rows) or len({r["id"] for r in rows})!=len(rows):
         raise ValueError("Expected distinct training crops")
-    if set(tags)!={r["id"] for r in rows if r["label"] in GOATS}:
+    expected = {r["id"] for r in rows if r["label"] in goats}
+    if heads is not None:
+        if not set(heads)<=expected or not heads:
+            raise ValueError("Invalid marked cohort")
+        expected = set(heads)
+    if set(tags)!=expected:
         raise ValueError("Expected complete view tags")
     parent = list(range(len(rows)))
     def root(i):
@@ -38,19 +45,27 @@ def summarize(rows,tags,guesses,pairs):
             parent[root(i)] = root(j)
     items = []
     for i,(r,p) in enumerate(zip(rows,guesses,strict=True)):
-        if r["label"] not in GOATS:
+        if r["id"] not in tags:
             continue
         tag = tags[r["id"]]
         if len(tag)!=3 or any(v not in field for v,field in zip(tag,FIELDS)):
             raise ValueError("Bad view tag")
-        others = [s for s in rows if s["label"]==r["label"] and all(
+        others = [s for s in rows if s["label"]==r["label"] and s["id"] in tags and all(
             r[k]!=s[k] for k in ("day","session","related_group"))]
+        extra = {}
+        if heads is not None:
+            others = [s for s in others if heads[s["id"]]]
+            known = tag[0]!="X" and tag[1]!="Q"
+            if not known:
+                others = []
+            poses = {s["day"] for s in others if tags[s["id"]][:2]==tag[:2]}
+            extra = dict(marked=bool(heads[r["id"]]),pose_days=len(poses) if known else None)
         days = sorted({s["day"] for s in others if tags[s["id"]]==tag})
         items.append(dict(id=r["id"],name=r["label"],captured=r["captured_utc"],day=r["day"],
                           group=root(i),tag=tag,other_days=len(days),
-                          call=p["ridge"][0] if p["ridge"] else None))
+                          call=(p["ridge"][0] if p["ridge"] else None) if heads is None else p,**extra))
     stats = {}
-    for name in GOATS:
+    for name in goats:
         subset = [x for x in items if x["name"]==name]
         stats[name] = dict(total=len(subset),groups=len({x["group"] for x in subset}),
                            fields=[Counter(x["tag"][j] for x in subset) for j in range(3)],
