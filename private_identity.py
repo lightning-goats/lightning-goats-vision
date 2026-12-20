@@ -41,7 +41,7 @@ def classify_frame(classify,image,boxes,rule):
 
 class PrivateConsumer(Consumer):
     """Run a prepared classifier in the tracking worker on replay input only."""
-    def __init__(self,feed,classify,*,rule="agreement",clock=time):
+    def __init__(self,feed,classify,*,rule="agreement",clock=time,near_freeze=False):
         if rule not in ("agreement","ridge","daily"):
             raise ValueError("Unsupported rule")
         self.rule=rule
@@ -49,7 +49,7 @@ class PrivateConsumer(Consumer):
         self.clock=clock
         self.mailbox=FeedMailbox(simulated=True,clock=clock)
         self.reset_names()
-        super().__init__(feed,None,5,track=True,visual_guard=True,on_reset=self.reset_names)
+        super().__init__(feed,None,5,track=True,visual_guard=True,near_freeze=near_freeze,on_reset=self.reset_names)
 
     def reset_names(self):
         self.epoch=self.mailbox.reset()

@@ -115,8 +115,7 @@ def replay(store,key,samples,size,classify,rule,check,recorded=False,preload=Fal
     return rows
 
 
-def run(store,path,rule,check,recorded=False,preload=False):
-    start=time.monotonic()
+def registered(store,path,check):
     source=checked(path)
     key,_,samples=load(path,ROOT,with_frames=True)
     folder=path.parent
@@ -142,9 +141,16 @@ def run(store,path,rule,check,recorded=False,preload=False):
     model,classify=prepare([gallery[i] for i in keep],train[keep])
     if model!=source["model"]:
         raise ValueError("Model does not reproduce")
-    rows=replay(store,key,samples,index["size"],classify,rule,check,recorded,preload)
+    return key,samples,index["size"],classify,model,digest(source),verify
+
+
+def run(store,path,rule,check,recorded=False,preload=False):
+    start=time.monotonic()
+    folder=path.parent
+    key,samples,size,classify,model,source,verify=registered(store,path,check)
+    rows=replay(store,key,samples,size,classify,rule,check,recorded,preload)
     verify()
-    report=dict(preloaded=preload,clock="recorded" if recorded else "wall",rule=rule,source=digest(source),model=model,frames=rows,elapsed_s=time.monotonic()-start,
+    report=dict(preloaded=preload,clock="recorded" if recorded else "wall",rule=rule,source=source,model=model,frames=rows,elapsed_s=time.monotonic()-start,
                 timestamp=datetime.now(UTC).isoformat(),revision=subprocess.check_output(
                     ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     checksum=digest(report)
