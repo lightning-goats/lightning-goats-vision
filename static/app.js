@@ -2055,6 +2055,7 @@ async function showExperiment() {
     if (run.paired_coat) showPairedCoat(run.paired_coat);
     if (run.loss_panels) showLossTiming(run.loss_panels);
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
+    if (run.paired_fit) showPairedFit(run.paired_fit);
     if (run.stripe_panels) showStripes(run.stripe_panels);
     if (run.tile_panels) showTiles(run.tile_panels);
     if (run.review_yield) showReviewYield(run.review_yield);
@@ -2717,4 +2718,109 @@ function showClipEvents(clip) {
     link(0,"Start review");
     for (const event of clip.events) link(event.frame,labels[event.kind]+" · "+(event.ms/1000).toFixed(2)+" s");
   }).catch(()=>{status.textContent="Unable to check recording availability. Reload to retry.";});
+}
+
+function showPairedFit(rows) {
+  const rules=append("experiment","select","");
+  rules.setAttribute("aria-label","Paired recognition rule");
+  for (const [key,label] of [["agreement","Agreement"],["daily","Daily support"],["ridge","Kernel ridge"]])
+    rules.add(new Option(label,key));
+  const metrics=append("experiment","div","");
+  const filter=append("experiment","select","");
+  filter.setAttribute("aria-label","Validation outcome");
+  for (const text of ["Errors and withheld","Wrong names","Withheld","Changed","All images"])
+    filter.add(new Option(text,text));
+  const goat=append("experiment","select","");
+  goat.setAttribute("aria-label","Reviewed identity");
+  goat.add(new Option("All reviewed identities",""));
+  for (const name of [...new Set(rows.map(r=>r.actual))].sort()) goat.add(new Option(name,name));
+  const summary=append("experiment","div","");
+  summary.setAttribute("aria-live","polite");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  strip.id="paired-fit-images";
+  function draw() {
+    const group=rows.filter(r=>!goat.value || r.actual===goat.value);
+    const pair=r=>r[rules.value];
+    const named=r=>!["Unknown","Not a goat"].includes(r.actual);
+    const wrong=(r,n)=>n!=="Abstain" && n!==r.actual;
+    const withheld=(r,n)=>named(r) && n==="Abstain";
+    metrics.replaceChildren();
+    const names=["Cosmo","Nova","Newton","Rowan","Dexter"];
+    function table(parent,caption,headers) {
+      const t=document.createElement("table");
+      t.className="motion-table";
+      t.createCaption().textContent=caption;
+      const head=t.createTHead().insertRow();
+      for (const text of headers) {
+        const th=document.createElement("th");
+        th.scope="col";
+        th.textContent=text;
+        head.append(th);
+      }
+      parent.append(t);
+      return t.createTBody();
+    }
+    function line(body,name,values) {
+      const tr=body.insertRow(), th=document.createElement("th");
+      th.scope="row";
+      th.textContent=name;
+      tr.append(th);
+      for (const value of values) tr.insertCell().textContent=value;
+    }
+    const body=table(metrics,"All validation crops · reviewed only → with suggestions",
+      ["Goat","Examples","Precision","Coverage"]);
+    for (const name of names) {
+      const support=rows.filter(r=>r.actual===name).length;
+      function rates(key) {
+        const claims=rows.filter(r=>pair(r)[key]===name);
+        const hits=claims.filter(r=>r.actual===name).length;
+        return [claims.length?hits+"/"+claims.length:"—",support?hits+"/"+support:"—"];
+      }
+      const before=rates("base"), after=rates("assisted");
+      line(body,name,[support,...before.map((v,i)=>v+" → "+after[i])]);
+    }
+    const matrix=document.createElement("details");
+    const heading=document.createElement("summary");
+    heading.textContent="Confusion matrices · reviewed identity by predicted name";
+    matrix.append(heading);
+    for (const [key,title] of [["base","Reviewed only"],["assisted","With suggestions"]]) {
+      const labels=[...names,"Abstain"];
+      const body=table(matrix,title,["Reviewed",...labels]);
+      for (const actual of [...names,"Unknown","Not a goat"])
+        line(body,actual,labels.map(n=>rows.filter(r=>r.actual===actual && pair(r)[key]===n).length));
+    }
+    metrics.append(matrix);
+    summary.replaceChildren();
+    strip.replaceChildren();
+    for (const [key,title] of [["base","Reviewed only"],["assisted","With suggestions"]]) {
+      const count=test=>group.filter(r=>test(r,pair(r)[key])).length;
+      const p=document.createElement("p");
+      const support=group.filter(named).length;
+      const correct=support?count((r,n)=>r.actual===n)+"/"+support+" correct goat names":"No named targets";
+      p.textContent=title+" · "+correct+" · "+count(wrong)+" wrong · "+count(withheld)+" withheld · "+
+        count((r,n)=>!named(r) && n==="Abstain")+" correct rejections";
+      summary.append(p);
+    }
+    const selected=group.filter(r=>{
+      const {base,assisted}=pair(r);
+      const either=test=>test(r,base)||test(r,assisted);
+      switch(filter.value) {
+        case "Wrong names": return either(wrong);
+        case "Withheld": return either(withheld);
+        case "Changed": return base!==assisted;
+        case "All images": return true;
+        default: return either(wrong)||either(withheld);
+      }
+    });
+    const count=document.createElement("p");
+    count.textContent=selected.length+" of "+group.length+" images match. Each card shows reviewed identity, then baseline → assisted.";
+    summary.append(count);
+    for (const r of selected) {
+      const {base,assisted}=pair(r);
+      headImage(strip,r.id,r.actual+" · "+base+" → "+assisted);
+    }
+  }
+  goat.onchange=rules.onchange=filter.onchange=draw;
+  draw();
 }
