@@ -22,3 +22,24 @@ class ReviewYieldTests(unittest.TestCase):
             self.assertEqual(len({args[-1][i] for i in order}),3)
         with self.assertRaises(ValueError):
             priorities(*args,4)
+
+    def test_paired_changes_and_mismatched_queries(self):
+        from review_yield import DATES
+        from yield_review import compare
+        rows=[dict(split="train",day=d,session=(d,i),related_group=(d,i),label="Rowan",id=str((d,i)))
+              for d in DATES for i in range(20)]
+        trials=[]
+        for day,later in zip(DATES[1:-1],DATES[2:]):
+            _,test=partition(rows,day,later)
+            available=[i for i,r in enumerate(rows) if r["day"]==day]
+            for name in ["prior","all"]+[m+str(k) for m in ("balanced","uncertain","diverse") for k in (10,20)]:
+                size=0 if name=="prior" else 20 if name=="all" else int(name[-2:])
+                trials.append(dict(day=day,test_day=later,method=name,picks=available[:size],
+                                   actual=["Rowan"]*20,test=test,calls=["Nova" if name=="diverse20" else None]*20))
+        last=compare(rows,trials)[-1]
+        self.assertEqual(last["reference"],"balanced20")
+        self.assertEqual(last["wrong"],20)
+        self.assertEqual(len(last["changes"]),20)
+        trials[-1]["test"]=list(reversed(trials[-1]["test"]))
+        with self.assertRaises(ValueError):
+            compare(rows,trials)

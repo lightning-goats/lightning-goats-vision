@@ -1616,6 +1616,37 @@ function showViews(cases) {
   }
 }
 
+function showReviewYield(rows) {
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Training date and review strategy");
+  const label=m=>m[0].toUpperCase()+m.slice(1).replace(/(10|20)$/," $1");
+  rows.forEach((r,i)=>choice.add(new Option(r.day+" · "+label(r.method),i)));
+  const totals=append("experiment","p","");
+  totals.setAttribute("aria-live","polite");
+  const picks=append("experiment","p","");
+  const comparison=append("experiment","h4","");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  function draw(){
+    const r=rows[choice.selectedIndex];
+    totals.textContent=r.test_day+" · "+r.correct+" correct · "+r.wrong+" wrong · "+r.silent+" unnamed";
+    picks.textContent="Reviews added · "+(Object.entries(r.choices).map(([n,k])=>n+" "+k).join(" · ")||"None");
+    comparison.textContent=r.method==="prior"?"Baseline":label(r.reference)+" → "+label(r.method)+" · "+r.changes.length+" changed";
+    strip.replaceChildren();
+    for (const c of r.changes){
+      const link=document.createElement("a"), img=document.createElement("img");
+      img.alt="Reviewed as "+c.actual;
+      img.loading="lazy";
+      link.href=img.src="/api/crops/"+encodeURIComponent(c.id)+"/image";
+      link.append(img,c.actual,document.createElement("br"),(c.before||"Unnamed")+" → "+(c.after||"Unnamed"));
+      strip.append(link);
+    }
+  }
+  choice.onchange=draw;
+  choice.selectedIndex=rows.findIndex(r=>r.method==="diverse20");
+  draw();
+}
+
 function showDayCurve(groups) {
   const choice=append("experiment","select","");
   choice.setAttribute("aria-label","Goat coverage by training days");
@@ -1829,6 +1860,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.review_yield) showReviewYield(run.review_yield);
     if (run.day_curve) showDayCurve(run.day_curve);
     if (run.influence?.length) showInfluence(run.influence);
     if (run.dexter_panels?.length) showDexterCheck(run.dexter_panels);
