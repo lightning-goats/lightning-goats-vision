@@ -14,10 +14,10 @@ from recurring_views import unchanged
 from reviewed_dataset import snapshot
 
 
-def validation_cases(results,rows):
+def validation_cases(results,rows,methods=METHODS):
     index = {r["id"]:r for r in rows}
     cases = {}
-    for method in METHODS:
+    for method in methods:
         for trial in results[method]["missing"]:
             target = index[trial["target"]]
             for key in trial["false"]:
@@ -33,7 +33,7 @@ def validation_cases(results,rows):
     return list(cases.values())
 
 
-def publish(folder,store,check):
+def publish(folder,store,check,*,reject=False):
     def load(name):
         return json.loads((folder/(name+".json")).read_text())
     def checked(name):
@@ -77,6 +77,24 @@ def publish(folder,store,check):
                     decision="Keep live names disabled.",next="Check false matches when a competitor disappears.",
                     status="Validation replay",missing_cases=validation_cases(val["results"],rows),
                     missing_scores=val["results"])]
+    if reject:
+        nested = checked("identity-rejection")
+        candidate = checked("rejection-validation")
+        if (candidate["training_report"]!=digest(nested) or candidate["baseline"]!=digest(val)
+                or candidate["settings"]!=nested["settings"] or nested["source"]!=digest(base)
+                or any(candidate["results"][k]!=v for k,v in val["results"].items())):
+            raise ValueError("Changed rejection comparison")
+        methods = ["ridge","retrieval"]+[str(t) for t in candidate["settings"]["thresholds"]]
+        scores = {k:candidate["results"][k] for k in methods}
+        records = [dict(id="rejection-"+digest(candidate)[:18],timestamp=candidate["timestamp"],
+                        revision=candidate["revision"],title="Withholding uncertain names · validation",
+                        recipe="identity_rejection.py and missing_validation.py --reject",
+                        input="December 17, 36 proposals and 33 named animals across receipts. Scores are experimental.",
+                        result="The second model learns from other-day mistakes and may only remove names. Its cutoffs are not measured precision.",
+                        decision="Keep retrieval as the reference. Public labels remain off.",
+                        next="Collect more distinct Rowan and Cosmo examples.",
+                        status="Validation replay",missing_cases=validation_cases(scores,rows,methods),
+                        missing_scores=scores,rejection=True)]
     check()
     with store.connect() as db:
         for record in records:
@@ -88,7 +106,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--reject",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        publish(args.folder,Store(ROOT/config["database"],config),check)
+        publish(args.folder,Store(ROOT/config["database"],config),check,reject=args.reject)

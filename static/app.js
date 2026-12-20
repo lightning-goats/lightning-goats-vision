@@ -1215,8 +1215,8 @@ function showIdentityCases(cases) {
   render();
 }
 
-function showMissing(scores,cases) {
-  const labels = {ridge:"Kernel ridge",daily:"Daily support",retrieval:"Retrieval",agreement:"Agreement"};
+function showMissing(scores,cases,rejection) {
+  const labels = {ridge:"Kernel ridge",daily:"Daily support",retrieval:"Retrieval",agreement:"Agreement","0.9":"Cutoff 0.90","0.98":"Cutoff 0.98"};
   const table = append("experiment","table","");
   table.className = "motion-table missing-scores";
   const header = table.insertRow();
@@ -1234,6 +1234,26 @@ function showMissing(scores,cases) {
     }
   }
   append("experiment","p","Correct and wrong count claims with every box present. The last column counts trials where another box took the missing goat’s name. Trials with no remaining boxes are excluded.");
+  if (rejection) {
+    append("experiment","h4","Correct names by goat");
+    const detail = append("experiment","table","");
+    detail.className = "motion-table rejection-scores";
+    const row = detail.insertRow();
+    const methods = Object.keys(scores);
+    for (const name of ["Goat",...methods.map(m=>labels[m])]) {
+      const th = document.createElement("th");
+      th.textContent = name;
+      row.append(th);
+    }
+    for (const name of Object.keys(scores.ridge.guarded.goats)) {
+      const line = detail.insertRow();
+      line.insertCell().textContent = name;
+      for (const method of methods) {
+        const g = scores[method].guarded.goats[name];
+        line.insertCell().textContent = g.correct+" / "+g.support;
+      }
+    }
+  }
   for (const item of cases) {
     append("experiment","h5",item.methods.map(m=>labels[m]).join(" and ")+" called "+item.actual+" "+item.shown);
     const strip = append("experiment","div","");
@@ -1345,7 +1365,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
-    if (run.missing_scores) showMissing(run.missing_scores,run.missing_cases);
+    if (run.missing_scores) showMissing(run.missing_scores,run.missing_cases,run.rejection);
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
