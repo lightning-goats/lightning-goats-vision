@@ -100,9 +100,10 @@ def run(store, folder, check):
     for name,rows,data in (("base",gallery,train),("assisted",gallery+extra,extended)):
         check()
         model,predictions = predict(rows,data,test,marks)
-        results[name] = dict(model=model,count=len(rows),selection=digest(rows),
-            scores={k:score(queries,[p[k][0] if p[k] else None for p in predictions])
-                    for k in ("ridge","daily","agreement")})
+        calls = {k:[p[k][0] if p[k] else "Abstain" for p in predictions]
+                 for k in ("ridge","daily","agreement")}
+        results[name] = dict(model=model,count=len(rows),selection=digest(rows),calls=calls,
+                             scores={k:score(queries,values) for k,values in calls.items()})
     if verify()!=extra:
         raise ValueError("Votes changed during fit")
     report = dict(dataset=version,queries=digest(queries),config=CONFIG,results=results,
