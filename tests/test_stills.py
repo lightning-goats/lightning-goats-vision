@@ -442,3 +442,51 @@ class StillArchiveTest(TestCase):
         self.assertNotIn("draft", get())
         self.assertEqual(self.post(edit)[0], 409)
         self.assertTrue(self.post({**edit,"revision":1,"assisted":False})[1]["assisted"])
+
+    def test_staged_outlines_require_current_training_review_and_exact_extent(self):
+        from zoneinfo import ZoneInfo
+        from reviewed_dataset import ensure_roles, freeze_receipt
+        key = self.post(self.selection)[1]["id"]
+        other = [800,1100,5200,5800]
+        second = self.post(dict(box=other))[1]["id"]
+        stamp = self.now.isoformat()
+        for crop in (key,second):
+            self.store.crops.edit(crop,"Nova",0,stamp)
+        zone = ZoneInfo("America/Denver")
+        day = self.now.astimezone(zone).date().isoformat()
+        with self.store.connect() as db:
+            ensure_roles(db)
+            freeze_receipt(db,{day:"train"},zone,sha256(self.data).hexdigest(),stamp)
+        self.route += "/scene"
+        status, scene = self.post(dict(state="empty",revision=0,boxes=[]))
+        self.assertEqual(status,200)
+        self.assertFalse(scene["guide_revisions"])
+        edit = dict(state="complete",revision=1,boxes=[self.selection["box"]],outlines={key:1})
+        self.assertEqual(self.post(edit)[0],409)
+        with self.store.connect() as db:
+            pair, = self.store.crops.frame_choices(db,key)
+        code,_ = self.store.crops.choose_duplicate(dict(ids=pair["ids"],version=pair["version"],
+                                                       chosen=key),stamp)
+        self.assertEqual(code,200)
+        current = json.loads(dispatch(self.store,"GET",self.route)[2])
+        self.assertEqual(current["guide_revisions"],{key:1})
+        self.assertEqual(len(current["guides"]),2)
+        self.assertEqual(self.post(edit | dict(boxes=[other],outlines={second:1}))[0],409)
+        self.assertEqual(self.post(edit | dict(boxes=[other]))[0],400)
+
+        with self.store.connect() as db:
+            db.execute("UPDATE dataset_roles SET split='validation' WHERE kind='day'")
+        self.assertEqual(self.post(edit)[0],409)
+        with self.store.connect() as db:
+            db.execute("UPDATE dataset_roles SET split='train' WHERE kind='day'")
+        self.store.crops.edit(key,"Cosmo",1,stamp)
+        self.assertEqual(self.post(edit)[0],409)
+        self.assertEqual(self.post(edit | dict(boxes=edit["boxes"]+[other],
+                                               outlines={key:2,second:1}))[0],400)
+        code, saved = self.post(edit | dict(outlines={key:2}))
+        self.assertEqual(code,200)
+        self.assertTrue(saved["assisted"])
+        self.assertEqual(saved["outlines"],{key:2})
+        self.assertEqual(saved["revision"],2)
+        self.assertNotIn("guides",saved)
+        self.assertEqual(self.store.crops.review(key)["revision"],2)

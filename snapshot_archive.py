@@ -238,11 +238,27 @@ def detector_errors(db, item, record):
     return errors | {"threshold":cutoff} if any(errors.values()) else None
 
 
+def stageable(db, info, guides):
+    """Keep inspection available even for duplicate or conflicting reviews."""
+    from crop_queue import review_fields, review_groups
+    rows = [review_fields(row) for row in db.execute("""
+        SELECT id, label, revision, provenance FROM crops
+        WHERE json_extract(provenance,'$.source')='approved-recording'
+          AND json_extract(provenance,'$.session')=?""", (info["session"],))]
+    conflicts, duplicates = review_groups(rows, NAMES, db)
+    excluded = set(duplicates) | {key for group in conflicts for key in group["ids"]}
+    eligible = {g["id"] for g in guides} - excluded
+    return {r["id"]:r["revision"] for r in rows if r["id"] in eligible
+            and r["provenance"].get("timestamp_basis") == "received"
+            and r["provenance"].get("channel") == info["channel"]}
+
+
 def annotate_scene(db,info,record):
     result = record.copy()
     guides = omission_guides(db,info,record)
     if guides:
         result["guides"] = guides
+        result["guide_revisions"] = stageable(db,info,guides)
     errors = detector_errors(db,info,record)
     if errors:
         result["errors"] = errors
@@ -363,11 +379,15 @@ def scene(store, filename, edit=None):
         assisted = edit.get("assisted", False) if isinstance(edit, dict) else False
         if type(assisted) is not bool:
             raise ValueError("Invalid origin")
-        if not isinstance(edit, dict) or set(edit) - {"assisted"} != {"revision", "boxes", "state"} or type(edit["revision"]) is not int:
+        if not isinstance(edit, dict) or set(edit) - {"assisted", "outlines"} != {"revision", "boxes", "state"} or type(edit["revision"]) is not int:
             raise ValueError("Invalid scene")
         if edit["revision"] != current["revision"]:
             return 409, {"error": "Scene changed. Reload before editing."}
-        if assisted and not draft and not current.get("assisted"):
+        outlines = edit.get("outlines", {})
+        if (not isinstance(outlines,dict) or len(outlines)>8
+                or any(type(v) is not int for v in outlines.values())):
+            raise ValueError("Invalid outline references")
+        if assisted and not outlines and not draft and not current.get("assisted"):
             raise ValueError("No draft available")
         boxes = edit["boxes"]
         if (not isinstance(boxes, list) or len(boxes) > 8 or
@@ -382,6 +402,19 @@ def scene(store, filename, edit=None):
             if min(box[2]-box[0], box[3]-box[1]) < 12 or any(iou(box, old) >= .90 for old in targets):
                 raise ValueError("Small or duplicate rectangle")
             targets.append(box)
+        if outlines:
+            guides = omission_guides(db, info, current)
+            available = {g["id"]:g["box"] for g in guides}
+            revisions = stageable(db,info,guides)
+            used = []
+            for key, revision in outlines.items():
+                if revisions.get(key) != revision:
+                    return 409, {"error":"Crop outline changed. Reload the scene before saving."}
+                target = available[key]
+                if target not in targets or any(iou(target, prior) >= .5 for prior in used):
+                    raise ValueError("Invalid outline selection")
+                used.append(target)
+            assisted = True
         if shutil.disk_usage(root).free < store.config.get("reserve_bytes", DEFAULT_RESERVE) + 65536:
             raise ValueError("Crop collection storage limit reached")
         record = {**edit, "assisted": assisted or current.get("assisted", False), "source": info["session"], "received": info["received"], "frame_size": list(size),

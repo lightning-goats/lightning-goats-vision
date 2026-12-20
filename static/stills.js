@@ -50,6 +50,15 @@
     conditions.append(label);
   }
 
+  // Only an unchanged staged rectangle carries the crop reference to the save.
+  const outlineSources = new WeakMap();
+  function overlapsHalf(a,b) {
+    const w = Math.max(0, Math.min(a[2],b[2]) - Math.max(a[0],b[0]));
+    const h = Math.max(0, Math.min(a[3],b[3]) - Math.max(a[1],b[1]));
+    const area = r => (r[2]-r[0]) * (r[3]-r[1]);
+    return 3*w*h >= area(a)+area(b);
+  }
+
   function buttons() {
     const locked = busy || !scene || !source || !!drag;
     zoom.disabled = busy || !source || !!drag;
@@ -79,6 +88,22 @@
         viewport.focus({preventScroll:true});
       };
       links.append(inspect, focus);
+      const revision = scene.guide_revisions?.[guide.id];
+      if (!Number.isInteger(revision) || validating()) continue;
+      const rect = guide.box.map((n,k) => Math.round(n*10000/scene.frame_size[k%2]));
+      const occupied = scene.boxes.some(r => overlapsHalf(r,rect));
+      const stage = document.createElement("button");
+      stage.textContent = occupied ? "Outline " + (i+1) + " overlaps a box" : "Stage outline " + (i+1);
+      stage.disabled = locked || !!box || occupied || scene.boxes.length >= 8;
+      stage.onclick = () => {
+        outlineSources.set(rect, [guide.id,revision]);
+        scene.boxes.push(rect);
+        dirty = true;
+        editor.open = true;
+        reset();
+        message.textContent = "Outline staged. Check the whole scene, then save all boxes or undo the last box.";
+      };
+      links.append(stage);
     }
     byId("draft-tools").hidden = !batch;
     byId("scene-suggestion").hidden = batch || !scene?.draft || dirty;
@@ -394,9 +419,11 @@
     busy = true;
     buttons();
     try {
+      const outlines = state === "complete" ?
+        Object.fromEntries(scene.boxes.filter(r => outlineSources.has(r)).map(r => outlineSources.get(r))) : {};
       const response = await fetch(endpoint() + "/scene", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({revision: scene.revision, assisted: !!scene.assisted, boxes: state === "complete" ? scene.boxes : [], state}),
+        body: JSON.stringify({revision: scene.revision, ...(Object.keys(outlines).length ? {outlines} : {}), assisted: !!scene.assisted, boxes: state === "complete" ? scene.boxes : [], state}),
         signal: AbortSignal.timeout(5000),
       });
       const data = await response.json();

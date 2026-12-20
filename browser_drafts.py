@@ -161,17 +161,23 @@ def check(folder):
             if export(store,days)!=saved:
                 raise RuntimeError("Opening crop changed the scene")
             js("""
-              const c=el('still-canvas'),r=c.getBoundingClientRect();
-              c.setPointerCapture=()=>{};
-              for(const [type,d] of [['pointerdown',.1],['pointerup',.5]])
-                c.dispatchEvent(new PointerEvent(type,{pointerId:2,clientX:r.x+d*r.width,clientY:r.y+d*r.height}));
-              el('scene-add').click();
-              el('scene-save').click();
+              const stage = () => [...el("guide-links").children].find(b=>b.textContent==="Stage outline 1");
+              stage().click();
+              if (el("scene-save").disabled || !el("guide-links").lastChild.disabled)
+                throw Error("Stage or duplicate prevention failed");
+              el("scene-undo").click();
+              if (!stage() || !el("scene-save").disabled) throw Error("Staged undo failed");
+              stage().click();
             """)
+            if export(store,days)!=saved:
+                raise RuntimeError("Staging an outline changed the saved scene")
+            js("el('scene-save').click()")
             wait_for(lambda:js("return el('scene-guides').hidden && el('scene-state').textContent.includes('complete · revision 4')"),
                      "Guide did not clear after correction")
             if request(app+"/api/stills?mode=omissions")["items"] or store.crops.review(crop)["revision"]!=1:
                 raise RuntimeError("Scene correction changed crop or left a stale omission")
+            if not js("return el('scene-state').textContent.includes('draft-assisted')"):
+                raise RuntimeError("Outline assistance not recorded")
             print("Omission inspection preserved the scene. Corrected scene left the queue without changing the crop.")
             stats = dict(frames=1,targets=2,small=1,larger=1,small_hits=0,larger_hits=1,
                          hits=1,group_hits=0,group_targets=0,empty=0,empty_flagged=0,
@@ -315,7 +321,7 @@ def check(folder):
             js("""
               const port=el('still-window'), c=el('still-canvas');
               if (el('still-zoom').value!=='1') throw Error('Previous zoom carried over');
-              el('guide-links').lastChild.click();
+              [...el('guide-links').children].find(b=>b.textContent==='Zoom to outline 1').click();
               if (document.activeElement!==port || el('still-zoom').value!=='3')
                 throw Error('Outline button did not magnify the still');
               const center=c.clientWidth*.4-port.scrollLeft;
