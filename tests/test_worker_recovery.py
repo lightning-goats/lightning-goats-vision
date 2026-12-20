@@ -87,3 +87,17 @@ class WorkerRecoveryTests(TestCase):
         self.assertTrue(same_picture(base,bytes([14])*576))
         self.assertTrue(same_picture(base,bytes([255])*3+bytes(573)))
         self.assertFalse(same_picture(base,bytes([15])*4+bytes(572)))
+
+    def test_same_position_excludes_motion_of_box_alone(self):
+        from private_identity import FreshGate,luminance
+        from tracking import Match
+        im=Image.new("RGB",(160,90),"gray")
+        im.paste("white",(35,20,75,60))
+        gate=FreshGate(["Newton"],im.size)
+        for x in (15,18,21):
+            b=(x,20,x+80,70)
+            gate.observe([Match(1,False)],[luminance(im,b)],image=im,boxes=[b])
+            self.assertEqual(gate.repeated,set() if x==15 else {1})
+        im.paste("black",(45,30,60,50))
+        gate.observe([Match(1,False)],[luminance(im,b)],image=im,boxes=[b])
+        self.assertFalse(gate.repeated)

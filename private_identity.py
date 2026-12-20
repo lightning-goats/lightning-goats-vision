@@ -49,7 +49,7 @@ def classify_frame(classify,image,boxes,rule,*,fresh=False):
     marks=flags(geometry)
     vectors=np.stack([vector(image.crop(r["crop_box"])) for r in geometry])
     votes=[p[rule][0] if p[rule] else None for p in classify(vectors,marks)]
-    if fresh=="luma":
+    if fresh in ("luma","fixed"):
         return votes,[luminance(image,b) for b in boxes]
     return votes,[sha256(v.tobytes()).digest() for v in vectors] if fresh else []
 
@@ -61,13 +61,18 @@ class FreshGate(EdgeGate):
         self.recent={}
         self.repeated=set()
 
-    def observe(self,matches,keys):
+    def observe(self,matches,keys,*,image=None,boxes=None):
         prior=self.recent
         self.recent={}
         self.repeated=set()
-        for match,key in zip(matches,keys,strict=True):
+        for i,(match,key) in enumerate(zip(matches,keys,strict=True)):
             old=() if match.new_track else prior.get(match.track,())
-            if any(same_picture(key,k) for k in old):
+            if image is not None:
+                repeated=any(same_picture(luminance(image,b),previous) for b,previous in old)
+                key=(boxes[i],key)
+            else:
+                repeated=any(same_picture(key,k) for k in old)
+            if repeated:
                 self.repeated.add(match.track)
             self.recent[match.track]=(*old[-2:],key)
 
@@ -114,7 +119,7 @@ class PrivateConsumer(Consumer):
         boxes=[item.box for item in items]
         votes,keys=classify_frame(self.classify,image,boxes,self.rule,fresh=self.fresh)
         if self.fresh:
-            gate.observe(matches,keys)
+            gate.observe(matches,keys,image=image if self.fresh=="fixed" else None,boxes=boxes)
         observed=[Observation.from_match(m,{v:1.} if v else {},b)
                   for m,v,b in zip(matches,votes,boxes,strict=True)]
         shown=gate.update(epoch,self.tick,observed)

@@ -2828,6 +2828,7 @@ function showPairedFit(rows) {
 
 function showWorkerRecovery(data) {
   const titles={control:"Uninterrupted",repeat:"Whole frame repeated",clock:"Changing clock",
+    jitter1:"Box shifts 1 px per step",jitter3:"Box shifts 3 px per step",
     region:"Frozen goat region",motion:"Movement outside goat",reencoded:"Movement and JPEG compression"};
   const pick=append("experiment","select","");
   pick.setAttribute("aria-label","Simulated interruption");
