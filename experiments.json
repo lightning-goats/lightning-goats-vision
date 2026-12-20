@@ -8165,5 +8165,17 @@
     "result": "Ridge plus appearance kept 52/190 correct and called Cosmo Nova in three removal trials. On validation, removing Nova exposed two mistaken Newton calls with ridge. Retrieval avoided those errors but reached 13/33. All 409 tests passed.",
     "decision": "Keep original tracking and no public names.",
     "next": "Evaluate rejection of unreliable Nova claims in training."
+  },
+  {
+    "id": "m3-learned-rejection-20261220",
+    "timestamp": "2026-12-20T16:58:25Z",
+    "revision": "a84ab39 / 3277995 / c913955",
+    "title": "Can we learn to withhold wrong names?",
+    "status": "Training and validation only",
+    "recipe": "identity_rejection.py then missing_validation.py --reject under fit limits",
+    "input": "Nested training-day fits across 271 screened crops. Separate validation on 36 proposals, including duplicates.",
+    "result": "At 0.90, training replay kept 50 correct and 3 wrong. Validation kept 11 correct, no errors and no false continuations after removal. Retrieval kept 13 correct without errors. All 413 tests passed.",
+    "decision": "Keep retrieval as reference. No additional coverage and no reliable Rowan or Cosmo calls.",
+    "next": "Improve cross-pose discrimination before promotion."
   }
 ]

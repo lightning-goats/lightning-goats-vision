@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-20T16:54:11+00:00",
+  "updated": "2026-12-20T16:58:34+00:00",
   "summary": "December 20 · Dell streaming at 30 fps · scheduled CUDA imports verified · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
     "M2 · 20 drafts await review. One training omission has two overlapping outlines, only the retained crop can be staged. Five hourly validation stills are available.",
-    "M3 · All 36 validation proposals. Retrieval named 13/33 correctly with no wrong calls. Ridge named 17/33 with one error. Removing Nova let Newton receive Nova’s name twice.",
+    "M3 · Learned rejection removed all validation errors but kept only 11/33 correct at 0.90, all included in retrieval’s 13/33. Still no Cosmo or Rowan coverage with either rule.",
     "M4 · Joint appearance and ridge kept 52/190 known-name continuations. Removing the target caused three false continuations, all Nova on Cosmo. Live output disabled.",
     "M5 · Both Firefox sizes drew 156/258 synthetic observations with no additional losses after tracking. Mobile pointer p95 10.02 px under obstruction. Live synchronization and actual exclusions pending.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Check whether repeated visual conditions explain Nova errors and test stronger rejection on training days. Continue training drafts and independent validation review."
+  "next": "Investigate how to distinguish Cosmo and Rowan from lookalikes across poses. Continue training draft and validation scene review."
 }
