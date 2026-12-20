@@ -1222,6 +1222,60 @@ function showIdentityCases(cases) {
   render();
 }
 
+function showLocatorComparison(rows,cases) {
+  const table = append("experiment","table","");
+  table.className = "motion-table locator-table";
+  const header = table.insertRow();
+  for (const title of ["View","Photos","Linear hits","Kernel hits"]) {
+    const th = document.createElement("th");
+    th.textContent = title;
+    header.append(th);
+  }
+  for (const values of rows) {
+    const row = table.insertRow();
+    for (const text of values) row.insertCell().textContent = text;
+  }
+  append("experiment","p","Small heads span under 40 pixels, medium 40–79 and large at least 80. Pose and visibility tags cover Cosmo and Rowan. Top rows use the highest scores, including unclear views. Agreement requires at least 50% overlap between predictions. The last row also requires both scores to reach 0.8.");
+  if (!cases.length) return;
+  const select = append("experiment","select","");
+  select.setAttribute("aria-label","Changed head location");
+  cases.forEach((x,i)=>select.add(new Option((i+1)+" · "+x.name+" · "+(x.new>=.5?"gained":"lost"))));
+  const strip = append("experiment","div","");
+  strip.className = "ear-pair locator-pair";
+  function render() {
+    const item = cases[select.selectedIndex];
+    strip.replaceChildren();
+    for (const [method,score,label] of [["linear",item.old,"Linear"],["kernel",item.new,"Kernel"]]) {
+      headImage(strip,item.id,label+" · "+Math.round(100*score)+"% IoU",item.manual,item[method]);
+    }
+  }
+  append("experiment","p","Gold outline · manual. Cyan dashed outline · predicted. Select a photo for the original crop.");
+  select.onchange = render;
+  render();
+}
+
+function headImage(strip,id,label,manual,automatic) {
+  const link = document.createElement("a");
+  link.href = "/api/crops/"+encodeURIComponent(id)+"/image";
+  const frame = document.createElement("div");
+  const img = document.createElement("img");
+  img.alt = label;
+  img.onload = () => {
+    if (!manual) return;
+    for (const [type,[x,y,r,b]] of [["manual",manual],["automatic",automatic]]) {
+      const box = document.createElement("span");
+      box.className = type;
+      Object.assign(box.style,{left:100*x/img.naturalWidth+"%",top:100*y/img.naturalHeight+"%",
+        width:100*(r-x)/img.naturalWidth+"%",height:100*(b-y)/img.naturalHeight+"%"});
+      frame.append(box);
+    }
+  };
+  img.src = link.href;
+  frame.append(img);
+  link.append(frame,label);
+  strip.append(link);
+}
+
 function showEarRegions(results,cases) {
   const labels = {whole:"Whole crop",head:"Head",color:"Head color",head_color:"Head + color",
     fused:"Whole + head",fused_color:"Whole + head + color"};
@@ -1251,28 +1305,8 @@ function showEarRegions(results,cases) {
     const item = cases[select.selectedIndex];
     strip.replaceChildren();
     note.textContent = "Gold outline · manual. Cyan dashed outline · automatic. Box overlap "+Math.round(100*item.iou)+"%.";
-    for (const [id,label] of [[item.id,"Reviewed · "+item.actual],[item.reference,"Matched reference · "+item.shown]]) {
-      const link = document.createElement("a");
-      link.href = "/api/crops/"+encodeURIComponent(id)+"/image";
-      const frame = document.createElement("div");
-      const img = document.createElement("img");
-      img.alt = label;
-      img.onload = () => {
-        if (id!==item.id) return;
-        for (const type of ["manual","automatic"]) {
-          const [x,y,r,b] = item[type];
-          const box = document.createElement("span");
-          box.className = type;
-          Object.assign(box.style,{left:100*x/img.naturalWidth+"%",top:100*y/img.naturalHeight+"%",
-            width:100*(r-x)/img.naturalWidth+"%",height:100*(b-y)/img.naturalHeight+"%"});
-          frame.append(box);
-        }
-      };
-      img.src = link.href;
-      frame.append(img);
-      link.append(frame,label);
-      strip.append(link);
-    }
+    headImage(strip,item.id,"Reviewed · "+item.actual,item.manual,item.automatic);
+    headImage(strip,item.reference,"Matched reference · "+item.shown);
   }
   select.onchange = render;
   render();
@@ -1497,6 +1531,7 @@ async function showExperiment() {
     for (const value of [run.recipe, run.revision, run.input, run.result, run.decision, run.next]) {
       append("experiment", "p", value);
     }
+    if (run.location_table) showLocatorComparison(run.location_table,run.location_changes);
     if (run.ear_results) showEarRegions(run.ear_results,run.ear_cases);
     if (run.training_views) showTrainingViews(run.training_views);
     if (run.missing_scores) showMissing(run.missing_scores,run.missing_cases,run.rejection);

@@ -31,3 +31,11 @@ class HeadKernelTest(unittest.TestCase):
         self.assertEqual(result["Nova"]["accepted_unclear"],1)
         with self.assertRaises(ValueError):
             audit(rows,{}, {},predictions[1:])
+
+    def test_agreement_can_be_wrong(self):
+        from locator_comparison import agreement
+        p = dict(id="one",box=(0,0,10,10),score=.9,iou=0.,visible=False)
+        q = dict(p,box=(1,0,11,10),score=.7)
+        self.assertEqual(agreement([p],[q])[0],dict(total=1,hits=0,unclear=1))
+        self.assertEqual(agreement([p],[q],threshold=.8)[0]["total"],0)
+        self.assertEqual(agreement([p],[dict(q,box=(11,0,21,10))])[0]["total"],0)
