@@ -8741,5 +8741,17 @@
     "result": "Grid identity stayed at 75/100 for all four methods. Joint head and identity hits were 45 original, 50 before mining, 50 equal weights and 37 ranked. Equal weighting reduced oversized boxes from 21 to two.",
     "decision": "Keep offline. Equal weighting rejected the three Cosmo transfers but localized none at 50% overlap.",
     "next": "Review the paired head boxes and collect independent evidence on new dates."
+  },
+  {
+    "id": "m3-head-transfer-20261220",
+    "timestamp": "2026-12-20T21:09:03.758Z",
+    "revision": "1bd3946",
+    "title": "Head location on three goats absent from training",
+    "status": "Training diagnostic",
+    "recipe": "Reproduce the four date-specific fits and exclude related queries. Require head IoU of at least 0.50.",
+    "input": "35 marked training photos and 30 unclear. No holdout data.",
+    "result": "Ranking hit 7/19 Rowan, 3/10 Newton and 4/6 Dexter. Equal weighting hit 7/35 total. Every marked photo had a suitable candidate.",
+    "decision": "Keep offline. Improve selection before using facial markings.",
+    "next": "Compare head location after fitting on all five goats with the same date exclusions."
   }
 ]
