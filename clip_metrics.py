@@ -17,6 +17,9 @@ def score(session,manifest,edits,run):
     size=manifest["size"]
     frames=[]
     matched=Counter()
+    breakdown={kind:dict(visible=0,missed=0,withheld=0,named=0)
+               for kind in ("identifiable","unresolved")}
+    gaps=[]
     for i,(edit,frame,pred) in enumerate(zip(edits,manifest["frames"],run["frames"],strict=True)):
         if (edit["frame"]!=i or edit["revision"]<1 or type(edit["crossing"]) is not bool
                 or pred["ms"]!=frame["ms"] or not 99+STEP*i<=frame["ms"]<=140+STEP*i):
@@ -26,12 +29,20 @@ def score(session,manifest,edits,run):
                       identifiable=x["name"] in NAMES,box=normalized(x["box"],size)) for x in edit["boxes"]]
         detections=[dict(box=normalized(x["box"],size),name=x["name"]) for x in pred["detections"]]
         tags=[x for x in detections if x["name"] is not None]
-        hits=sum(j is not None for j in assign(animals,detections))
+        pairs=assign(animals,detections)
+        hits=sum(j is not None for j in pairs)
+        for animal,j in zip(animals,pairs,strict=True):
+            kind="identifiable" if animal["identifiable"] else "unresolved"
+            state="missed" if j is None else "withheld" if detections[j]["name"] is None else "named"
+            breakdown[kind]["visible"]+=1
+            breakdown[kind][state]+=1
+            if state!="named":
+                gaps.append(dict(ms=i*STEP,name=animal["name"],state=state))
         matched.update(hits=hits,misses=len(animals)-hits,extra=len(detections)-hits)
         frames.append(dict(ms=i*STEP,crossing=edit["crossing"],animals=animals,tags=tags))
     result=evaluate(dict(scope="training",step_ms=STEP,encounters=[
         dict(session=session,day=manifest["day"],encounter="clip",frames=frames)]))
-    result.update(detections=dict(matched),review_digest=digest(edits),run_digest=digest(run))
+    result.update(breakdown=breakdown,gaps=gaps,detections=dict(matched),review_digest=digest(edits),run_digest=digest(run))
     return result
 
 

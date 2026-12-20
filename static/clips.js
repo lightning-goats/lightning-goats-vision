@@ -122,10 +122,19 @@ async function metrics() {
       " · Duplicate name frames "+m.duplicate_frames.length+" · Switches "+m.overall.switches+
       " · Longest error "+m.longest_error_ms+" ms · Unnamed "+m.overall.unnamed*200+" ms across goats";
     el("scores").append(table,p);
-    for(const [label,events] of [["Error",m.errors],["Crossing",m.crossings],["Recovery",m.recoveries],["Duplicate",m.duplicate_frames]]) {
+    for(const [key,title] of [["identifiable","Identifiable"],["unresolved","Unknown or deferred"]]) {
+      const counts=m.breakdown?.[key];
+      if(!counts?.visible)continue;
+      const line=document.createElement("p");
+      line.textContent=title+" · "+counts.visible+" observations · "+counts.missed+" missed · "+
+        counts.withheld+" detected without a name · "+counts.named+" named";
+      el("scores").append(line);
+    }
+    const gaps=(m.gaps||[]).filter((g,i,list)=>list.findIndex(x=>x.ms===g.ms&&x.state===g.state)===i);
+    for(const [label,events] of [["Error",m.errors],["Crossing",m.crossings],["Recovery",m.recoveries],["Duplicate",m.duplicate_frames],["Gap",gaps]]) {
       for(const event of events) {
         const b=document.createElement("button"), i=(event.start_ms??event.ms)/200;
-        b.textContent=label+" · frame "+(i+1)+(event.shown?" · "+event.expected+" → "+event.shown:"")+
+        b.textContent=(label==="Gap"?(event.state==="missed"?"Missed":"Withheld"):label)+" · frame "+(i+1)+(event.shown?" · "+event.expected+" → "+event.shown:"")+
           (label==="Recovery"?" · "+event.name+" · "+(event.delay_ms===null?"Not recovered":event.delay_ms+" ms"):"");
         b.onclick=()=>{if(!busy&&!dirty&&!start&&!stale){load(i);canvas.scrollIntoView();}};
         el("scores").append(b);

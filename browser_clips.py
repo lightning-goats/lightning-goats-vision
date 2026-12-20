@@ -50,6 +50,12 @@ def check(folder,live=None):
             ready()
             if not js("return by('counter').textContent.startsWith('5 /') && by('crossing').value==='yes'"):
                 raise RuntimeError("Wrong crossing frame")
+            wait_for(lambda:js("return by('scores').textContent.includes('2 missed')"),"Miss counts absent")
+            js("""[...by('scores').querySelectorAll('button')].find(b=>b.textContent==='Missed · frame 8').click()""")
+            ready()
+            if not js("return by('counter').textContent.startsWith('8 /')"):
+                raise RuntimeError("Wrong detector miss")
+            print("Detection counts and jump to missed goat passed")
             js("const p=by('position');p.value=0;p.dispatchEvent(new Event('change'))")
             ready()
             url=app+"/api/clips/"+key+"/0"

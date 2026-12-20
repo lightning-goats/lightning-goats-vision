@@ -77,3 +77,33 @@ class ClipScoreTest(TestCase):
         self.run["frames"].pop()
         with self.assertRaises(ValueError):
             calculate()
+
+class SensitivityTest(TestCase):
+    def test_missed_and_withheld(self):
+        from test_clip_review import fixture
+        from clip_sensitivity import audit
+        with tempfile.TemporaryDirectory() as tmp:
+            store,key=fixture(Path(tmp))
+            m,run=synthetic_run(store,key)
+            notes=dict(session=key,frames=[dict(ms=f["ms"],hash=f["hash"],crossing=False,targets=[
+                dict(name="Dexter",box=BOX,uncertain=False),dict(name="Unknown",box=RIGHT,uncertain=True)])
+                for f in m["frames"]])
+            results=audit(store,notes)["results"]
+            self.assertEqual(current(store,key)["pending"],list(range(12)))
+            self.assertEqual(results["conservative"]["overall"]["visible"],12)
+            self.assertEqual(results["inclusive"]["overall"]["visible"],24)
+            self.assertEqual(results["inclusive"]["breakdown"]["unresolved"],
+                             dict(visible=12,missed=11,withheld=0,named=1))
+            run["frames"][0]["detections"][0]["name"]=None
+            edits=[dict(frame=i,revision=1,crossing=False,boxes=[dict(name="Dexter",box=BOX)]) for i in range(12)]
+            result=score(key,m,edits,run)
+            self.assertEqual(result["breakdown"]["identifiable"],dict(visible=12,missed=1,withheld=1,named=10))
+            self.assertEqual([g["state"] for g in result["gaps"]],["withheld","missed"])
+            notes["frames"][0]["hash"]="invalid"
+            with self.assertRaisesRegex(ValueError,"Changed frame"):
+                audit(store,notes)
+            notes["frames"][0]["hash"]=m["frames"][0]["hash"]
+            with store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout'")
+            with self.assertRaisesRegex(ValueError,"Training scope"):
+                audit(store,notes)
