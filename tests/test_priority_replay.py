@@ -40,3 +40,12 @@ class ReplayTest(TestCase):
         self.assertEqual(result["receipts"],3)
         self.rows[3]["label"] = "Not a goat"
         self.assertEqual(measure(page,self.rows,[(0,1,.9),(1,2,.9)],self.day,3)["named"],0)
+
+    def test_refresh_is_ephemeral_and_delays_overlap(self):
+        from unittest.mock import Mock
+        check = Mock()
+        page = order(self.rows,self.meta,self.day,"overlap",refresh=True,check=check)
+        self.assertEqual([r["id"] for r in page],["1","3","2"])
+        self.assertEqual([r["label"] for r in page],[None]*3)
+        check.assert_called_once()
+        self.assertEqual(len(order(self.rows,self.meta,self.day,"original")),3)

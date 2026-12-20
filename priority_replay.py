@@ -16,7 +16,7 @@ from recurring_views import unchanged, CONFIG
 from reviewed_dataset import save, snapshot
 
 
-def order(rows, meta, day, mode):
+def order(rows, meta, day, mode, *, refresh=False, check=None):
     if any(s["split"]!="train" for s in rows):
         raise ValueError("Training rows only")
     db = sqlite3.connect(":memory:")
@@ -32,7 +32,21 @@ def order(rows, meta, day, mode):
         db.executemany("INSERT INTO crops VALUES (?,?,?,0,NULL)",
                        [(s["id"],meta[s["id"]],None if s["day"]==day else "Reviewed") for s in inputs])
         db.commit()
-        return CropQueue.priority_page(db,["label IS NULL"],[],0,variety=mode)
+        def page():
+            return CropQueue.priority_page(db,["label IS NULL"],[],0,variety=mode)
+        if not refresh:
+            return page()
+        chosen = []
+        while len(chosen)<40:
+            if check and len(chosen)%8==0:
+                check()
+            current = page()
+            if not current:
+                break
+            chosen.append(current[0])
+            db.execute("UPDATE crops SET label='Reviewed' WHERE id=?", (current[0]["id"],))
+            db.commit()
+        return chosen
     finally:
         db.close()
 
@@ -54,7 +68,7 @@ def measure(page, rows, pairs, day, count):
                 receipts=len({rows[i]["session"] for i in selected}), selected=selected)
 
 
-def run(store,folder,check):
+def run(store,folder,check,refresh=False):
     def load(k):
         return json.loads((folder/(k+".json")).read_text())
     manifest = load("manifest")
@@ -73,11 +87,12 @@ def run(store,folder,check):
     with store.connect() as db:
         meta = {r["id"]:db.execute("SELECT provenance FROM crops WHERE id=?",(r["id"],)).fetchone()[0]
                 for r in rows}
+    methods = ("original","overlap") if refresh else ("original","rotate","rare","overlap")
     reports = {}
     for day in sorted({s["day"] for s in rows}):
-        for mode in ("original","rotate","rare","overlap"):
+        for mode in methods:
             check()
-            page = order(rows,meta,day,mode)
+            page = order(rows,meta,day,mode,refresh=refresh,check=check)
             if not page:
                 continue
             section = reports.setdefault(day,{})
@@ -86,12 +101,13 @@ def run(store,folder,check):
     verify()
     if not reports:
         raise ValueError("No eligible historical days")
-    for mode in ("original","rotate","rare","overlap"):
+    for mode in methods:
         for n in ("10","20","40"):
             pages = [section[mode][n] for section in reports.values()]
             print(mode,n,{k:sum(p[k] for p in pages)
                           for k in ("total","named","novel","hours","receipts")})
-    save(folder/"priority-overlap.json",dict(reports=reports,selection=digest(rows),scan=digest(scan),
+    name = "priority-refresh.json" if refresh else "priority-overlap.json"
+    save(folder/name,dict(refresh=refresh,reports=reports,selection=digest(rows),scan=digest(scan),
          version=manifest["dataset_version"],metadata=digest(meta),timestamp=datetime.now(UTC).isoformat(),
          revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()))
 
@@ -100,7 +116,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),args.folder,check)
+        run(Store(ROOT/config["database"],config),args.folder,check,args.refresh)
