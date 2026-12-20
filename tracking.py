@@ -21,6 +21,7 @@ class Detection:
 class Match:
     track: int
     obstructed: bool
+    contested: bool = False
 
 
 @dataclass
@@ -240,7 +241,7 @@ class Tracker:
                                          clean=not uncertain)
             # A tied arrival vetoes identity evidence only. Keep the anonymous
             # association and motion state identical for paired replays.
-            matches.append(Match(track_id, uncertain or index in held))
+            matches.append(Match(track_id, uncertain or index in held, contested=index in held))
         if observations and self.guard_merges:
             # An overlap on entry can precede a collapsed pair even when
             # neither track has a clean history. Ignore near-duplicate boxes

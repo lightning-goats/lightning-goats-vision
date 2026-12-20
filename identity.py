@@ -10,6 +10,11 @@ class Observation:
     track: int
     scores: dict[str, float]
     obstructed: bool = False
+    contested: bool = False
+
+    @classmethod
+    def from_match(cls, match, scores):
+        return cls(match.track, scores, match.obstructed, match.contested)
 
 
 @dataclass
@@ -24,16 +29,22 @@ class IdentityGate:
     """Consume complete, ordered observations from a single tracker stream."""
 
     def __init__(self, names, observations_needed=3, enter=0.90, retain=0.80, margin=0.12,
-                 *, switch_needed=None, conservative_claims=True):
+                 *, switch_needed=None, conservative_claims=True, arrival_needed=None):
         if switch_needed is None:
             switch_needed = 2 * observations_needed
+        if arrival_needed is None:
+            arrival_needed = observations_needed
         if (type(observations_needed) is not int or observations_needed < 2
+                or type(arrival_needed) is not int or arrival_needed < observations_needed
                 or type(switch_needed) is not int or switch_needed < observations_needed
                 or not 0 <= retain <= enter <= 1 or not 0 < margin <= 1):
             raise ValueError("Invalid identity thresholds")
         self.names = frozenset(names)
         self.observations_needed = observations_needed
         self.switch_needed = switch_needed
+        self.arrival_needed = arrival_needed
+        # Only remember recency of risk, never a pre-contest name or score.
+        self.contests = {}
         self.conservative_claims = conservative_claims
         self.enter = enter
         self.retain = retain
@@ -43,7 +54,7 @@ class IdentityGate:
         self.tick = None
 
     def candidate(self, observation, *, claim=False):
-        if observation.obstructed or not observation.scores:
+        if observation.obstructed or observation.contested or not observation.scores:
             return None
         scores = observation.scores
         if any(name not in self.names or not isinstance(score, (int, float)) or
@@ -65,8 +76,15 @@ class IdentityGate:
             return {}
         if self.epoch != epoch or self.tick is None or tick != self.tick + 1:
             self.tracks.clear()
+            self.contests.clear()
         self.epoch, self.tick = epoch, tick
         observations = list(observations)
+        if self.arrival_needed > self.observations_needed:
+            # Match the anonymous tracker's three-tick lifetime through brief loss.
+            self.contests = {k:t for k,t in self.contests.items() if tick-t <= 3}
+            for o in observations:
+                if o.contested or o.track in self.contests:
+                    self.contests[o.track] = tick
         tracks = Counter(observation.track for observation in observations)
         claimed = {observation.track: self.candidate(observation)
                    for observation in observations if tracks[observation.track] == 1}
@@ -83,9 +101,12 @@ class IdentityGate:
             count = previous.count + 1 if previous and previous.candidate == name else 1
             last = previous.last_displayed if previous else None
             needed = self.switch_needed if last and name != last else self.observations_needed
+            if track in self.contests:
+                needed = max(needed, self.arrival_needed)
             visible = count >= needed
             next_tracks[track] = TrackEvidence(name, min(count, needed), visible, name if visible else last)
             if visible:
+                self.contests.pop(track, None)
                 displayed[track] = name
         self.tracks = next_tracks
         return displayed

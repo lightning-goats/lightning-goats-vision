@@ -7,25 +7,29 @@ from identity_replay import NAMES, STEP_MS
 from tracking import Detection, Tracker
 
 
-def simulate(*, margin, reverse=False, offset=0, burst=1, method="motion", gap=False):
+def simulate(*, margin, reverse=False, offset=0, burst=1, method="motion", gap=False,
+             arrival_needed=None, reciprocal=False, missing=False, ticks=16):
     tracker = Tracker(method, arrival_margin=margin)
-    gate = IdentityGate(NAMES)
+    gate = IdentityGate(NAMES,arrival_needed=arrival_needed)
     rows, counts = [], Counter()
     last = {}
     occupied = {}
-    for tick in range(16):
+    for tick in range(ticks):
         frame = [("Nova",100, "Nova")]
         if gap and tick==4:
             frame = []
         if tick>=5:
             wrong = tick < 5+burst
-            frame = [("Nova",50+offset,None if wrong else "Nova"),
+            incumbent = ("Cosmo" if reciprocal else None) if wrong else "Nova"
+            frame = [("Nova",50+offset,incumbent),
                      ("Cosmo",150+offset,"Nova" if wrong else "Cosmo")]
+            if missing and tick == 6:
+                frame = []
             if reverse:
                 frame.reverse()
         boxes = [Detection((x-50,0,x+50,100)) for _,x,_ in frame]
         matches = tracker.step(0,tick,boxes)
-        observations = [Observation(m.track,{name:.96} if name else {},m.obstructed)
+        observations = [Observation.from_match(m,{name:.96} if name else {})
                         for m,(_,_,name) in zip(matches,frame,strict=True)]
         shown = gate.update(0,tick,observations)
         counts["duplicates"] += int(len(shown)!=len(set(shown.values())))
