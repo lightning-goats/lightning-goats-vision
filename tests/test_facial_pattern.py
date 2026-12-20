@@ -24,3 +24,16 @@ class PatternTests(unittest.TestCase):
         self.assertTrue(features(x)["pooled"].any())
         with self.assertRaises(ValueError):
             features(x[:24])
+
+    def test_veto_only_on_original_validation_nova(self):
+        from pattern_validation import evaluate
+        rows=[dict(split="validation",label=n,session=i,id=i,canonical=i)
+              for i,n in enumerate(("Nova","Cosmo","Dexter","Newton"))]
+        calls=["Nova","Nova","Dexter",None]
+        result=evaluate(rows,calls,{0:.2,1:-.2})
+        self.assertEqual((result["correct"],result["wrong"]),(2,0))
+        with self.assertRaises(ValueError):
+            evaluate(rows,calls,{0:.2})
+        rows[2]["split"]="holdout"
+        with self.assertRaises(ValueError):
+            evaluate(rows,calls,{0:.2,1:-.2})
