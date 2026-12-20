@@ -8177,5 +8177,17 @@
     "result": "At 0.90, training replay kept 50 correct and 3 wrong. Validation kept 11 correct, no errors and no false continuations after removal. Retrieval kept 13 correct without errors. All 413 tests passed.",
     "decision": "Keep retrieval as reference. No additional coverage and no reliable Rowan or Cosmo calls.",
     "next": "Improve cross-pose discrimination before promotion."
+  },
+  {
+    "id": "m3-training-views-20261220",
+    "timestamp": "2026-12-20T17:03:03Z",
+    "revision": "c2f5aa5 / 8579c65",
+    "title": "Which views of Cosmo and Rowan are missing?",
+    "status": "Training photo audit",
+    "recipe": "training_views.py with a49abf5c and provisional view-tags",
+    "input": "85 reviewed training photos tagged with names and predictions hidden. Similarity grouping and other-day ridge claims.",
+    "result": "14 Cosmo and 12 Rowan photos lack another matching training day. Only three Cosmo examples face the camera. All 416 tests passed.",
+    "decision": "Use the guide for collection and review only. No labels changed.",
+    "next": "Compare same-pose mistakes and gather less common views."
   }
 ]
