@@ -8237,5 +8237,17 @@
     "result": "Whole plus head kept 30 correct, nine wrong and 97 unnamed. Eight mistakes claimed Rowan using seven references across four days. Pairs below show all nine mistakes ordered by margin.",
     "decision": "Reject the locator gate. It kept 16 correct and one wrong while withholding all 34 actual Rowan cases.",
     "next": "Check agreement across settings for Rowan."
+  },
+  {
+    "id": "m3-ear-support-20261220",
+    "timestamp": "2026-12-20T17:28:49Z",
+    "revision": "df9da08",
+    "title": "Can a second day confirm Rowan?",
+    "status": "Rejected for live use",
+    "recipe": "ear_support.py after the visibility comparison. Guarded run took 36.2 s. All 429 tests passed.",
+    "input": "136 training photos with 39 retained names. Repeat each match on another date with at least one rival.",
+    "result": "Two days kept 17 correct and eight wrong, down from 30 correct and nine wrong. Every false Rowan match survived. Requiring different frame locations kept 11 correct and seven wrong.",
+    "decision": "Reject both filters and the stronger rival check. No live changes.",
+    "next": "Compare head galleries with balanced reference counts."
   }
 ]
