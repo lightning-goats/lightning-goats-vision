@@ -59,7 +59,7 @@ def run(store, folder, expected, check):
     start = time.monotonic()
     def load(name):
         return json.loads((folder/(name+".json")).read_text())
-    manifest, prior, record = map(load, ("manifest","coat-probe","blind-votes"))
+    manifest, prior, record = map(load, ("manifest","coat-probe","blind-votes-"+expected[:16]))
     version = manifest["dataset_version"]
     if digest(record) != expected or prior["version"] != version:
         raise ValueError("Changed votes or gallery")
