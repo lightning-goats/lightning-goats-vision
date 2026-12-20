@@ -26,3 +26,12 @@ class MarkingTest(unittest.TestCase):
         import numpy as np
         with self.assertRaises(ValueError):
             marking(np.zeros((64, 64)))
+
+
+class BoxTest(unittest.TestCase):
+    def test_box_bounds(self):
+        from daily_markings import head_box
+        self.assertEqual(head_box([0, 1, 5, 9], 5, 9), (0, 1, 5, 9))
+        for box in ([0, 1, 6, 9], [0, 1, 0, 9], [False, 1, 4, 5], None):
+            with self.assertRaises(ValueError):
+                head_box(box, 5, 9)

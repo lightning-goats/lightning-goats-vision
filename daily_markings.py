@@ -32,7 +32,14 @@ def marking(rgb):
     return int((found & center).sum())
 
 
-def audit(store, folder, check):
+def head_box(box, width, height):
+    if (not isinstance(box, list) or len(box) != 4 or any(type(x) is not int for x in box)
+            or not 0 <= box[0] < box[2] <= width or not 0 <= box[1] < box[3] <= height):
+        raise ValueError("Invalid head annotation")
+    return tuple(box)
+
+
+def audit(store, folder, check, prior_boxes=None):
     import numpy as np
     from PIL import Image
     manifest, screen, trial, report = [
@@ -54,15 +61,32 @@ def audit(store, folder, check):
             raise ValueError("Changed reviews")
 
     verify()
+    boxes = None
+    if prior_boxes:
+        previous = json.loads(prior_boxes.read_text())
+        draft = json.loads((folder / "daily-head-drafts.json").read_text())
+        claims = {s["id"] for s, p in zip(gallery, trial["result"]["predictions"], strict=True)
+                  if p["daily"] and p["daily"][0] == "Nova"}
+        if draft["selection"] != digest(gallery) or set(draft["items"]) != claims - set(previous):
+            raise ValueError("Head annotations do not match training claims")
+        boxes = previous | draft["items"]
     counts = defaultdict(Counter)
     for (row, raw), prediction in zip(read_crops(store, gallery, check),
                                       trial["result"]["predictions"], strict=True):
+        claim = prediction["daily"]
+        if boxes is not None:
+            if not claim or claim[0] != "Nova":
+                continue
+            box = boxes[row["id"]]
+            if box is None:
+                counts[row["label"]]["unclear"] += 1
+                continue
         with Image.open(BytesIO(raw), formats=["PNG"]) as image:
-            rgb = np.asarray(image.convert("RGB").resize((64, 64), Image.Resampling.BOX))
+            region = image if boxes is None else image.crop(head_box(box, *image.size))
+            rgb = np.asarray(region.convert("RGB").resize((64, 64), Image.Resampling.BOX))
         evidence = marking(rgb) >= 8
         counts[row["label"]]["total"] += 1
         counts[row["label"]]["marked"] += evidence
-        claim = prediction["daily"]
         if claim and claim[0] == "Nova":
             counts[row["label"]]["nova"] += 1
             counts[row["label"]]["marked_nova"] += evidence
@@ -74,7 +98,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--guarded", action="store_true")
+    parser.add_argument("--prior-boxes", type=Path, help="Restrict to annotated daily Nova heads")
     args = parser.parse_args()
     with diagnostic(args.guarded) as guard:
         config = json.loads((ROOT / "config.json").read_text())
-        print(json.dumps(audit(Store(ROOT / config["database"], config), args.folder, guard)))
+        print(json.dumps(audit(Store(ROOT / config["database"], config), args.folder, guard, args.prior_boxes)))
