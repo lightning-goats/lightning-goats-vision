@@ -8561,5 +8561,17 @@
     "result": "Original ridge 115 correct and 19 wrong. Both weighting schemes 112 correct and 21 wrong. Rowan rose from 5 to 6 correct, Dexter from 11 to 13. When Rowan was absent, Dexter claims on Rowan rose from 3 to 6. All 512 tests passed.",
     "decision": "Retain original weighting. Even an exception for extra Dexter claims supported by both variants misidentified three more absent Rowan targets.",
     "next": "Inspect the added claims and nearest reference crops. No public activation."
+  },
+  {
+    "id": "m3-wire-audit-20261220",
+    "timestamp": "2026-12-20T19:50:32.325Z",
+    "revision": "389fe8a",
+    "title": "Wire fencing in extra Dexter claims",
+    "status": "Measured",
+    "recipe": "wire_audit.py stages 0, 1 and score on both frozen balance trials. Publish six pairs with wire_cases.py. Inspect paired images on the Dell dashboard.",
+    "input": "279 screened training crops. Initial diagnostic timed out after heat pauses. Two smaller guarded batches completed with matching input checks.",
+    "result": "At line score 16 two of three new absent-Rowan mistakes were detected. Across the full original fit two correct names were lost and no errors prevented. Neither ordinary Rowan-to-Dexter error was detected at any tested threshold. Firefox loaded 12 images at widths 1280 and 500. All 516 tests passed.",
+    "decision": "Use the paired examples for review only. Do not apply a mesh veto or promote the weighted fit.",
+    "next": "Investigate shaded rear and dark resting views."
   }
 ]
