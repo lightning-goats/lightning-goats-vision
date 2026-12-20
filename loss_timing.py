@@ -40,7 +40,11 @@ class RecentOverlap:
         return recent
 
 
-def simulate(group,index,method):
+def simulate(group,index,method,*,missing_ticks=None):
+    if missing_ticks is None:
+        missing_ticks=SETTINGS["missing"]
+    if type(missing_ticks)!=int or not 1<=missing_ticks<=25:
+        raise ValueError("Invalid duration")
     if (not 2<=len(group)<=5 or any(r["split"]!="train" for r in group)
             or len({(r["session"],r["captured_utc"]) for r in group})!=1
             or group[index]["label"] not in NAMES):
@@ -52,7 +56,7 @@ def simulate(group,index,method):
     missing=group[index]["label"]
     rest=group[:index]+group[index+1:]
     states=[]
-    for phase,items,count in (("before",group,SETTINGS["warm"]),("lost",rest,SETTINGS["missing"]),
+    for phase,items,count in (("before",group,SETTINGS["warm"]),("lost",rest,missing_ticks),
                               ("return",group,SETTINGS["return_ticks"])):
         boxes=[tuple(r["meta"]["box"]) for r in items]
         marks=flags([r["meta"] for r in items])
@@ -79,7 +83,7 @@ def simulate(group,index,method):
             states.append([(r,names.get(m.track),near_edge(r["meta"]),j in recent,fresh.get(m.track))
                            for j,(r,m) in enumerate(zip(items,matches,strict=True))])
     start=SETTINGS["warm"]
-    end=start+SETTINGS["missing"]
+    end=start+missing_ticks
     metrics={}
     for rule in RULES:
         totals=Counter()

@@ -48,3 +48,11 @@ class LossTests(unittest.TestCase):
         metrics=simulate(rows,0,"ridge")["metrics"]
         self.assertEqual([v["tick"] for v in metrics["both"]["transfers"]],[5,6,7])
         self.assertEqual([v["tick"] for v in metrics["fresh"]["transfers"]],[7])
+
+    def test_persistent_transfer_outlasts_hold(self):
+        from prolonged_loss import extend
+        rows=[item("Nova",60),item("Cosmo",85)]
+        original=simulate(rows,0,"ridge")
+        long=extend(rows,0,"ridge",original)
+        self.assertEqual(long["metrics"]["fresh"]["counts"]["transfers"],18)
+        self.assertEqual(original,simulate(rows,0,"ridge"))
