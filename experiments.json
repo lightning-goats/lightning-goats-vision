@@ -8309,5 +8309,17 @@
     "result": "A 600 ms false name disappeared after a turn. Clean recovery slowed from 400 to 1000 ms. A three-observation return ended before six confirmations. No benefit for replacement tracks.",
     "decision": "Keep the default. No public changes.",
     "next": "Check physical continuity cues and obtain real labeled turns."
+  },
+  {
+    "id": "m4-platform-real-20261220",
+    "timestamp": "2026-12-20T17:57:44Z",
+    "revision": "130b987 / 0c7254b",
+    "title": "Measured recognition through a missed detection",
+    "status": "Offline training encounter",
+    "recipe": "platform_identity.py with CUDA hardware decode and platform_review.py. Software decode exceeded the guard deadline. Hardware replay took 48.9 s.",
+    "input": "18 observations at 5 Hz, three reviewed Newton samples, 277 other-day references. Continuity elsewhere is provisional.",
+    "result": "Ridge and daily support confirmed 11/18 and recovered 400 ms after detection resumed. Retrieval and agreement confirmed 6/18 without recovery. No wrong names. All 446 tests passed.",
+    "decision": "Keep private. One animal cannot verify handoffs or crowding.",
+    "next": "Obtain short labeled sequences on a training date."
   }
 ]
