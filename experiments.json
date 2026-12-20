@@ -8537,5 +8537,17 @@
     "result": "From pair injection to marker-only draw, sampling took 63, 61 and 17 ms. Notification took 21, 9 and 16 ms. Six old results rejected, six clean recoveries. All 507 tests passed. Rolling 63 s OBS window had zero losses.",
     "decision": "Keep the notification path available for private integration. No real producer attached. Camera sampling interval and actual OBS timing remain unmeasured.",
     "next": "Replay registered identity decisions at source cadence with interruptions."
+  },
+  {
+    "id": "m5-recorded-interruption-20261220",
+    "timestamp": "2026-12-20T19:37:42.804Z",
+    "revision": "6fa2d44",
+    "title": "Recorded Newton predictions through a three-sample freeze",
+    "status": "Measured",
+    "recipe": "browser_zones.py --interrupted-report with the private registered sequence. Repeat index 6 at 7–9. Rebuild identity evidence from index 10 and reject old epochs.",
+    "input": "18 indexed training samples at 5 Hz plus final clear. Original projected decisions verified. No holdout or new inference.",
+    "result": "Both sizes painted 19 updates. Counting confirmed names again lost one fresh decision. Saved votes recovered all six expected draws. Mobile and 1080p cleared in 15 and 7 ms, recovered in 416 and 407 ms. 509 tests passed. Rolling 62.8 s OBS window had zero losses.",
+    "decision": "Use fresh individual votes after resets with the registered display decisions as a ceiling. This checks timing only. Actual identity, OBS composition and end-to-end synchronization remain open.",
+    "next": "Work on underrepresented identities with training-only evidence."
   }
 ]
