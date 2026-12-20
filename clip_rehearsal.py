@@ -4,7 +4,6 @@ from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess
 import time
 
 from clip_review import frame,listing
@@ -19,13 +18,28 @@ from training_clip import admit,remux
 def fixture(check):
     # Keep camera access, stream settings and production recording roles out of this test.
     check()
-    data=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-threads","1","-filter_threads","1",
-        "-f","lavfi","-i","color=gray:size=1280x720:rate=30:duration=7",
-        "-vf","drawbox=x=0:y=200:w=100:h=200:color=black:t=fill:enable='between(n,14,20)'",
-        "-c:v","libx264","-preset","ultrafast","-threads","1","-bf","0","-g","30",
-        "-f","mpegts","pipe:1"],timeout=20)
+    import av
+    from PIL import Image
+    raw=BytesIO()
+    gray=Image.new("RGB",(1280,720),"gray")
+    dark=gray.copy()
+    dark.paste("black",(0,200,100,400))
+    frames=[av.VideoFrame.from_image(im).reformat(format="yuv420p") for im in (gray,dark)]
+    with av.open(raw,mode="w",format="mpegts") as stream:
+        video=stream.add_stream("libx264",rate=30)
+        video.width,video.height=1280,720
+        video.pix_fmt="yuv420p"
+        video.codec_context.thread_count=1
+        video.options={"preset":"ultrafast","tune":"zerolatency","bf":"0","g":"30"}
+        for n in range(183):
+            if n%15==0:
+                check()
+            f=frames[int(14<=n<=20)]
+            f.pts=n
+            stream.mux(video.encode(f))
+        stream.mux(video.encode())
     check()
-    return data
+    return raw.getvalue()
 
 
 def exercise(root,raw,reserve,check,*,cuda=False):
