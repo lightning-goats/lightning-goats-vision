@@ -8585,5 +8585,17 @@
     "result": "All original model checksums and decisions matched. Original 115 correct and 19 wrong. Strict agreement 57 correct and one wrong, with zero correct Rowan. Brighter agreement kept seven correct Dexter calls, losing four correct and removing both incorrect calls on Rowan. All 519 tests passed.",
     "decision": "Keep original operating settings. Brightness stability is insufficient for identity verification.",
     "next": "Evaluate the retrospective Dexter filter against omitted Rowan results before further consideration."
+  },
+  {
+    "id": "m3-dexter-validation-20261220",
+    "timestamp": "2026-12-20T20:02:22.042Z",
+    "revision": "4577fc7",
+    "title": "Brighter agreement on Dexter claims with Rowan absent and on validation",
+    "status": "Measured",
+    "recipe": "dexter_check.py for both original balanced-coat reports. Fixed 1.15 query gain. dexter_review.py at c5cc325 for original crop inspection.",
+    "input": "279 training crops with Rowan omitted from each fit. Separate all-goat validation on 34 canonical crops and 36 archived detector proposals. No holdout data.",
+    "result": "Omission trial retained 8 of 14 true Dexter calls and removed all 3 false calls. Validation lost one of three correct Dexter calls with no reduction in mistakes. With overlap holds the remaining error was Rowan called Nova. Firefox loaded 20 examples. All 522 tests passed.",
+    "decision": "Reject the veto. Retain original operating settings and no public names.",
+    "next": "Study training evidence for the remaining confusion and continue improving coverage."
   }
 ]
