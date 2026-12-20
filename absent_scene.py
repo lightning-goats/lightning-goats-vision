@@ -93,8 +93,7 @@ def evaluate(groups,scenes,method,strict=False):
     return dict(stats=stats,by_name=dict(absent),natural=natural,failures=failures)
 
 
-def run(path,check):
-    start=time.monotonic()
+def inputs(path,check):
     base,rows,matrix,marks,records,verify=training_inputs(path,check)
     config=json.loads((ROOT/"config.json").read_text())
     store=Store(ROOT/config["database"],config)
@@ -113,6 +112,12 @@ def run(path,check):
             continue
         calls={k:p[k][0] if p[k] else None for k in METHODS}
         groups[row["session"],row["captured_utc"]].append(row|dict(meta=meta,calls=calls))
+    return base,rows,store,scenes,groups,raw,verify
+
+
+def run(path,check):
+    start=time.monotonic()
+    base,rows,store,scenes,groups,raw,verify=inputs(path,check)
     results={}
     for method in METHODS:
         for strict in (False,True):
