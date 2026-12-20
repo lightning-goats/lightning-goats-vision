@@ -1,0 +1,143 @@
+"use strict";
+const el=id=>document.getElementById(id);
+const canvas=el("frame"), ctx=canvas.getContext("2d");
+const names=["Unknown","Cosmo","Nova","Newton","Rowan","Dexter","Defer"];
+for (const name of names) el("name").add(new Option(name));
+let clips=[],clip=null,index=0,frame=null,image=null,boxes=[],start=null;
+let busy=false,dirty=false,stale=false;
+const route=()=>"/api/clips/"+clip.session+"/"+index;
+function status(text,alert=false) {
+  el("status").textContent=text;
+  el("status").classList.toggle("alert",alert);
+}
+function controls() {
+  const locked=busy||stale||!image||!!start;
+  el("clip").disabled=busy||dirty||!!start||!clips.length;
+  el("position").disabled=locked||dirty;
+  el("prev").disabled=locked||dirty||index===0;
+  el("next").disabled=locked||dirty||index>=clip.frames-1;
+  el("name").disabled=locked;
+  el("save").disabled=locked||!dirty||!boxes.length;
+  el("empty").disabled=locked||!!boxes.length;
+  el("reload").disabled=busy||!!start;
+  el("reload").textContent=dirty?"Discard and reload":"Reload";
+  el("boxes").replaceChildren();
+  boxes.forEach((b,i)=>{
+    const button=document.createElement("button");
+    button.textContent="Remove "+(i+1)+" · "+b.name;
+    button.disabled=locked;
+    button.onclick=()=>{boxes.splice(i,1);changed();};
+    el("boxes").append(button);
+  });
+}
+function draw(end) {
+  ctx.clearRect(0,0,960,540);
+  if (!image) return;
+  ctx.drawImage(image,0,0);
+  const [w,h]=frame.size;
+  const targets=boxes.slice();
+  if (start && end) targets.push({name:el("name").value,box:rectangle(end)});
+  targets.forEach(({name,box},i)=>{
+    const [x,y,r,b]=box.map((v,j)=>v*(j%2?540/h:960/w));
+    const color=i===boxes.length?"#fff":"#ffdf75";
+    ctx.lineWidth=3;ctx.strokeStyle=color;ctx.strokeRect(x,y,r-x,b-y);
+    const text=(i+1)+" "+name;
+    ctx.font="bold 18px sans-serif";
+    const width=ctx.measureText(text).width+10, left=Math.min(x,960-width),top=Math.max(0,y-25);
+    ctx.fillStyle="#11201e";ctx.fillRect(left,top,width,25);
+    ctx.fillStyle=color;ctx.fillText(text,left+5,top+19);
+  });
+}
+function changed() {
+  dirty=true;status("Unsaved changes · save or discard before moving on.",true);
+  draw();controls();
+}
+function point(event) {
+  const r=canvas.getBoundingClientRect();
+  return [(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height].map(
+    (v,i)=>Math.round(Math.max(0,Math.min(1,v))*frame.size[i]));
+}
+function rectangle(end) {
+  return [Math.min(start[0],end[0]),Math.min(start[1],end[1]),Math.max(start[0],end[0]),Math.max(start[1],end[1])];
+}
+canvas.onpointerdown=e=>{
+  if (!e.isPrimary||e.button!==0||el("name").disabled) return;
+  const name=el("name").value;
+  if (boxes.length>=8 || (!["Unknown","Defer"].includes(name)&&boxes.some(b=>b.name===name))) {
+    status("Choose another identity or remove the previous outline.",true);return;
+  }
+  canvas.setPointerCapture(e.pointerId);
+  start=point(e);controls();
+};
+canvas.onpointermove=e=>{if(start&&e.isPrimary)draw(point(e));};
+canvas.onpointerup=e=>{
+  if (!start||!e.isPrimary) return;
+  const box=rectangle(point(e));
+  start=null;
+  if (stale||box[2]-box[0]<4||box[3]-box[1]<4) {draw();controls();return;}
+  boxes.push({box,name:el("name").value});changed();
+};
+canvas.onlostpointercapture=()=>{if(start){start=null;draw();controls();}};
+function saved() {
+  status((frame.revision?"Saved · revision "+frame.revision:"Unreviewed")+" · "+clip.reviewed+" of "+clip.frames+" frames reviewed");
+}
+async function load(target,refresh=false) {
+  if (busy||start) return;
+  busy=true;dirty=false;stale=false;boxes=[];image=null;frame=null;draw();controls();
+  status("Loading…");
+  try {
+    if (refresh) {
+      const response=await fetch("/api/clips");
+      if (!response.ok) throw Error();
+      clips=await response.json();
+      const previous=clip?.session;
+      el("clip").replaceChildren();
+      clips.forEach((c,i)=>el("clip").add(new Option(c.day+" · "+c.frames+" frames · "+c.session.slice(0,8),String(i))));
+      if (!clips.length) {status("No training clips available.");return;}
+      const match=clips.findIndex(c=>c.session===previous);
+      if (match<0) target=0;
+      el("clip").selectedIndex=Math.max(0,match);
+    }
+    clip=clips[el("clip").selectedIndex];index=target;
+    el("position").max=clip.frames-1;el("position").value=index;
+    const response=await fetch(route());
+    if (!response.ok) throw Error();
+    frame=await response.json();
+    const img=new Image();img.src=route()+"/image";await img.decode();
+    if (img.naturalWidth!==960||img.naturalHeight!==540) throw Error();
+    image=img;boxes=frame.boxes.slice();
+    el("counter").textContent=(index+1)+" / "+clip.frames+" · "+(frame.ms/1000).toFixed(2)+" s";
+    draw();saved();
+  } catch {stale=true;status("Frame unavailable. Reload to refresh the clip list.",true);}
+  finally {busy=false;controls();}
+}
+async function save() {
+  if (busy||stale||!frame||start) return;
+  busy=true;controls();status("Saving…");
+  const edit={revision:frame.revision,hash:frame.hash,boxes};
+  try {
+    const response=await fetch(route(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(edit)});
+    if (response.status===409) {stale=true;status("Conflict · another review was saved. Reload before editing.",true);return;}
+    if (!response.ok) throw Error();
+    const updated=await response.json();
+    if (updated.hash!==frame.hash||updated.revision!==frame.revision+1) throw Error();
+    if (!frame.revision) clip.reviewed++;
+    frame=updated;dirty=false;saved();
+  } catch {stale=true;status("Save unconfirmed. Reload to check the stored revision.",true);}
+  finally {busy=false;controls();}
+}
+el("prev").onclick=()=>load(index-1);
+el("next").onclick=()=>load(index+1);
+el("position").onchange=()=>load(Number(el("position").value));
+el("clip").onchange=()=>load(0);
+el("reload").onclick=()=>load(index,true);
+el("empty").onclick=el("save").onclick=save;
+window.addEventListener("offline",()=>{stale=true;controls();status("Offline · frame stale.",true);});
+window.addEventListener("online",()=>{if (!dirty&&!busy)load(index,true);});
+window.addEventListener("beforeunload",e=>{if(dirty||busy){e.preventDefault();e.returnValue="";}});
+window.addEventListener("keydown",e=>{
+  if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+  if(e.key==="ArrowLeft")el("prev").click();
+  if(e.key==="ArrowRight")el("next").click();
+});
+load(0,true);

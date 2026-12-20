@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review training clips · Lightning Goats</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/clips.js"></script>
+</head>
+<body><main id="clips">
+<header><a href="/">← Dashboard</a><h1>Training clips</h1>
+<p>Mark each visible goat at 200 ms intervals. These annotations measure tracking and stay separate from training labels.</p></header>
+<section><label>Recording <select id="clip" disabled></select></label>
+<p id="status" role="status">Loading recordings…</p>
+<div class="queue-bar"><button id="prev" disabled>Previous</button>
+<input id="position" type="range" min="0" max="0" value="0" aria-label="Frame" disabled>
+<button id="next" disabled>Next</button><strong id="counter"></strong></div>
+<canvas id="frame" width="960" height="540" aria-label="Training frame, drag to mark a goat"></canvas>
+<div class="queue-bar"><label>Identity <select id="name" disabled></select></label>
+<button id="save" disabled>Save frame</button><button id="empty" disabled>Confirm empty frame</button>
+<button id="reload">Reload</button></div>
+<p>Choose a name and drag a rectangle. Use Unknown if unsure. Remove an outline to correct it. Save each frame before moving on. Arrow keys move between frames.</p>
+<div id="boxes" class="queue-bar"></div>
+</section></main></body></html>

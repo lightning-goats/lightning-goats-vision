@@ -18,6 +18,9 @@ AGE = 7*86400
 PATTERN = re.compile(r"training-(\d{8}T\d{12}Z)-([a-f0-9]{64})\.mkv")
 
 
+PACK = re.compile(r"review-(\d{8}T\d{12}Z)-([a-f0-9]{64})\.frames")
+
+
 def calendar(root,instant):
     if instant.tzinfo is None:
         raise ValueError("Missing receipt timezone")
@@ -37,7 +40,7 @@ def inventory(folder,now):
             if path.is_symlink() or not path.is_file():
                 continue
             info=path.stat()
-            match=PATTERN.fullmatch(path.name)
+            match=PATTERN.fullmatch(path.name) or PACK.fullmatch(path.name)
             if match and 0<info.st_size<=LIMIT and now-info.st_mtime>=AGE:
                 with path.open("rb") as stream:
                     valid=file_digest(stream,"sha256").hexdigest()==match[2]

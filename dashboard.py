@@ -29,7 +29,8 @@ NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
 LABELS = NAMES + ("Unknown", "Not a goat", "Defer")
 FIXTURE = {"id": "synthetic-track-1-frame-0", "source": "synthetic",
            "session": "deterministic-replay-v1", "track": 1, "frame": 0}
-STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+STATIC = {"/clips": ("clips.html", "text/html"), "/clips.js": ("clips.js","text/javascript"),
+          "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/laptop": ("laptop.html", "text/html"), "/laptop.js": ("laptop.js", "text/javascript"),
           "/comparison.js": ("comparison.js", "text/javascript"),
           "/stills.js": ("stills.js", "text/javascript"),
@@ -264,6 +265,9 @@ class Store:
                 db.execute("INSERT OR IGNORE INTO experiments VALUES (?, ?)",
                            (report["id"], json.dumps(report)))
 
+        import clip_review
+        with self.connect() as db:
+            db.executescript(clip_review.SCHEMA)
         self.crops = CropQueue(self.connect, self.path, LABELS)
 
     @contextmanager
@@ -347,6 +351,9 @@ class Store:
 def dispatch(store, method, target, body=b"", tick=0):
     url = urlsplit(target)
     path = url.path
+    if path=="/api/clips" or path.startswith("/api/clips/"):
+        import clip_review
+        return clip_review.dispatch(store,method,path,body)
     if method == "GET" and path == "/api/shadow":
         if not vision_control.collection_allowed():
             return json_response(200, {"mode": "disabled"})

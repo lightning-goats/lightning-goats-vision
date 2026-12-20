@@ -1,0 +1,135 @@
+"""Bounded, same-origin frame reads and append-only annotations for training sequences."""
+from datetime import datetime,UTC
+from hashlib import sha256
+import json
+import re
+import time
+
+from recognition import NAMES
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS clip_index(session TEXT PRIMARY KEY, manifest TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS clip_edits(session TEXT, frame INTEGER, revision INTEGER,
+    boxes TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(session,frame,revision));
+"""
+MAX_FRAME=256*1024
+
+
+def eligible(db,session):
+    return db.execute("SELECT 1 FROM dataset_roles WHERE kind='session' AND identifier=? AND split='train'",
+                      (session,)).fetchone() is not None
+
+
+def permitted(db,root,session,manifest):
+    day=manifest["day"]
+    if not eligible(db,session) or not db.execute(
+            "SELECT 1 FROM dataset_roles WHERE kind='day' AND identifier=? AND split='train'",(day,)).fetchone():
+        return False
+    return json.loads((root/"recording-days.json").read_text()).get(day)=="train"
+
+
+def media(root,manifest):
+    from clip_store import AGE,LIMIT,PACK
+    folder=root/"recordings"/"sequences"
+    name=manifest["file"]
+    if not PACK.fullmatch(name) or folder.is_symlink() or folder.parent.is_symlink():
+        raise ValueError("Invalid frame file")
+    path=folder/name
+    if path.is_symlink() or not path.is_file():
+        return None
+    info=path.stat()
+    if not 0<info.st_size<=LIMIT or time.time()-info.st_mtime>=AGE:
+        return None
+    return path
+
+
+def listing(store):
+    result=[]
+    with store.connect() as db:
+        for session,raw in db.execute("SELECT session,manifest FROM clip_index ORDER BY rowid DESC"):
+            m=json.loads(raw)
+            if permitted(db,store.path.parent,session,m) and media(store.path.parent,m):
+                reviewed=db.execute("SELECT count(DISTINCT frame) FROM clip_edits WHERE session=?",(session,)).fetchone()[0]
+                result.append(dict(session=session,day=m["day"],frames=len(m["frames"]),reviewed=reviewed))
+            if len(result)>=30:
+                break
+    return result
+
+
+def validate(boxes,w,h):
+    if not isinstance(boxes,list) or len(boxes)>8:
+        raise ValueError("Invalid boxes")
+    named=set()
+    for item in boxes:
+        if not isinstance(item,dict) or set(item)!={"box","name"} or not isinstance(item["box"],list):
+            raise ValueError("Invalid target")
+        name=item["name"]
+        x,y,r,b=item["box"]
+        if (not all(type(v) is int for v in item["box"]) or not (0<=x<r<=w and 0<=y<b<=h)
+                or min(r-x,b-y)<4 or name not in (*NAMES,"Unknown","Defer") or name in named):
+            raise ValueError("Invalid annotation")
+        if name in NAMES:
+            named.add(name)
+
+
+def frame(store,session,index,*,image=False,edit=None):
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE" if edit is not None else "BEGIN")
+        row=db.execute("SELECT manifest FROM clip_index WHERE session=?",(session,)).fetchone()
+        if not row or not permitted(db,store.path.parent,session,json.loads(row[0])):
+            raise ValueError("Unavailable recording")
+        m=json.loads(row[0])
+        path=media(store.path.parent,m)
+        if not path or not 0<=index<len(m["frames"]):
+            raise ValueError("Unavailable frame")
+        f=m["frames"][index]
+        if image or edit is not None:
+            if not 0<f["bytes"]<=MAX_FRAME:
+                raise ValueError("Invalid size")
+            with path.open("rb") as stream:
+                stream.seek(f["offset"])
+                raw=stream.read(f["bytes"])
+            if sha256(raw).hexdigest()!=f["hash"]:
+                raise ValueError("Changed frame")
+            if image:
+                return raw
+        current=db.execute("""SELECT revision,boxes,updated FROM clip_edits WHERE session=? AND frame=?
+                              ORDER BY revision DESC LIMIT 1""",(session,index)).fetchone()
+        revision,boxes,updated=current or (0,"[]",None)
+        status=200
+        w,h=m["size"]
+        if edit is not None:
+            if (not isinstance(edit,dict) or set(edit)!={"revision","boxes","hash"}
+                    or type(edit["revision"]) is not int or edit["hash"]!=f["hash"]):
+                raise ValueError("Invalid request")
+            validate(edit["boxes"],w,h)
+            if revision!=edit["revision"]:
+                status=409
+            else:
+                revision+=1
+                boxes=json.dumps(edit["boxes"])
+                updated=datetime.now(UTC).isoformat()
+                db.execute("INSERT INTO clip_edits VALUES (?,?,?,?,?)",(session,index,revision,boxes,updated))
+        return status,dict(frame=index,ms=f["ms"],hash=f["hash"],size=m["size"],revision=revision,
+                           updated=updated,boxes=json.loads(boxes))
+
+
+def dispatch(store,method,path,body):
+    from dashboard import json_response
+    try:
+        if path=="/api/clips" and method=="GET":
+            return json_response(200,listing(store))
+        match=re.fullmatch(r"/api/clips/([0-9a-f]{64})/([0-9]{1,2})(/image)?",path)
+        if not match or method not in ("GET","POST"):
+            raise ValueError("Unknown path")
+        key,index=match[1],int(match[2])
+        if match[3]:
+            if method!="GET":
+                raise ValueError("Images are read only")
+            return 200,"image/jpeg",frame(store,key,index,image=True)
+        edit=json.loads(body) if method=="POST" else None
+        if method=="POST" and not isinstance(edit,dict):
+            raise ValueError("Missing edit")
+        return json_response(*frame(store,key,index,edit=edit))
+    except (ValueError,TypeError,OSError,KeyError):
+        return json_response(400,{"error":"Invalid edit or unavailable training frame"})

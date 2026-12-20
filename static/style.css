@@ -112,3 +112,8 @@ details { margin-top:12px; }
 .ear-pair span {position:absolute; border:2px solid #ffdf71;}
 .ear-pair .automatic {border:2px dashed #66faff;}
 .ear-table {table-layout:fixed;}
+#clips #frame { display:block; width:100%; max-width:960px; height:auto; background:#121e19; touch-action:none; cursor:crosshair; margin:14px auto; }
+#clips #position { flex:1; min-width:90px; }
+#clips #status { min-height:1.5em; }
+#clips #status.alert { color:#ffdf95; }
+#clips .queue-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
