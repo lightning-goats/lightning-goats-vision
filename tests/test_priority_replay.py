@@ -25,6 +25,7 @@ class ReplayTest(TestCase):
         self.assertEqual(run("original"),["1","2","3"])
         self.assertEqual(run("rare"),["3","1","2"])
         self.assertEqual(run("rotate"),["1","3","2"])
+        self.assertEqual(run("overlap"),["1","3","2"])
         self.rows[1]["label"] = "Nova"
         self.assertEqual(run("rare"),["3","1","2"])
         self.rows[1]["split"] = "holdout"

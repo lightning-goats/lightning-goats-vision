@@ -75,7 +75,7 @@ def run(store,folder,check):
                 for r in rows}
     reports = {}
     for day in sorted({s["day"] for s in rows}):
-        for mode in ("original","rotate","rare"):
+        for mode in ("original","rotate","rare","overlap"):
             check()
             page = order(rows,meta,day,mode)
             if not page:
@@ -86,12 +86,12 @@ def run(store,folder,check):
     verify()
     if not reports:
         raise ValueError("No eligible historical days")
-    for mode in ("original","rotate","rare"):
+    for mode in ("original","rotate","rare","overlap"):
         for n in ("10","20","40"):
             pages = [section[mode][n] for section in reports.values()]
             print(mode,n,{k:sum(p[k] for p in pages)
                           for k in ("total","named","novel","hours","receipts")})
-    save(folder/"priority-replay.json",dict(reports=reports,selection=digest(rows),scan=digest(scan),
+    save(folder/"priority-overlap.json",dict(reports=reports,selection=digest(rows),scan=digest(scan),
          version=manifest["dataset_version"],metadata=digest(meta),timestamp=datetime.now(UTC).isoformat(),
          revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()))
 

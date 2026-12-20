@@ -318,8 +318,9 @@ class CropQueue:
         roles = assignments(db)
         zone = ZoneInfo("America/Denver")
         days, views, hours = defaultdict(set), defaultdict(set), defaultdict(set)
-        if variety not in ("original", "rotate", "rare"):
+        if variety not in ("original", "rotate", "rare", "overlap"):
             raise ValueError("Unknown priority method")
+        recent = defaultdict(list)
         seen_views = defaultdict(set)
         bins = {}
         pending = []
@@ -346,7 +347,7 @@ class CropQueue:
             day = (camera,stamp.date().isoformat())
             region = (camera,third)
             hour = (camera,stamp.hour)
-            if variety != "original":
+            if variety in ("rotate","rare"):
                 aspect = (box[2]-box[0])/(box[3]-box[1])
                 cell = (camera, 4*(box[0]+box[2])//frame[0], 2*(box[1]+box[3])//frame[1],
                         "wide" if aspect>1.25 else "tall" if aspect<.8 else "square")
@@ -354,6 +355,8 @@ class CropQueue:
                 if item["label"] not in (None,"Defer"):
                     seen_views[cell].add(meta["session"])
             if item["label"] not in (None,"Defer"):
+                if variety == "overlap":
+                    recent[day].append((stamp.timestamp(), box))
                 days[day].add(meta["session"])
                 views[region].add(meta["session"])
                 hours[hour].add(meta["session"])
@@ -382,7 +385,7 @@ class CropQueue:
                 seen[bucket] += 1
                 return tier,seen[bucket]
             ranked.sort(key=round_number)
-        if variety != "original":
+        if variety in ("rotate","rare"):
             # Rotate within the same fresh/deferred, receipt and day support tiers.
             turns = defaultdict(int)
             def exposure(pair):
@@ -392,6 +395,21 @@ class CropQueue:
                 turns[tier,cell] += 1
                 return tier,turn,len(seen_views[cell]) if variety == "rare" else 0
             ranked.sort(key=exposure)
+        if variety == "overlap":
+            for group in recent.values():
+                group.sort()
+            # Do not let later proposals or deferrals displace earlier receipt tiers.
+            def likely_repeat(pair):
+                tier,(item,day,region,hour) = pair
+                meta = item["provenance"]
+                seconds = datetime.fromisoformat(meta["captured_utc"]).timestamp()
+                prior = recent[day]
+                repeat = any(abs(seconds-t) <= 3600 and iou(meta["box"],box) >= .8
+                             for t,box in prior[-128:])
+                if not repeat:
+                    prior.append((seconds,meta["box"]))
+                return tier,repeat
+            ranked.sort(key=likely_repeat)
         page = []
         for _,(item,day,region,hour) in ranked[offset:offset+50]:
             item["priority"] = {"day":day[1],"day_receipts":len(days[day]),
