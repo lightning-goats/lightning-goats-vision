@@ -93,6 +93,14 @@ def compare(rows,refs,queries,check,*,same_pose=None):
                 summary=summary,decisions=decisions)
 
 
+def combine_visibility(rows,boxes,clear,unclear):
+    for marked,items in ((True,clear),(False,unclear)):
+        expected = [(r["id"],r["label"]) for r in rows if bool(boxes[r["id"]])==marked]
+        if [(d["id"],d["actual"]) for d in items]!=expected:
+            raise ValueError("Incomplete visibility replay")
+    return clear+unclear
+
+
 def visibility_audit(decisions, boxes, scores):
     """Evaluate pre-existing margins without using manual visibility in decisions."""
     from head_location import CONFIG as locator
@@ -173,10 +181,12 @@ def run(folder,store,check,stage):
             k = r["id"]
             if boxes[k]:
                 refs[k] = extract(raw,boxes[k])
-            if boxes[k] or stage=="visibility":
+            if bool(boxes[k]) != (stage=="visibility"):
                 queries[k] = refs[k] if stage=="manual" else extract(raw,auto[k])
         pair = [r for r in rows if r["label"] in ("Cosmo","Rowan")]
         for name,test,pose in (("five",rows,None),("pair",pair,None),("pose",pair,tags["views"])):
+            if stage=="visibility" and name!="five":
+                continue
             result = compare(test,refs,queries,check,same_pose=pose)
             report[name] = result
             print(name,result["total"],dict(result["support"]),result["summary"])
@@ -186,19 +196,17 @@ def run(folder,store,check,stage):
         if (old["references"]!=report["references"] or old["source"]!=report["source"]
                 or old["config"]!=report["config"] or old["locator"]!=report["locator"]):
             raise ValueError("Inconsistent automatic comparison")
-        for task in ("pair","pose","five"):
-            retained = [d for d in report[task]["decisions"] if boxes[d["id"]]]
-            if stage=="visibility" and retained!=old[task]["decisions"]:
-                raise ValueError("Clear head replay changed")
-            for a,b in zip(old[task]["decisions"],retained,strict=True):
-                if (a["id"]!=b["id"] or a["actual"]!=b["actual"]
-                        or a["results"]["whole"]!=b["results"]["whole"]):
-                    raise ValueError("Changed query or baseline")
         report["baseline"] = digest(old)
-        if stage=="visibility":
-            decisions = report["five"]["decisions"]
-            if len(decisions)!=len(rows):
-                raise ValueError("Incomplete visibility replay")
+        if stage=="kernel":
+            for task in ("pair","pose","five"):
+                for a,b in zip(old[task]["decisions"],report[task]["decisions"],strict=True):
+                    if (a["id"]!=b["id"] or a["actual"]!=b["actual"]
+                            or a["results"]["whole"]!=b["results"]["whole"]):
+                        raise ValueError("Changed query or baseline")
+        else:
+            unclear = report.pop("five")
+            report["unclear"] = unclear
+            decisions = combine_visibility(rows,boxes,old["five"]["decisions"],unclear["decisions"])
             report["visibility"] = visibility_audit(decisions,boxes,scores)
             print(json.dumps(report["visibility"]))
     verify()

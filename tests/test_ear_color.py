@@ -42,3 +42,14 @@ class EarColorTest(unittest.TestCase):
         self.assertEqual(result["all"]["agreement"]["abstained"],2)
         self.assertEqual(result["all"]["whole"]["abstained"],2)
         self.assertEqual(result["all"]["fused"]["correct"],1)
+
+    def test_frozen_decisions_match_exact_visible_subset(self):
+        from ear_color import combine_visibility
+        rows = [dict(id=0,label="Nova"),dict(id=1,label="Newton")]
+        boxes = [None,[0,0,10,10]]
+        clear = [dict(id=1,actual="Newton")]
+        unclear = [dict(id=0,actual="Nova")]
+        self.assertEqual(combine_visibility(rows,boxes,clear,unclear),clear+unclear)
+        for a,b in [(unclear,clear),(clear,[]),(clear,unclear*2),(clear,[dict(id=0,actual="Dexter")])]:
+            with self.assertRaises(ValueError):
+                combine_visibility(rows,boxes,a,b)
