@@ -25,6 +25,12 @@ def inside(box):
     return 2*a<=x+r<2*d and 2*c<=y+b<2*e
 
 
+def interior(box):
+    left,top,right,bottom=ROI
+    x,y,r,b=box
+    return left<x<r<right and top<y<b<bottom
+
+
 def choose(pool,day,minute):
     return select({k:v for k,v in pool.items() if v[0]<day},day,minute)
 
@@ -42,7 +48,12 @@ def score(targets,base,new,clear):
     hits=match(targets,base)
     remaining=[b for i,b in enumerate(targets) if i not in hits]
     found=match(remaining,extras)
-    return dict(targets=len(targets),hits=len(hits),added=len(found),unmatched=len(extras)-len(found),
+    # Filter after suppression. A rejected border fragment cannot revive an earlier loser.
+    safe=[p for p in extras if interior(p["box"])]
+    retained=match(remaining,safe)
+    return dict(interior_added=len(retained),interior_unmatched=len(safe)-len(retained),
+                interior_upper_extras=sum(upper(p["box"]) for p in safe) if clear else 0,
+                targets=len(targets),hits=len(hits),added=len(found),unmatched=len(extras)-len(found),
                 clear=int(clear),upper_extras=sum(upper(p["box"]) for p in extras) if clear else 0)
 
 

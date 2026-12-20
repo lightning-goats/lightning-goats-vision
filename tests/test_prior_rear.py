@@ -18,7 +18,8 @@ class PriorReplayTest(unittest.TestCase):
         proposal=dict(box=box,score=.9)
         false=dict(box=[550,150,610,210],score=.6)
         result=score([box],[],[proposal,false],True)
-        self.assertEqual(result,dict(targets=1,hits=0,added=1,unmatched=1,clear=1,upper_extras=1))
+        self.assertEqual(result,dict(targets=1,hits=0,added=1,unmatched=1,clear=1,upper_extras=1,
+                                     interior_added=1,interior_unmatched=1,interior_upper_extras=1))
         self.assertEqual(score([box],[proposal],[proposal],False)["added"],0)
         self.assertEqual(score([],[],[false],True)["unmatched"],1)
         self.assertFalse(inside([900,150,956,220]))
@@ -33,3 +34,10 @@ class PriorReplayTest(unittest.TestCase):
         self.assertFalse(inside(baseline["box"]))
         result=score([new["box"]],[baseline],[new],False)
         self.assertEqual(result["hits"]+result["added"],0)
+
+    def test_border_removal_counts_lost_targets(self):
+        near=dict(box=[384,160,458,213],score=.8)
+        outside=dict(box=[785,310,899,356],score=.75)
+        result=score([near["box"]],[],[near,outside],False)
+        self.assertEqual((result["added"],result["unmatched"]),(1,1))
+        self.assertEqual((result["interior_added"],result["interior_unmatched"]),(0,0))
