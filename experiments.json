@@ -8501,5 +8501,17 @@
     "result": "Two early attempts had pre-cut timing failures during full pixel scans. With smaller initial checks all 12 trials cleared. At 1080p wake took 12–19 ms and sample 90–93 ms. At 500 × 432 wake took 13–20 ms and sample 45–165 ms. No restoration. Twelve focused tests passed. OBS showed zero losses across 1863 frames.",
     "decision": "Keep immediate notification. Actual OBS event generation and compositing delay remain unknown.",
     "next": "Check discontinuities within a single camera feed."
+  },
+  {
+    "id": "m4-feed-continuity-20261220",
+    "timestamp": "2026-12-20T19:20:00.712Z",
+    "revision": "5d1c980",
+    "title": "Private tracking resets on picture changes with advancing timestamps",
+    "status": "Measured",
+    "recipe": "Run continuity_replay.py in a bounded offline scope at simulated 5 Hz. Inject faults from frame 6 and assert constant detections and votes. Replay anonymous tracks.",
+    "input": "18 registered training frames. Synthetic fixed box and votes. No camera or OBS controls.",
+    "result": "First rule missed local blackout and reset on brightness. Revised rule cleared names on freeze, blackout, local cover, mirror and inversion. Reacquired after three fresh votes. Unchanged and brightened controls retained 16/18 names. 497 tests passed. OBS window showed zero losses across 1842 frames.",
+    "decision": "Keep the visual guard opt-in. Thresholds were adjusted on one clip. This measures state clearing only.",
+    "next": "Measure failure cases with minor image changes during a freeze and check renderer delivery."
   }
 ]
