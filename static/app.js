@@ -1616,6 +1616,41 @@ function showViews(cases) {
   }
 }
 
+function showStripes(groups) {
+  const choice=append("experiment","select","");
+  choice.setAttribute("aria-label","Lighting comparison group");
+  groups.forEach((g,i)=>choice.add(new Option(g.title+" · "+g.total,i)));
+  const totals=append("experiment","div","");
+  totals.setAttribute("aria-live","polite");
+  const strip=append("experiment","div","");
+  strip.className="reference-strip";
+  const methods=[["original","Original"],["uniform","Dimmed"],["striped","Striped"]];
+  function draw(){
+    const group=groups[choice.selectedIndex];
+    totals.replaceChildren();
+    strip.replaceChildren();
+    for (const [key,label] of methods){
+      const line=document.createElement("p");
+      const {correct,wrong}=group.metrics[key];
+      line.textContent=label+" · "+correct+" correct · "+wrong+" wrong · "+(group.total-correct-wrong)+" unnamed";
+      totals.append(line);
+    }
+    for (const c of group.items){
+      const link=document.createElement("a"), img=document.createElement("img");
+      img.alt="Reviewed as "+c.actual;
+      img.loading="lazy";
+      link.href=img.src="/api/crops/"+encodeURIComponent(c.id)+"/image";
+      link.append(img,"Reviewed · "+c.actual);
+      for (const [key,label] of methods)
+        link.append(document.createElement("br"),label+" · "+(c.calls[key]||"Unnamed"));
+      strip.append(link);
+    }
+    if (!group.items.length) strip.textContent="No examples to show in this group.";
+  }
+  choice.onchange=draw;
+  draw();
+}
+
 function showTiles({removed,closest}) {
   for (const [title,items] of [["Removed predictions",removed],["Highest possible overlap with a whole tile",closest]]){
     append("experiment","h4",title);
@@ -1873,6 +1908,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.stripe_panels) showStripes(run.stripe_panels);
     if (run.tile_panels) showTiles(run.tile_panels);
     if (run.review_yield) showReviewYield(run.review_yield);
     if (run.day_curve) showDayCurve(run.day_curve);

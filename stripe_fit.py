@@ -14,7 +14,7 @@ from day_curve import training_inputs
 from exposure_review import checked
 from fit_guard import diagnostic
 from recognition import NAMES,digest
-from replay_inputs import read_crops
+from replay_inputs import read_crops,cached_matrix,save_gallery
 from reviewed_dataset import save
 
 RECIPE=dict(period=12,slope=.5,minimum=.55,maximum=1.,reference_weight=.5)
@@ -87,6 +87,32 @@ def replay(rows,matrix,extra,marks,check):
     return dict(models=models,predictions=preds,summary=summary(rows,preds,"ridge"))
 
 
+def prepare(path,part,check):
+    import numpy as np
+    start=time.monotonic()
+    base,rows,_,_,_,verify=training_inputs(path,check)
+    subset=rows[part::2]
+    config=json.loads((ROOT/"config.json").read_text())
+    store=Store(ROOT/config["database"],config)
+    vectors={"uniform":[],"striped":[]}
+    for row,raw in read_crops(store,subset,check):
+        rgb,_=pixels(raw)
+        mask=illumination(row["id"])
+        vectors["uniform"].append(coat_features(rgb*mask.mean())["combined"])
+        vectors["striped"].append(coat_features(rgb*mask)["combined"])
+    verify()
+    meta=dict(source=digest(base),selection=digest(subset),recipe=RECIPE,features={},
+              revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
+    for method,values in vectors.items():
+        raw=np.stack(values).tobytes()
+        key=sha256(raw).hexdigest()
+        save_gallery(path.parent/f"stripe-{method}-{part}.f64",raw,len(subset),key)
+        meta["features"][method]=key
+    meta["elapsed_s"]=round(time.monotonic()-start,3)
+    save(path.parent/f"stripe-part-{part}.json",meta|dict(checksum=digest(meta)))
+    print(part,meta["elapsed_s"])
+
+
 def run(path,tag_path,check):
     import numpy as np
     start=time.monotonic()
@@ -94,16 +120,20 @@ def run(path,tag_path,check):
     tags=checked(tag_path)
     if tags["source"]!="assistant" or not tags["views"]:
         raise ValueError("Expected provisional training tags")
-    config=json.loads((ROOT/"config.json").read_text())
-    store=Store(ROOT/config["database"],config)
-    uniform,striped=[],[]
-    for row,raw in read_crops(store,rows,check):
-        rgb,_=pixels(raw)
-        mask=illumination(row["id"])
-        uniform.append(coat_features(rgb*mask.mean())["combined"])
-        striped.append(coat_features(rgb*mask)["combined"])
+    revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+    features={"uniform":np.empty_like(matrix),"striped":np.empty_like(matrix)}
+    parts=[]
+    for part in range(2):
+        meta=checked(path.parent/f"stripe-part-{part}.json")
+        if (meta["source"]!=digest(base) or meta["selection"]!=digest(rows[part::2])
+                or meta["recipe"]!=RECIPE or meta["revision"]!=revision):
+            raise ValueError("Inconsistent feature batches")
+        for method,values in features.items():
+            raw=(path.parent/f"stripe-{method}-{part}.f64").read_bytes()
+            values[part::2]=cached_matrix(raw,len(rows[part::2]),meta["features"][method])
+        parts.append(meta)
     trials={}
-    for method,x in (("original",matrix),("uniform",np.stack(uniform)),("striped",np.stack(striped))):
+    for method,x in {"original":matrix,**features}.items():
         t=replay(rows,matrix,x,marks,check)
         if method=="original":
             for p,q in zip(t["predictions"],base["results"]["none"]["predictions"],strict=True):
@@ -120,7 +150,7 @@ def run(path,tag_path,check):
         calls={k:(v["predictions"][i]["ridge"] or [None])[0] for k,v in trials.items()}
         cases.append(dict(id=row["id"],actual=row["label"],tag=tag,calls=calls))
     record=dict(version=base["version"],source=digest(base),tags=digest(tags),config=CONFIG,
-                recipe=RECIPE,seed=None,trials=trials,cases=cases,
+                recipe=RECIPE,parts=parts,seed=None,trials=trials,cases=cases,
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                 timestamp=datetime.now(UTC).isoformat(),elapsed_s=round(time.monotonic()-start,3))
     key=digest(record)
@@ -131,4 +161,8 @@ def run(path,tag_path,check):
 if __name__=="__main__":
     import sys
     with diagnostic(True) as check:
-        run(*map(Path,sys.argv[1:]),check)
+        path=Path(sys.argv[1])
+        if sys.argv[2] in ("0","1"):
+            prepare(path,int(sys.argv[2]),check)
+        else:
+            run(path,Path(sys.argv[2]),check)
