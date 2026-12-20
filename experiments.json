@@ -8753,5 +8753,17 @@
     "result": "Ranking hit 7/19 Rowan, 3/10 Newton and 4/6 Dexter. Equal weighting hit 7/35 total. Every marked photo had a suitable candidate.",
     "decision": "Keep offline. Improve selection before using facial markings.",
     "next": "Compare head location after fitting on all five goats with the same date exclusions."
+  },
+  {
+    "id": "m3-herd-heads-20261220",
+    "timestamp": "2026-12-20T21:12:31.486Z",
+    "revision": "b95d02d",
+    "title": "Paired head placement after adding three goats",
+    "status": "Training diagnostic",
+    "recipe": "Exclude each query date, session and related group. Compare the two-goat and five-goat fits on identical views.",
+    "input": "135 marked heads and 73 unclear training crops.",
+    "result": "Equal weights gained six and lost twelve hits. Ranking gained eight and lost 34. After expansion the methods never agreed on Newton or Dexter at IoU ≥ 0.50.",
+    "decision": "Reject expansion for this locator. Keep live output unchanged.",
+    "next": "Test whole-animal cues on difficult training views where the head finder misses, including visible legs and coat."
   }
 ]
