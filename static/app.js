@@ -1372,7 +1372,7 @@ function showEarRegions(results,cases) {
   render();
 }
 
-function showTrainingViews({items,fields,stats,heads}) {
+function showTrainingViews({items,fields,stats,heads,threshold}) {
   const options = append("experiment","div","");
   options.className = "guide-filters";
   function chooser(title,values) {
@@ -1387,10 +1387,20 @@ function showTrainingViews({items,fields,stats,heads}) {
     return select;
   }
   const filters = ["Head direction","Posture","Visibility"].map((title,i)=>chooser(title,fields[i]));
-  const focus = chooser("Focus",heads ? {missing:"No matching pose",unclear:"Pose unclear",
+  const method = threshold!=null ? chooser("Visibility check",{gradient:"Edge patterns",quality:"Image quality",size:"Crop size"}) : null;
+  if (method) {
+    method.remove(0);
+    method.value = "gradient";
+  }
+  const focus = chooser("Focus",method ? {miss:"Retained errors",caught:"Prevented errors",lost:"Lost correct names",kept:"Retained correct names",common:"Errors kept by all three"} : heads ? {missing:"No matching pose",unclear:"Pose unclear",
     lighting:"Pose only",exact:"Pose and visibility",marked:"Marked head",wrong:"Wrong prediction",held:"Withheld"} : {rare:"No matching day",wrong:"Wrong prediction",held:"Withheld"});
   const repeats = document.createElement("input");
   repeats.type = "checkbox";
+  if (method) {
+    repeats.checked = true;
+    focus.value = "miss";
+  }
+  const kept = x=>method && x.scores[method.value]>=threshold;
   repeats.onchange = render;
   const repeatLabel = document.createElement("label");
   repeatLabel.append(repeats," Include similar photos");
@@ -1411,6 +1421,11 @@ function showTrainingViews({items,fields,stats,heads}) {
       const matches = items.filter(x=>x.name===name &&
         filters.every((f,i)=>!f.value || x.tag[i]===f.value) &&
         (!focus.value || (focus.value==="rare" && !x.other_days) ||
+         (focus.value==="miss" && x.call && x.call!==name && kept(x)) ||
+         (focus.value==="caught" && x.call && x.call!==name && !kept(x)) ||
+         (focus.value==="lost" && x.call===name && !kept(x)) ||
+         (focus.value==="kept" && x.call===name && kept(x)) ||
+         (focus.value==="common" && x.call && x.call!==name && Object.values(x.scores).every(v=>v>=threshold)) ||
          (focus.value==="missing" && x.pose_days===0) ||
          (focus.value==="unclear" && x.pose_days===null) ||
          (focus.value==="lighting" && x.pose_days>0 && !x.other_days) ||
@@ -1430,6 +1445,8 @@ function showTrainingViews({items,fields,stats,heads}) {
         img.src = link.href;
         const call = document.createElement("strong");
         call.textContent = x.call ? "Called "+x.call : "Withheld";
+        if (method && x.call) call.textContent = (kept(x)?"Kept ":"Removed ")+x.call;
+        if (method) call.textContent += " · score "+x.scores[method.value].toFixed(3);
         if (x.call && x.call!==name) call.className = "guide-error";
         link.append(img,tags,document.createElement("br"),call,document.createElement("br"),
           x.day+" · "+x.other_days+" matching days");
@@ -1447,7 +1464,7 @@ function showTrainingViews({items,fields,stats,heads}) {
       column.append(heading,strip);
       grid.append(column);
     }
-    note.textContent = total+" photos shown. "+(heads ?
+    note.textContent = total+" photos shown. "+(method ? "Names are retained at scores of "+threshold+" or higher." : heads ?
       "Pose matches require a marked head on another training date with the same direction and posture." :
       "Matching days count other training dates with the same three tags.")+" Select a photo for the original crop.";
   }

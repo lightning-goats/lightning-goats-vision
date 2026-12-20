@@ -30,7 +30,7 @@ class PoseGateTest(TestCase):
         pred,models=run()
         self.assertEqual(models[0]["gradient"]["n"],5)
         for i in range(7):
-            items[i]["pose_days"]=None
+            items[i]["pose_days"]=None if i%2==0 else 1
         updated,new_models=run()
         self.assertEqual(new_models[0],models[0])
         self.assertEqual(updated[0]["scores"],pred[0]["scores"])
@@ -45,3 +45,19 @@ class PoseGateTest(TestCase):
         self.assertEqual(result["quality"]["rowan_correct"],1)
         self.assertEqual(result["gradient"]["wrong"],0)
         self.assertEqual(result["size"]["clear_removed"],1)
+
+    def test_private_review_pairing(self):
+        from pose_review import checked_scores
+        from pose_gate import CONFIG
+        item = dict(id="a",name="Dexter",call="Rowan",pose_days=None)
+        p = dict(id="a",actual="Dexter",call="Rowan",clear=False,
+                 scores=dict(size=.6,quality=.7,gradient=.8))
+        gate = dict(predictions=[p],summary=summarize([p]),config=CONFIG)
+        report = dict(items=[item])
+        self.assertEqual(checked_scores(report,gate)[0]["scores"],p["scores"])
+        item["pose_days"]=0
+        with self.assertRaises(ValueError):
+            checked_scores(report,gate)
+        gate["predictions"].append(p)
+        with self.assertRaises(ValueError):
+            checked_scores(report,gate)
