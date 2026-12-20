@@ -28,7 +28,7 @@ def features(raw,reference):
     return values
 
 
-def evaluate(gallery,matrix,marks,baseline,indices,variants,check):
+def evaluate(gallery,matrix,marks,baseline,indices,variants,check,*,omitted=None):
     import numpy as np
     if (any(s["split"]!="train" for s in gallery) or len(variants)!=len(indices)
             or len(set(indices))!=len(indices) or any(len(v)!=len(GAINS) for v in variants)):
@@ -38,7 +38,7 @@ def evaluate(gallery,matrix,marks,baseline,indices,variants,check):
         check()
         test=[s for s in gallery if s["day"]==day]
         related={(k,s[k]) for s in test for k in ("session","related_group")}
-        fit=[i for i,s in enumerate(gallery) if s["day"]!=day and all(
+        fit=[i for i,s in enumerate(gallery) if s["day"]!=day and s["label"]!=omitted and all(
             (k,s[k]) not in related for k in ("session","related_group"))]
         group=[j for j,i in enumerate(indices) if gallery[i]["day"]==day]
         if not group:
