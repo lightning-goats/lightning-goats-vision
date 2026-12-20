@@ -8057,5 +8057,29 @@
     "result": "No cross-split matches under this test. Within validation 16 pairs connected all seven correct Nova calls over 102 minutes. All other Nova views were withheld. 13/33 correct targets, zero wrong. The guard paused twice for heat. All 368 tests passed.",
     "decision": "Report grouped coverage alongside individual targets. The repeated poses limit evidence for generalization. No public names.",
     "next": "Inspect the private view comparison and prioritize new training angles."
+  },
+  {
+    "id": "m2-priority-batch-20261220",
+    "timestamp": "2026-12-20T16:09:38Z",
+    "revision": "667c381",
+    "title": "Rare grid cells did not consistently yield more varied training views",
+    "status": "Historical training queue replay",
+    "recipe": "Run priority_replay.py <export> --guarded with the recurring training scan. Mask each current date, count novel views only after ranking.",
+    "input": "Four training dates, 10, 20 or 40 choices per date. No validation or holdout images.",
+    "result": "Across 80 choices, original yielded 75 new named views, grid rotation 75, rare grid 76 and overlap 76. Rare grid dropped Dexter from four new views to one in the smallest batch.",
+    "decision": "Skip the two grid variants. Compare the overlap rule after each simulated review.",
+    "next": "Check distinct snapshots across repeated refreshes."
+  },
+  {
+    "id": "m2-priority-refresh-20261220",
+    "timestamp": "2026-12-20T16:16:29Z",
+    "revision": "3bb7a26",
+    "title": "After each review, refreshing reached 80 different stills in 80 choices",
+    "status": "Priority queue updated · historical replay",
+    "recipe": "At c24323c use priority_replay.py <export> --guarded --refresh-day with each December training day. Exact hour boundary retained as fresh at 3bb7a26.",
+    "input": "December 15, 16, 18 and 19. Simulate selecting just the first item and refreshing. Initial combined job hit the guard deadline. Separate daily jobs finished.",
+    "result": "At 20 choices per day, distinct stills rose from 61 to 80 and new named views from 77 to 78. At 40 each, distinct stills rose from 110 to 136 with 146 new named views either way. All 373 tests passed.",
+    "decision": "Updated priority review only. No identity or model changes. Dataset currently has no pending training photos.",
+    "next": "Check the priority queue on the next training day. Track variety and per-goat coverage separately."
   }
 ]
