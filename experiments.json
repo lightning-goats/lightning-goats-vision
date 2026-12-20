@@ -8261,5 +8261,17 @@
     "result": "Precision fell from 30/39 to 31/51. Four Rowan images were called Dexter. Dell Firefox verified the private comparison at both widths.",
     "decision": "Keep this method out of live output. No final evaluation data used.",
     "next": "Inspect missing reference poses. Laptop check pending."
+  },
+  {
+    "id": "m3-pose-coverage-20261220",
+    "timestamp": "2026-12-20T17:37:25Z",
+    "revision": "1485bf0",
+    "title": "Where do head references fall short?",
+    "status": "Private training audit",
+    "recipe": "head_views.py with the original automatic predictions and 51 additional provisional tags. All 434 tests passed.",
+    "input": "136 reviewed training crops and 85 head markings, excluding same-day, same-session and related references.",
+    "result": "Six of nine errors had unclear poses. Only three of 13 Dexter photos had a pose match. Dell Firefox verified the private filters at 1280 and 480 px.",
+    "decision": "Keep manual pose tags out of live inference. Forty unclear poses also include ten correct names.",
+    "next": "Evaluate automatic visibility on held-out training dates. Laptop verification remains open."
   }
 ]
