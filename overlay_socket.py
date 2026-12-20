@@ -36,7 +36,7 @@ def run(args,resource,preview_delay=None, invalidated=None):
             path = paths[ws.request.path]
             previous = None
             while True:
-                watching = invalidated is not None and path == "/snapshot" and not invalidated.is_set()
+                watching = invalidated is not None and not invalidated.is_set()
                 _,_,body = resource(path)
                 if body != previous:
                     # Bound unacknowledged work to one full update, then sample the latest.

@@ -305,6 +305,7 @@ def shutdown_trials(base, folder, websocket=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cuts",action="store_true",help="Measure simulated program cuts over WebSocket")
     parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
     parser.add_argument("--motion", nargs=2, type=Path, metavar=("REPORT","ANCHORS"))
@@ -332,6 +333,9 @@ def main():
         session = request(driver+"/session","POST",{"capabilities":{"alwaysMatch":caps}})
         base = driver+"/session/"+session["value"]["sessionId"]
         try:
+            if args.cuts:
+                from browser_cuts import trials
+                return trials(base, folder)
             request(base+"/url","POST",{"url":page.as_uri()})
             if args.gaps or args.fast_gaps or args.mixed_gaps:
                 from display_audit import fixture
