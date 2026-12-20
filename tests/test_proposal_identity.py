@@ -63,3 +63,38 @@ class ProposalTest(unittest.TestCase):
                 db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(report),))
             with self.assertRaisesRegex(ValueError,"exact"):
                 receipts(store,[row])
+
+    def test_frozen_gallery_only_tolerates_extra_training_reviews(self):
+        from proposal_identity import verify_reviews
+        old = dict(samples=[dict(id="x",label="Rowan",split="train",revision=1)],timezone="Denver")
+        extra = dict(id="y",split="train")
+        new = old | dict(samples=old["samples"]+[extra])
+        self.assertEqual(verify_reviews(old,new,True),1)
+        self.assertEqual(verify_reviews(old,old,False),0)
+        with self.assertRaises(ValueError):
+            verify_reviews(old,new,False)
+        for change in (dict(timezone="UTC"),dict(samples=[extra]),
+                       dict(samples=[old["samples"][0]|dict(revision=2),extra]),
+                       dict(samples=old["samples"]+[extra|dict(split="validation")]),
+                       dict(samples=old["samples"]+[extra|dict(split="holdout")])):
+            with self.assertRaises(ValueError):
+                verify_reviews(old,new|change,True)
+
+    def test_cached_gallery_matches_actual_descriptor_and_detects_damage(self):
+        from importlib.util import find_spec
+        if not find_spec("numpy") or not find_spec("PIL"):
+            self.skipTest("Requires image libraries")
+        from hashlib import sha256
+        import numpy as np
+        from coat_probe import describe
+        from proposal_identity import cached_matrix
+        from recognition_demo import png
+        x = np.stack([describe(png(color))["combined"] for color in [(10,30,80),(20,90,70)]])
+        raw = x.tobytes()
+        expected = sha256(raw).hexdigest()
+        np.testing.assert_array_equal(cached_matrix(raw,2,expected),x)
+        for invalid in (raw[:-1],raw+b"x",x[::-1].tobytes()):
+            with self.assertRaises(ValueError):
+                cached_matrix(invalid,2,expected)
+        with self.assertRaises(ValueError):
+            cached_matrix(raw,1,expected)

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 import time
+from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
 
 from coat_probe import describe
@@ -111,31 +112,86 @@ def measure(rows, choices):
                               named=claims[n],support=list(targets.values()).count(n)) for n in NAMES})
 
 
-def run(store,folder,check):
+def verify_reviews(manifest, current, frozen):
+    """A frozen replay can ignore only additional training rows."""
+    if current == manifest:
+        return 0
+    if not frozen:
+        raise ValueError("Changed reviews")
+    def settings(data):
+        return {k:v for k,v in data.items() if k not in ("samples","dataset_version")}
+    old = {r["id"]:r for r in manifest["samples"]}
+    now = {r["id"]:r for r in current["samples"]}
+    added = now.keys()-old.keys()
+    if (settings(current)!=settings(manifest) or not added
+            or any(now.get(k)!=r for k,r in old.items())
+            or any(now[k]["split"]!="train" for k in added)):
+        raise ValueError("Changed reviews")
+    return len(added)
+
+
+def cached_matrix(raw, count, expected):
+    import numpy as np
+    # Three 16-bin RGB bands plus six 81-bin texture histograms.
+    width = 3*3*16 + 6*81
+    if (not 1<=count<=320 or len(raw)!=count*width*8 or sha256(raw).hexdigest()!=expected):
+        raise ValueError("Training features changed")
+    result = np.frombuffer(raw,dtype=np.float64).reshape(count,width)
+    if not np.isfinite(result).all():
+        raise ValueError("Nonfinite gallery")
+    return result
+
+
+def run(store,folder,check,*,frozen=False,prepare=False,cached=False):
     import numpy as np
     started = time.monotonic()
     manifest,audit,probe = [json.loads((folder/name).read_text()) for name in
                             ("manifest.json","similarity.json","coat-probe.json")]
     gallery,queries = partition(manifest,audit)
-    def verify():
+    cache = folder/"proposal-gallery.f64"
+    expected = probe["scores"]["combined"]["feature_sha256"]
+    def current_reviews():
         check()
         days = json.loads((store.path.parent/"recording-days.json").read_text())
-        if snapshot(store,days,"America/Denver")!=manifest or manifest["dataset_version"]!=probe["version"]:
+        if manifest["dataset_version"]!=probe["version"]:
             raise ValueError("Changed reviews")
+        return verify_reviews(manifest,snapshot(store,days,"America/Denver"),frozen)
+    if prepare:
+        current_reviews()
+        data = np.stack([describe(raw)["combined"] for _,raw in read_crops(store,gallery,check)]).tobytes()
+        cached_matrix(data,len(gallery),expected)
+        current_reviews()
+        with NamedTemporaryFile(dir=folder,delete=False) as out:
+            tmp = Path(out.name)
+            try:
+                out.write(data)
+                out.close()
+                tmp.replace(cache)
+            finally:
+                tmp.unlink(missing_ok=True)
+        return None
+
+    def verify():
+        current_reviews()
         return receipts(store,queries)
     rows,reports = verify()
     check_budget(len(gallery),len(rows))
+    if cached:
+        with cache.open("rb") as source:
+            train = cached_matrix(source.read(320*630*8+1),len(gallery),expected)
     vectors = []
     screen = SimilarityAudit()
     for s,raw in read_crops(store,gallery+rows,check):
         screen.add(s,features(raw)[1],check)
-        vectors.append(describe(raw)["combined"])
+        if not cached or s["split"]=="validation":
+            vectors.append(describe(raw)["combined"])
     if screen.counts["cross_split"]:
         raise ValueError("Possible cross-split duplicate")
-    train = np.stack(vectors[:len(gallery)])
-    if sha256(train.tobytes()).hexdigest()!=probe["scores"]["combined"]["feature_sha256"]:
-        raise ValueError("Training features changed")
-    scores = np.stack(vectors[len(gallery):]) @ train.T
+    if not cached:
+        train = np.stack(vectors[:len(gallery)])
+        if sha256(train.tobytes()).hexdigest()!=expected:
+            raise ValueError("Training features changed")
+    scores = np.stack(vectors[-len(rows):]) @ train.T
     if not np.isfinite(scores).all():
         raise ValueError("Invalid features")
     def claims(indices):
@@ -159,6 +215,7 @@ def run(store,folder,check):
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                 elapsed_s=round(time.monotonic()-started,3),selection=digest([gallery,rows,reports]),
                 evaluation_set=digest(sorted((s["id"],s["label"]) for s in queries)),
+                frozen_gallery=frozen,cached=cached,gallery_sha256=expected,
                 receipts=len(reports),no_proposals=len(reports)-len(grouped),boxes=len(rows),
                 retained=measure([rows[i] for i in original],previous),all_boxes=measure(rows,raw),
                 guarded=measure(rows,held),changed=[dict(crop_id=r["id"],before=a,after=b)
@@ -169,11 +226,19 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--guarded",action="store_true")
+    parser.add_argument("--frozen-gallery",action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prepare-gallery",action="store_true")
+    mode.add_argument("--cached-gallery",action="store_true")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        report = run(Store(ROOT/config["database"],config),args.folder,check)
+        report = run(Store(ROOT/config["database"],config),args.folder,check,
+                     frozen=args.frozen_gallery,prepare=args.prepare_gallery,cached=args.cached_gallery)
         check()
+        if args.prepare_gallery:
+            print("Verified gallery saved")
+            raise SystemExit(0)
         save(args.folder/"proposal-identity.json",report)
         for key in ("retained","all_boxes","guarded"):
             print(key,{k:report[key][k] for k in ("targets","correct","wrong","duplicate_claims")})
