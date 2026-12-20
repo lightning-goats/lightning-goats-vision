@@ -19,10 +19,15 @@ from reviewed_dataset import save
 CONFIG=dict(size=64,dark=110,radius=5,ridge=.1,threshold=0.)
 
 
-def color(raw):
+def color(raw,*,box=None):
     import numpy as np
     from PIL import Image
     with Image.open(BytesIO(raw),formats=["PNG"]) as im:
+        if box is not None:
+            if not (len(box)==4 and all(type(v)==int for v in box) and
+                    0<=box[0]<box[2]<=im.width and 0<=box[1]<box[3]<=im.height):
+                raise ValueError("Invalid head region")
+            im=im.crop(box)
         rgb=np.asarray(im.convert("RGB").resize((64,64),Image.Resampling.BOX),float)
     # Record brightness and warm/cool color where nearby pixels look like dark coat.
     r,g,b=rgb.transpose(2,0,1)
