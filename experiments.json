@@ -8849,5 +8849,17 @@
     "result": "Initial generator timed out. Replacement stored 180 packets in 29.396 s. Software test recovered 30 frames and one cue at 500 ms. 25 clip and 3 preflight tests passed.",
     "decision": "Hold CUDA rehearsal at 82 °C. Keep December 20 reserved for evaluation.",
     "next": "Repeat with --cuda when admitted. Next training date is December 21."
+  },
+  {
+    "id": "m3-prospective-fit-20261220",
+    "timestamp": "2026-12-20T22:06:44.931Z",
+    "revision": "30cb5a2",
+    "title": "First private fit with pending visual suggestions",
+    "status": "measured",
+    "recipe": "Run prospective_trial.py on screened 3ddcb5d6 with single-threaded numerical libraries in guarded scope. Local report 9b52b2d663e3ba21.",
+    "input": "279 reviewed training examples plus three hidden suggestions. Six abstentions. Same 34 validation crops in each comparison.",
+    "result": "Identical per-goat metrics. Ridge 20 correct, 2 wrong, 12 withheld. Daily 18/2/14. Agreement 15/0/19 with no names for Cosmo or Rowan. Fit 51.293 s, 36.6 MiB service peak.",
+    "decision": "No improvement. Retain reviewed baseline. Keep tentative names private. Nine decisions pending independent review.",
+    "next": "Measure agreement after review and prioritize distinct views of Cosmo and Rowan."
   }
 ]
