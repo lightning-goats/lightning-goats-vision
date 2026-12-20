@@ -88,7 +88,18 @@ def eligible(rows, day, references, queries):
             and all((k, r[k]) not in excluded for k in ("session", "related_group"))]
 
 
-def locate(rows, boxes, read, check, *, references=None, queries=None):
+def align_patches(patches, boxes, width):
+    """Reflect right-side candidates toward the left edge, without using annotations."""
+    import numpy as np
+    right = boxes[:, 0] + boxes[:, 2] > width
+    result = patches.copy()
+    # A horizontal reflection takes unsigned gradient angle theta to pi - theta.
+    grid = patches[right].reshape(-1, 3, 3, 8)
+    result[right] = grid[:, :, ::-1, :][:, :, :, (-np.arange(8)) % 8].reshape(-1, 72)
+    return result
+
+
+def locate(rows, boxes, read, check, *, references=None, queries=None, aligned=False):
     import numpy as np
     if not rows or any(r["split"] != "train" for r in rows):
         raise ValueError("Training only")
@@ -109,9 +120,12 @@ def locate(rows, boxes, read, check, *, references=None, queries=None):
         proposals,location,patch = windows(raw)
         size = (int.from_bytes(raw[16:20],"big"),int.from_bytes(raw[20:24],"big"))
         truth = overlaps(proposals,boxes[row["id"]],size)
+        if aligned:
+            patch = align_patches(patch, proposals, size[0])
         joined = np.hstack([location,patch])
         data.append((proposals,truth,dict(position=location,appearance=patch,
                                          combined=joined,mined=joined)))
+    config = CONFIG | dict(aligned=True) if aligned else CONFIG
     predictions,models = [],{}
     for day in sorted({r["day"] for r in rows if not separate or r["id"] in queries}):
         train = (eligible(rows, day, references, queries) if separate else
@@ -133,7 +147,7 @@ def locate(rows, boxes, read, check, *, references=None, queries=None):
                     hard.extend(candidates[order[-CONFIG["hard_per_image"]:]])
                 check()
                 weights,bias = fit(x,y,np.asarray(hard))
-            models[day][method] = digest(dict(config=CONFIG, training=[rows[i]["id"] for i in train],
+            models[day][method] = digest(dict(config=config, training=[rows[i]["id"] for i in train],
                                              weights=weights.tolist(),bias=bias))
             for r,(regions,truth,vectors) in zip(rows,data,strict=True):
                 if r["day"]!=day or (separate and r["id"] not in queries):
@@ -160,7 +174,7 @@ def locate(rows, boxes, read, check, *, references=None, queries=None):
                 counts["unclear"]+=1
                 counts["unclear_accepted"]+=int(accepted)
         summary[method] = dict(counts)
-    return dict(config=CONFIG,selection=digest(boxes),models=models,summary=summary,predictions=predictions)
+    return dict(config=config,selection=digest(boxes),models=models,summary=summary,predictions=predictions)
 
 
 if __name__ == "__main__":

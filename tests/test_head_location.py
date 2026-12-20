@@ -80,3 +80,14 @@ class LocationTest(TestCase):
         rows[0]["split"] = "validation"
         with self.assertRaises(ValueError):
             run()
+
+    def test_reflection_preserves_bins_and_reverses_orientation(self):
+        from head_location import align_patches
+        import numpy as np
+        patches = np.arange(216).reshape(3, 72)
+        boxes = np.array([[0,0,8,8],[4,0,12,8],[8,0,16,8]])
+        result = align_patches(patches, boxes, 16)
+        np.testing.assert_array_equal(result[:2], patches[:2])
+        np.testing.assert_array_equal(result[2,:8], patches[2,[16,23,22,21,20,19,18,17]])
+        np.testing.assert_array_equal(align_patches(result, boxes, 16), patches)
+        np.testing.assert_array_equal(align_patches(patches[:1], boxes[:1], 16), patches[:1])
