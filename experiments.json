@@ -8693,5 +8693,17 @@
     "result": "After both holds and fresh confirmation the overlapping Cosmo received Nova’s name on ticks 7–24, for 3.6 seconds. Three edge cases had zero transfers.",
     "decision": "Reject timing alone as a solution. No live change.",
     "next": "Require independent appearance evidence after overlap and test genuine motion."
+  },
+  {
+    "id": "m3-paired-coat-20261220",
+    "timestamp": "2026-12-20T20:44:16.799Z",
+    "revision": "f604d1d",
+    "title": "Can paired training distinguish Cosmo from Nova?",
+    "status": "Rejected after training replay",
+    "recipe": "Train ridge on differences between simultaneous examples with a whole training date and related groups excluded. Independently screen each Nova proposal.",
+    "input": "43 pairs across four dates. 148 scored crops, 56 original Nova proposals, and separate simulated removal failures.",
+    "result": "Color retained 35 correct and three wrong Nova calls. The persistent overlap scored 0.679 on Cosmo and 0.451 on Nova. Both passed.",
+    "decision": "Keep disabled. All three variants still accepted the overlapping Cosmo as Nova.",
+    "next": "Evaluate whether independently localized face features separate the two animals."
   }
 ]
