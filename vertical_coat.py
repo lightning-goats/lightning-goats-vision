@@ -74,7 +74,7 @@ def summarize(rows,parts,predictions):
     return counts
 
 
-def run(source,herd_path,check):
+def run(source,herd_path,cache,check):
     import numpy as np
     start=time.monotonic()
     base,rows,matrix,marks,_,verify=training_inputs(source,check)
@@ -82,9 +82,22 @@ def run(source,herd_path,check):
     if herd["version"]!=base["version"]:
         raise ValueError("Different export")
     parts=groups(rows,herd)
-    config=json.loads((ROOT/"config.json").read_text())
-    store=Store(ROOT/config["database"],config)
-    features=np.stack([transitions(pixels(raw)[0]) for _,raw in read_crops(store,rows,check)])
+    if cache is None:
+        config=json.loads((ROOT/"config.json").read_text())
+        store=Store(ROOT/config["database"],config)
+        features=np.stack([transitions(pixels(raw)[0]) for _,raw in read_crops(store,rows,check)])
+        verify()
+        cached=dict(source=digest(base),config=CONFIG,data=features.tolist(),
+                    revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
+        key=digest(cached)
+        check()
+        save(source.parent/("vertical-input-"+key[:16]+".json"),cached|dict(checksum=key))
+        print(key[:16],round(time.monotonic()-start,3))
+        return
+    cached=checked(cache)
+    if cached["source"]!=digest(base) or cached["config"]!=CONFIG:
+        raise ValueError("Changed feature cache")
+    features=np.asarray(cached["data"],dtype=float)
     report=dict(version=base["version"],source=digest([base,herd]),seed=None,config=CONFIG,
                 features=sha256(features.tobytes()).hexdigest(),results={},summary={})
     for region in ("original","middle","lower","both"):
@@ -110,4 +123,4 @@ def run(source,herd_path,check):
 if __name__=="__main__":
     import sys
     with diagnostic(True) as check:
-        run(*map(Path,sys.argv[1:]),check)
+        run(*map(Path,sys.argv[1:3]),Path(sys.argv[3]) if len(sys.argv)>3 else None,check)
