@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-20T20:57:28+00:00",
+  "updated": "2026-12-20T21:03:11+00:00",
   "summary": "December 20 · Dell streaming at 30 fps · scheduled CUDA imports verified · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
     "M1 · 61 minutes with mixed workloads had no OBS losses. Separate 30 s private tracking had zero OBS losses but throttle increases in 15/15 intervals. No rate increase.",
     "M2 · Whole-tile filter removed five confirmed false boxes in 129 training frames. All 29 provisional matches survived. Real close-up risk remains untested, so suppression stays offline.",
-    "M3 · Facial contrast grid distinguished 90/100 marked heads and 75/100 automatically located heads. Validation withheld one wrong and one correct Nova call. The locator missed several heads. No promotion.",
+    "M3 · Equal photo weights reduced oversized head boxes from 21 to two. Correct box and grid identity together improved from 45/100 to 50/100. All three historic Cosmo errors still lacked correct head placement. Offline only.",
     "M4 · With five seconds of simulated detection loss, fresh votes still displayed Nova on Cosmo for 3.6 seconds. Edge holds stopped three other selected errors. No deployment. Actual motion and crossing review pending.",
     "M5 · At recorded 5 Hz cadence Firefox cleared in 7–15 ms and recovered after three fresh votes. Real OBS alignment and payment exclusions remain unverified.",
     "M6 · Synthetic rollback restored the original checksum and prediction. No production model selected. Sustained shadow sessions, scene rollback and operator approval remain pending.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Test reliable head localization on independent training dates and distinguish torso or background matches from real facial evidence. Keep public labels off."
+  "next": "Test on new marked head views and hard distractors. Track joint head placement and identity separately from name accuracy. Preserve holdout dates."
 }

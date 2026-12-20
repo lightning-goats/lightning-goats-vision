@@ -8729,5 +8729,17 @@
     "result": "Grid gave 90/100 with marked heads and 75/100 with automatic heads. Pooled gave 84 and 80. Grid retained 16 correct and zero wrong names on 33 named validation targets, losing one correct Nova. Six of ten automatic boxes reached 50% overlap.",
     "decision": "Keep experimental. Two accepted Nova calls had less than 1% head overlap. A correct classification can come from other image regions.",
     "next": "Inspect automatic head boxes in the private comparison before choosing the next localization experiment."
+  },
+  {
+    "id": "m3-head-rank-20261220",
+    "timestamp": "2026-12-20T21:03:11.529Z",
+    "revision": "f4a7f83",
+    "title": "Does correcting head window size improve identity?",
+    "status": "Training diagnostic",
+    "recipe": "Compare original and pre-mining locators with equal photo weights and within-photo ranking. Freeze marking model hashes and all manual query scores.",
+    "input": "143 training views including 100 provisionally marked heads. Query dates and related groups excluded.",
+    "result": "Grid identity stayed at 75/100 for all four methods. Joint head and identity hits were 45 original, 50 before mining, 50 equal weights and 37 ranked. Equal weighting reduced oversized boxes from 21 to two.",
+    "decision": "Keep offline. Equal weighting rejected the three Cosmo transfers but localized none at 50% overlap.",
+    "next": "Review the paired head boxes and collect independent evidence on new dates."
   }
 ]
