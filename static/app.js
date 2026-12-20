@@ -1616,6 +1616,52 @@ function showViews(cases) {
   }
 }
 
+function showExposure(rows) {
+  append("experiment","h4","Sensitivity to brightness");
+  append("experiment","p","Each original training photo links to the reviewed crop. Predictions use 85%, 100% and 115% of the original RGB values. Pose notes are provisional.");
+  const controls = append("experiment","div","");
+  controls.className = "guide-filters";
+  function select(title, options) {
+    const label = document.createElement("label"), choice = document.createElement("select");
+    label.append(title,choice);
+    controls.append(label);
+    for (const [key,text] of Object.entries(options)) choice.add(new Option(text,key));
+    choice.onchange = draw;
+    return choice;
+  }
+  const method = select("Rule",{ridge:"Ridge",daily:"Daily support"});
+  const group = select("View",{all:"All views",shade:"Deep shade",away:"Away or unclear in shade",
+    rest:"Resting",dark:"Resting in shade",other:"Other tagged lighting",none:"No tag"});
+  const result = select("Original call",{wrong:"Wrong names",correct:"Correct names",missing:"Withheld",all:"Any"});
+  const summary = append("experiment","p","");
+  const strip = append("experiment","div","");
+  strip.className = "reference-strip validation-views";
+  function draw() {
+    strip.replaceChildren();
+    const matched = rows.filter(({tag:t}) => group.value==="all" ||
+      (!t ? group.value==="none" : ({shade:t[2]==="D",away:t[2]==="D" && t[0]==="X",
+        rest:t[1]==="R",dark:t.slice(1)==="RD",other:t[2]!=="D"})[group.value]));
+    const selected = matched.filter(r=>{
+      const claim = r[method.value][1];
+      return result.value==="all" || result.value===(!claim?"missing":claim===r.label?"correct":"wrong");
+    });
+    const stable = selected.filter(r=>new Set(r[method.value]).size===1).length;
+    summary.textContent = selected.length+" of "+matched.length+" views selected · "+stable+" unchanged at both brightness levels";
+    for (const row of selected) {
+      const link=document.createElement("a"), image=document.createElement("img");
+      link.href="/api/crops/"+encodeURIComponent(row.id)+"/image";
+      image.alt="Reviewed as "+row.label;
+      image.loading="lazy";
+      image.src=link.href;
+      link.append(image,image.alt);
+      row[method.value].forEach((name,i)=>link.append(document.createElement("br"),
+        ["Darker","Original","Brighter"][i]+" · "+(name||"Withheld")));
+      strip.append(link);
+    }
+  }
+  draw();
+}
+
 function showWireCases(cases) {
   append("experiment","h4","Reviewed query and nearest Dexter reference");
   append("experiment","p","Higher scores indicate stronger repeating vertical lines. The score cannot identify an animal. Daily support requires matching evidence across dates.");
@@ -1697,6 +1743,7 @@ async function showExperiment() {
     if (run.absence_cases?.length) showArrivals(run.absence_cases,true);
     if (run.arrival_cases?.length) showArrivals(run.arrival_cases);
     if (run.view_cases?.length) showViews(run.view_cases);
+    if (run.exposure?.length) showExposure(run.exposure);
     if (run.wire_cases?.length) showWireCases(run.wire_cases);
     if (run.reference_cases?.length) showReferences(run.reference_cases);
     if (run.border_cases?.length) showBorderCases(run.border_cases);
