@@ -172,7 +172,7 @@ def training_day(now, root=LOCAL):
     return day
 
 
-def trial(seconds, report, hz=None, track=False, geometry=False):
+def trial(seconds, report, hz=None, track=False, geometry=False, visual_guard=False):
     available()
     if geometry:
         if not track or not hz:
@@ -188,7 +188,8 @@ def trial(seconds, report, hz=None, track=False, geometry=False):
         consumer = None
         if hz:
             from shadow_detection import Consumer
-            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz, track=track, geometry=geometry)
+            consumer = Consumer(feed, LOCAL / "models/mdv6.onnx", hz, track=track, geometry=geometry,
+                                visual_guard=visual_guard)
             consumer.checked = time.monotonic()
             detector_thread = threading.Thread(target=consumer.run, daemon=True)
             detector_thread.start()
@@ -240,12 +241,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=(30, 60, 120), default=30)
     parser.add_argument("--detect-hz", type=int, choices=(1, 2, 5), help="Private CUDA inference trial")
+    parser.add_argument("--visual-guard", action="store_true", help="Clear private tracks on repeated or broadly changed samples")
     parser.add_argument("--track", action="store_true", help="Measure anonymous motion associations")
     parser.add_argument("--training-geometry", action="store_true",
                         help="Include bounded private proposal boxes on training days only")
     parser.add_argument("--retries", type=int, choices=(0,1,2), default=0,
                         help="New paired trials after a transient camera loss")
     args = parser.parse_args()
+    if args.visual_guard and not args.track:
+        parser.error("--visual-guard requires --track")
     if args.training_geometry and not args.track:
         parser.error("--training-geometry requires --track")
     if args.track and not args.detect_hz:
@@ -275,7 +279,7 @@ def measure(args, group, index):
               "group": group, "attempt": index, "epoch": stamp.isoformat()}
     print(path, flush=True)
     try:
-        trial(args.seconds, report, args.detect_hz, args.track, args.training_geometry)
+        trial(args.seconds, report, args.detect_hz, args.track, args.training_geometry, args.visual_guard)
         report["status"] = "measured"
     except StopTrial as reason:
         report["status"] = str(reason)

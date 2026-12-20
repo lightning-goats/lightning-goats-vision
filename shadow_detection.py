@@ -5,6 +5,7 @@ from statistics import median
 import threading
 import time
 
+from feed_continuity import Continuity
 from profile_trial import StopTrial
 from tracking import Detection, Tracker, MAX_ANIMALS
 from shadow_runtime import Policy
@@ -12,9 +13,12 @@ from vision_control import collection_allowed, OverlayGate
 
 
 class Consumer:
-    def __init__(self, feed, model_path, hz, *, track=False, geometry=False):
+    def __init__(self, feed, model_path, hz, *, track=False, geometry=False, visual_guard=False):
         if hz not in (1, 2, 5):
             raise ValueError("Unsupported rate")
+        if visual_guard and not track:
+            raise ValueError("Visual guard requires tracking")
+        self.continuity = Continuity() if visual_guard else None
         self.feed = feed
         self.path = model_path
         self.hz = hz
@@ -72,7 +76,14 @@ class Consumer:
         self.last = seq
         # Compare thresholds on identical frames with a single model call.
         warnings = set() if self.tracker is not None else None
-        candidates = detector.detect(frame.to_image(), threshold=.20, warnings=warnings)
+        image = frame.to_image()
+        interruption = self.continuity.observe(image,self.tracker.previous_boxes) if self.continuity else None
+        if interruption:
+            self.last_result = None
+            self.tracker.reset()
+            candidates = []
+        else:
+            candidates = detector.detect(image, threshold=.20, warnings=warnings)
         boxes = [p for p in candidates if p.score >= .40]
         end = self.check()
         if not end >= start:
@@ -89,7 +100,9 @@ class Consumer:
             # A feed is never reused after a disconnect. Skip an update number
             # to reset motion if a pass expires or an observation was missed.
             gap = self.previous_stamp is not None and stamp-self.previous_stamp > 1.5/self.hz
-            self.tick += 2 if gap or record["expired"] else 1
+            if interruption:
+                record["interruption"] = interruption
+            self.tick += 2 if gap or interruption or record["expired"] else 1
             self.previous_stamp = stamp
             items = [] if record["expired"] else [Detection(p.box, composite=tuple(p.box) in warnings) for p in boxes]
             tracks = self.tracker.step("private", self.tick, items)
@@ -100,7 +113,7 @@ class Consumer:
                         dict(box=tuple(p.box), score=float(p.score), warned=tuple(p.box) in warnings)
                         for p in candidates[:MAX_ANIMALS]])
         self.records.append(record)
-        self.last_result = (stamp, record, policy.generation)
+        self.last_result = None if interruption else (stamp, record, policy.generation)
         if age >= .65:
             self.interval = min(2., self.interval*2)
             if len(self.records) >= 2 and self.records[-2]["expired"]:
@@ -142,6 +155,7 @@ class Consumer:
                 "expired": sum(r["expired"] for r in self.records),
                 "frames_with_proposals": sum(r["proposals"] > 0 for r in self.records),
                 "frames_at_20": sum(r["at_20"] > 0 for r in self.records),
-                "tracking": self.tracker is not None,
+                "tracking": self.tracker is not None, "visual_guard": self.continuity is not None,
+                "interruptions": sum("interruption" in r for r in self.records),
                 "median_ms": median(ages) if ages else None,
                 "p95_ms": ages[math.ceil(.95*len(ages))-1] if ages else None}
