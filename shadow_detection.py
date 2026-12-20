@@ -13,12 +13,14 @@ from vision_control import collection_allowed, OverlayGate
 
 
 class Consumer:
-    def __init__(self, feed, model_path, hz, *, track=False, geometry=False, visual_guard=False):
+    def __init__(self, feed, model_path, hz, *, track=False, geometry=False, visual_guard=False, near_freeze=False):
         if hz not in (1, 2, 5):
             raise ValueError("Unsupported rate")
         if visual_guard and not track:
             raise ValueError("Visual guard requires tracking")
-        self.continuity = Continuity() if visual_guard else None
+        if near_freeze and not visual_guard:
+            raise ValueError("Near-freeze check requires visual guard")
+        self.continuity = Continuity(near_freeze=near_freeze) if visual_guard else None
         self.feed = feed
         self.path = model_path
         self.hz = hz
@@ -156,6 +158,7 @@ class Consumer:
                 "frames_with_proposals": sum(r["proposals"] > 0 for r in self.records),
                 "frames_at_20": sum(r["at_20"] > 0 for r in self.records),
                 "tracking": self.tracker is not None, "visual_guard": self.continuity is not None,
+                "near_freeze": bool(self.continuity and self.continuity.near_freeze),
                 "interruptions": sum("interruption" in r for r in self.records),
                 "median_ms": median(ages) if ages else None,
                 "p95_ms": ages[math.ceil(.95*len(ages))-1] if ages else None}

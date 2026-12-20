@@ -9,9 +9,9 @@ from reader_trial import Feed
 from shadow_detection import Consumer
 
 
-def trial(images, enabled=True):
+def trial(images, enabled=True, *, near_freeze=False):
     feed = Feed()
-    worker = Consumer(feed,None,5,track=True,geometry=True,visual_guard=enabled)
+    worker = Consumer(feed,None,5,track=True,geometry=True,visual_guard=enabled,near_freeze=near_freeze)
     gate = IdentityGate(["Nova"])
     box = (120,130,290,340)
     detector = SimpleNamespace(detect=lambda *a,**kw:[SimpleNamespace(score=.9,box=box)])
@@ -59,7 +59,7 @@ def faults(images):
                               named=[i for i,r in enumerate(rows) if r["named"]])))
 
 
-def main():
+def training_images():
     from PIL import Image
     from dashboard import Store
     import clip_review
@@ -72,6 +72,11 @@ def main():
             images.append(source.convert("RGB"))
     if not 12<=len(images)<=30:
         raise ValueError("Expected a complete training clip")
+    return images
+
+
+def main():
+    images = training_images()
     print("Frames",len(images),"unguarded named",sum(r["named"] for r in trial(images,False)))
     faults(images)
 

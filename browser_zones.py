@@ -305,6 +305,7 @@ def shutdown_trials(base, folder, websocket=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--freeze", action="store_true", help="Replay visual freeze decisions in the canvas")
     parser.add_argument("--cuts",action="store_true",help="Measure simulated program cuts over WebSocket")
     parser.add_argument("--websocket", action="store_true", help="Exercise optional socket transport")
     parser.add_argument("--save-examples", action="store_true", help="Save synthetic score canvases under local/")
@@ -337,12 +338,25 @@ def main():
                 from browser_cuts import trials
                 return trials(base, folder)
             request(base+"/url","POST",{"url":page.as_uri()})
-            if args.gaps or args.fast_gaps or args.mixed_gaps:
+            if args.gaps or args.fast_gaps or args.mixed_gaps or args.freeze:
                 from display_audit import fixture
                 from motion_gaps import measure
                 def trial(params):
                     return request(base+"/execute/sync","POST",dict(
                         args=params,script="return window.motionGaps(...arguments)"))["value"]
+                if args.freeze:
+                    from freeze_replay import display_cases
+                    cases = display_cases()
+                    for delay in (0,80):
+                        for dropped in (0,2):
+                            for limit in (650,"guard","strict"):
+                                data = trial([cases,1920,1080,delay,dropped,limit,False,0])
+                                result = {k:dict(stale=v["absent"],valid=v["drawn"]-v["absent"])
+                                          for k,v in data.items()}
+                                if any(v["duplicate"] or v["expired"] for v in data.values()):
+                                    raise RuntimeError("Invalid simulated name")
+                                print(json.dumps(dict(delay=delay,dropped=dropped,limit=limit,**result)),flush=True)
+                    return
                 if args.mixed_gaps:
                     request(base+"/execute/sync","POST",dict(args=[],script="return window.trackDeadlineCheck()"))
                     for spectator in (False,True):
