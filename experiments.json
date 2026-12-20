@@ -8873,5 +8873,17 @@
     "result": "Lower color contributed +0.421 of the +0.533 change in Rowan minus Nova score. Omitting this band across days reduced correct ridge calls from 115 to 108 and increased wrong calls from 19 to 21.",
     "decision": "Retain all color bands. The pair does not establish whether the change came from feet, background or shadows.",
     "next": "Inspect separate lighting conditions with new training views."
+  },
+  {
+    "id": "m6-private-identity-worker-20261220",
+    "timestamp": "2026-12-20T22:18:58.017Z",
+    "revision": "5c7a403 / 7503e15",
+    "title": "Private worker replay with wall and recorded timestamps",
+    "status": "Measured simulation",
+    "recipe": "Run private_replay.py on the registered platform training sequence with --rule ridge and repeat with --recorded.",
+    "input": "18 review frames, saved detector geometry and 277 other-day training references. Both fits verified the registered checksum.",
+    "result": "Wall replay had 13 gaps over 300 ms and no names. Simulated timestamps reproduced all 11 Newton calls and seven unnamed frames. Both jobs paused twice at critical CPU heat.",
+    "decision": "Keep anonymous live tracking separate. Recorded agreement does not establish actual throughput or recognition accuracy.",
+    "next": "Measure JPEG, guard and classification delays after removing unnecessary crop encoding."
   }
 ]
