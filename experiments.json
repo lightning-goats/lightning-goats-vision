@@ -8609,5 +8609,17 @@
     "result": "Strict removal check reduced cross-day correct/wrong from 115/19 to 88/12 and validation from 17/1 to 14/0. The training Rowan called Nova survived all 109 removals.",
     "decision": "Keep disabled. A stable prediction can still be wrong. No reviewed labels changed.",
     "next": "Compare full-body and obscured views in verified examples. Look for independent evidence of Rowan and Cosmo."
+  },
+  {
+    "id": "m3-day-curve-20261220",
+    "timestamp": "2026-12-20T20:12:28.277Z",
+    "revision": "4387e9d",
+    "title": "How much does another training day help?",
+    "status": "Training diagnostic",
+    "recipe": "Fit 28 ridge models across every subset of other complete training dates. Exclude related sessions and groups.",
+    "input": "269 named queries and eight negatives. Seven combinations per query.",
+    "result": "One, two and three days yielded 32.3%, 37.9% and 42.4% correct coverage. Precision reached 85.7%. Dexter gained 22.3 percentage points. Rowan reached only 14.7%.",
+    "decision": "No release. More days also mean more photos. The effects cannot be separated here.",
+    "next": "Review the private learning curves for frontal and resting Rowan views."
   }
 ]
