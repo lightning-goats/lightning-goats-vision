@@ -197,27 +197,31 @@ def summarize(samples,gallery,run_one,*,validation=False):
     return base,reports
 
 
-def staged(samples,vectors,marks,check,path,metadata,stage,verify):
-    """Bound work per guarded unit. Never publish a partial comparison."""
-    keys = (None,*NAMES)
-    def key(name):
-        return name or "base"
-    if stage=="first":
-        results = {key(n):folds(samples,vectors,marks,check,n) for n in keys[:3]}
+STAGES = ("base",*NAMES)
+
+
+def staged(samples,vectors,marks,check,folder,metadata,stage,verify):
+    """One trial per guarded unit. Never publish a partial comparison."""
+    def part(name):
+        return folder/("ridge-trial-"+name+".json")
+    if stage in STAGES:
+        start = time.monotonic()
+        result = folds(samples,vectors,marks,check,None if stage=="base" else stage)
         verify()
-        record = dict(metadata=metadata,results=results)
-        save(path,record|dict(checksum=digest(record)))
+        record = dict(metadata=metadata,stage=stage,result=result,
+                      elapsed_s=round(time.monotonic()-start,3))
+        save(part(stage),record|dict(checksum=digest(record)))
         return None
-    if stage!="second":
+    if stage!="summarize":
         raise ValueError("Invalid training stage")
-    saved = json.loads(path.read_text())
-    if (saved.pop("checksum")!=digest(saved) or saved["metadata"]!=metadata
-            or set(saved["results"])!={key(n) for n in keys[:3]}):
-        raise ValueError("Changed training inputs or partial results")
     def one(name):
-        if name in keys[:3]:
-            return saved["results"][key(name)]
-        return folds(samples,vectors,marks,check,name)
+        check()
+        key = name or "base"
+        saved = json.loads(part(key).read_text())
+        if (saved.pop("checksum")!=digest(saved) or saved["metadata"]!=metadata
+                or saved["stage"]!=key):
+            raise ValueError("Changed training inputs or partial results")
+        return saved["result"]
     return summarize(samples,samples,one)
 
 
@@ -263,10 +267,10 @@ def run(store,folder,check,*,validation=False,cached=False,stage=None):
         if stage:
             metadata = dict(revision=revision,version=manifest["dataset_version"],config=CONFIG,
                             selection=digest(gallery),geometry=digest(records),feature_sha256=checksum)
-            result = staged(samples,train,flags(records),check,folder/"ridge-partial.json",
+            result = staged(samples,train,flags(records),check,folder,
                             metadata,stage,verify)
             if result is None:
-                print("First three training trials saved")
+                print("Saved training trial",stage)
                 return
             base,reports = result
         else:
@@ -305,7 +309,7 @@ if __name__=="__main__":
     parser.add_argument("--guarded",action="store_true")
     parser.add_argument("--validation",action="store_true")
     parser.add_argument("--cached-gallery",action="store_true")
-    parser.add_argument("--stage",choices=("first","second"))
+    parser.add_argument("--stage",choices=(*STAGES,"summarize"))
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config=json.loads((ROOT/"config.json").read_text())

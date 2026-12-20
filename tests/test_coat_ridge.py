@@ -107,19 +107,23 @@ class RidgeTests(TestCase):
         import json
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        from coat_ridge import staged
+        from coat_ridge import STAGES, staged
         with TemporaryDirectory() as folder:
-            path = Path(folder)/"part.json"
+            path = Path(folder)/"ridge-trial-base.json"
             def run(stage, version=1):
-                return staged(self.samples,self.x,self.marks,Mock(),path,
+                return staged(self.samples,self.x,self.marks,Mock(),Path(folder),
                               dict(version=version),stage,Mock())
-            self.assertIsNone(run("first"))
+            self.assertIsNone(run("base"))
+            with self.assertRaises(FileNotFoundError):
+                run("summarize")
+            for stage in STAGES[1:]:
+                self.assertIsNone(run(stage))
             expected = evaluate(self.samples,self.x,self.marks,Mock())
-            self.assertEqual(json.dumps(expected,sort_keys=True),json.dumps(run("second"),sort_keys=True))
+            self.assertEqual(json.dumps(expected,sort_keys=True),json.dumps(run("summarize"),sort_keys=True))
             with self.assertRaises(ValueError):
-                run("second",2)
+                run("summarize",2)
             data = json.loads(path.read_text())
-            data["results"]["base"]["predictions"][0]["daily"]=None
+            data["result"]["predictions"][0]["daily"]=None
             path.write_text(json.dumps(data))
             with self.assertRaises(ValueError):
-                run("second")
+                run("summarize")
