@@ -29,7 +29,8 @@ NAMES = ("Cosmo", "Nova", "Newton", "Rowan", "Dexter")
 LABELS = NAMES + ("Unknown", "Not a goat", "Defer")
 FIXTURE = {"id": "synthetic-track-1-frame-0", "source": "synthetic",
            "session": "deterministic-replay-v1", "track": 1, "frame": 0}
-STATIC = {"/clips": ("clips.html", "text/html"), "/clips.js": ("clips.js","text/javascript"),
+STATIC = {"/watch": ("watch.html","text/html"), "/watch.js": ("watch.js","text/javascript"),
+          "/clips": ("clips.html", "text/html"), "/clips.js": ("clips.js","text/javascript"),
           "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/laptop": ("laptop.html", "text/html"), "/laptop.js": ("laptop.js", "text/javascript"),
           "/comparison.js": ("comparison.js", "text/javascript"),

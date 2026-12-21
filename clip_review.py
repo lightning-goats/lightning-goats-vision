@@ -125,9 +125,42 @@ def frame(store,session,index,*,image=False,edit=None):
                            updated=updated,boxes=json.loads(boxes))
 
 
+def playback(store):
+    """Only expose frozen predictions on currently available training frames."""
+    from recognition import digest
+    from clip_timing import aligned
+    results=[]
+    with store.connect() as db:
+        db.execute("BEGIN")
+        for key,raw,record in db.execute("""SELECT session,manifest,report FROM clip_index
+                JOIN clip_runs USING(session) ORDER BY clip_index.rowid DESC"""):
+            m=json.loads(raw)
+            if not permitted(db,store.path.parent,key,m) or not media(store.path.parent,m):
+                continue
+            run=json.loads(record)
+            if (run.pop("checksum")!=digest(run) or run["session"]!=key or run["index"]!=digest(m)
+                    or not 12<=len(m["frames"])<=30):
+                raise ValueError("Invalid prediction source")
+            frames=[]
+            for i,(sample,pred) in enumerate(zip(m["frames"],run["frames"],strict=True)):
+                if sample["ms"]!=pred["ms"] or not aligned(i,sample["ms"]):
+                    raise ValueError("Prediction timing changed")
+                detections=[]
+                for d in pred["detections"]:
+                    if d["name"] is not None and d["name"] not in NAMES:
+                        raise ValueError("Invalid predicted identity")
+                    validate([dict(name=d["name"] or "Unknown",box=d["box"])],*m["size"])
+                    detections.append(dict(name=d["name"],box=d["box"]))
+                frames.append(dict(ms=sample["ms"],detections=detections))
+            results.append(dict(day=m["day"],session=key,size=m["size"],frames=frames))
+    return results
+
+
 def dispatch(store,method,path,body):
     from dashboard import json_response
     try:
+        if path=="/api/clips/playback" and method=="GET":
+            return json_response(200,playback(store))
         if path=="/api/clips" and method=="GET":
             return json_response(200,listing(store))
         score_path=re.fullmatch(r"/api/clips/([0-9a-f]{64})/metrics",path)

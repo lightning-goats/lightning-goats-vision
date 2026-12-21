@@ -82,3 +82,18 @@ class ReviewTest(TestCase):
         self.assertEqual(self.get()["boxes"],self.edit["boxes"])
         self.assertEqual(self.post(self.edit),409)
         self.assertEqual(self.store.crops.export()["samples"],[])
+
+    def test_read_only_playback(self):
+        from test_clip_metrics import synthetic_run
+        path="/api/clips/playback"
+        key=self.url.split("/")[3]
+        def get():
+            return json.loads(dispatch(self.store,"GET",path)[2])
+        self.assertEqual(get(),[])
+        synthetic_run(self.store,key)
+        self.assertEqual(get()[0]["frames"][0]["detections"][0]["name"],"Dexter")
+        self.assertEqual(get()[0]["frames"][7]["detections"],[])
+        self.assertEqual(dispatch(self.store,"POST",path,b"{}")[0],400)
+        with self.store.connect() as db:
+            db.execute("UPDATE dataset_roles SET split='holdout'")
+        self.assertEqual(get(),[])

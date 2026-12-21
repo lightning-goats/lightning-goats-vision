@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tagged footage · Lightning Goats</title>
+<link rel="stylesheet" href="/style.css"><script src="/watch.js" defer></script>
+</head><body><main>
+<nav><a href="/">← Dashboard</a><a href="/clips">Review training clips</a></nav>
+<h1>Tagged footage</h1>
+<p><span class="badge">PRIVATE REPLAY</span> Recorded video sampled at 5 frames per second. Names are experimental model predictions.</p>
+<section>
+<label>Recording <select id="recording" disabled></select></label>
+<p id="message" role="status">Loading saved predictions…</p>
+<canvas width="960" height="540" id="video" aria-label="Recorded goat footage with predicted names"></canvas>
+<div class="queue-bar">
+<button id="play" disabled>Play</button>
+<input type="range" id="seek" min="0" max="0" value="0" aria-label="Frame" disabled>
+<span id="time"></span>
+<label>Speed <select id="rate"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></label>
+<label><input type="checkbox" id="outlines" checked> Detection boxes</label>
+</div>
+<p id="prediction"></p>
+<p>Green shows a predicted name. Gold marks a detection without a name. Goats the detector missed have no box. Each loop starts from the first recorded sample.</p>
+</section></main></body></html>
