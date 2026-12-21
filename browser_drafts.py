@@ -72,7 +72,14 @@ def check(folder):
                      "Draft not ready")
 
         try:
-            request(base+"/url","POST",{"url":app+"/#drafts"})
+            order = ",".join(drafts[i]["source"][:16] for i in (2,1,0,1))
+            request(base+"/url","POST",{"url":app+"/#drafts="+order})
+            ready(2)
+            if drafts[1]["source"] not in js("return el('still-choice').value"):
+                raise RuntimeError("Linked order lost")
+            js("el('draft-skip').click()")
+            ready(1)
+            js("location.hash='drafts'")
             ready(2)
             js("el('draft-load').click(); el('draft-skip').click()")
             ready(1)

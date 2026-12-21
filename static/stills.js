@@ -229,6 +229,27 @@
     buttons();
   }
 
+  let linkedDrafts;
+  async function draftBatch() {
+    const matches = new Map();
+    let offset = 0;
+    for (let n=0; n<12; n++) {
+      const {data} = await get("/api/stills?mode=drafts&offset="+offset,
+        {signal: AbortSignal.timeout(4000)});
+      if (data.mode !== "drafts") throw Error("Draft filter unavailable");
+      for (const item of data.items) {
+        const key = item.session.slice(0,16);
+        if (!item.draft || item.scene !== "unreviewed" || !linkedDrafts.includes(key)) continue;
+        if (matches.has(key) && matches.get(key).id !== item.id) throw Error("Ambiguous draft");
+        matches.set(key,item);
+      }
+      if (!data.more || matches.size === linkedDrafts.length) break;
+      offset += data.items.length;
+    }
+    return {data:{mode:"drafts",previous:0,more:false,
+      items:linkedDrafts.map(key=>matches.get(key)).filter(Boolean)}};
+  }
+
   async function load(page) {
     if (busy) return;
     busy = true;
@@ -242,7 +263,7 @@
       if (page !== undefined) {
         select.replaceChildren();
         more = canGoBack = false;
-        const {data} = await get("/api/stills?offset=" + page + "&mode=" + filter.value, {signal: AbortSignal.timeout(4000)});
+        const {data} = linkedDrafts ? await draftBatch() : await get("/api/stills?offset=" + page + "&mode=" + filter.value, {signal: AbortSignal.timeout(4000)});
         if (filter.value !== "all" && filter.value !== data.mode) throw new Error("Filter unavailable");
         select.replaceChildren(...data.items.map(item =>
           new Option(new Date(item.received).toLocaleString() + " · Channel " + item.channel +
@@ -251,6 +272,10 @@
         canGoBack = page > 0;
         more = data.more;
         next = page + data.items.length;
+      }
+      if (linkedDrafts && !select.length) {
+        message.textContent = "No linked drafts available. They may be reviewed, expired or outside the first 12 pages.";
+        return;
       }
       if (!select.length) {
         if (validating()) {
@@ -295,6 +320,7 @@
         filter.value === "misses" ?
         "No detections. Check behind mesh and along both edges before confirming an empty scene." :
         "Saved still · Dell receipt time shown above. Select one goat at a time.";
+      if (linkedDrafts) message.textContent = "Linked drafts · " + select.length + " remaining. " + message.textContent;
     } catch {
       message.textContent = "Image unavailable or busy. Refresh to retry.";
     } finally {
@@ -469,6 +495,7 @@
   byId("scene-clear").onclick = () => saveScene("unreviewed");
 
   filter.addEventListener("change", () => {
+    linkedDrafts = undefined;
     if (filter.value !== "all") editor.open = true;
     load(0);
   });
@@ -480,11 +507,13 @@
   browser.addEventListener("toggle", () => { if (browser.open && !source) load(0); });
   function openLink() {
     if (location.hash === "#stills") browser.open = true;
-    if (!["#misses","#drafts","#omissions","#errors","#validation","#hourly"].includes(location.hash)) return;
+    const batch = /^#drafts=([a-f0-9]{16}(?:,[a-f0-9]{16}){0,11})$/.exec(location.hash);
+    if (!batch && !["#misses","#drafts","#omissions","#errors","#validation","#hourly"].includes(location.hash)) return;
     browser.open = true;
     browser.scrollIntoView();
     if (filter.disabled || busy || dirty || drag || box) return;
-    filter.value = location.hash.slice(1);
+    linkedDrafts = batch ? [...new Set(batch[1].split(","))] : undefined;
+    filter.value = batch ? "drafts" : location.hash.slice(1);
     editor.open = true;
     load(0);
   }
