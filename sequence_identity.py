@@ -121,7 +121,7 @@ def frozen_replay(frozen,current):
     return len(ids)==len(rows) and unchanged(frozen,current|dict(samples=rows))
 
 
-def run(store,folder,path,trace,check):
+def run(store,folder,path,trace,check,*,comparison=None):
     start=time.monotonic()
     root=store.path.parent
     def load(name):
@@ -145,8 +145,12 @@ def run(store,folder,path,trace,check):
     with store.connect() as db:
         index=read_index(store,db,session)
     validate(trace,index)
-    if "region" in trace:
-        raise ValueError("Cropped trials cannot replace registered decisions")
+    if comparison is None:
+        if "region" in trace:
+            raise ValueError("Cropped trials cannot replace registered decisions")
+    elif (trace.get("region")!="full-plus-left" or comparison["index"]!=digest(index)
+          or comparison["trace"]!=trace):
+        raise ValueError("Invalid private comparison")
     if managed and (path.is_symlink() or not PATTERN.fullmatch(path.name) or path.stem[-64:]!=session):
         raise ValueError("Changed recording")
     fit=select(gallery,current,session,index["day"])
@@ -173,6 +177,13 @@ def run(store,folder,path,trace,check):
                 dataset=probe["version"],frames=frames,elapsed_s=time.monotonic()-start,
                 timestamp=datetime.now(UTC).isoformat(),
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
+    if comparison is not None:
+        report.update(scope="offline-left-comparison",comparison=digest(comparison),
+                      edge_veto=associate(trace,pred,edge_px=2))
+        checksum=digest(report)
+        save(folder/("left-votes-"+checksum[:18]+".json"),report|dict(checksum=checksum))
+        print(checksum[:18],len(pred),report["elapsed_s"])
+        return
     save(folder/("sequence-"+digest(report)[:18]+".json"),report|dict(checksum=digest(report)))
     print(register(store,session,index,report),len(frames),len(pred),
           sum(d["name"] is not None for f in frames for d in f["detections"]),report["elapsed_s"])
@@ -182,7 +193,16 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for field in ("folder","recording","trace"):
         parser.add_argument(field,type=Path)
+    parser.add_argument("--left-comparison",action="store_true",
+                        help="Score a frozen combined trace without writing playback decisions")
     args=parser.parse_args()
     config=json.loads((ROOT/"config.json").read_text())
     with diagnostic(True) as check:
-        run(Store(ROOT/config["database"],config),args.folder,args.recording,json.loads(args.trace.read_text()),check)
+        record=json.loads(args.trace.read_text())
+        if args.left_comparison:
+            if record.pop("checksum")!=digest(record):
+                raise ValueError("Changed comparison")
+            run(Store(ROOT/config["database"],config),args.folder,args.recording,record["trace"],check,
+                comparison=record)
+        else:
+            run(Store(ROOT/config["database"],config),args.folder,args.recording,record,check)
