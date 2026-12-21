@@ -8993,5 +8993,17 @@
     "result": "Newton on 11 frames at both viewport sizes. OBS sampled 30 fps without losses for 62.434 seconds. The new recording recovered after a 41 ms sample delay.",
     "decision": "Keep the 5 Hz replay private. No live labels.",
     "next": "Prepare predictions for the December 21 training recording and examine the left-edge goat and obscured rear animals. Keep public tags disabled."
+  },
+  {
+    "id": "m4-dec21-playback",
+    "timestamp": "2026-12-21T16:47:33+00:00",
+    "revision": "517dead",
+    "title": "December 21 training footage · two short tracks",
+    "status": "Private replay",
+    "recipe": "Full-frame CUDA detection at 5 Hz with a 0.40 cutoff. Replay ridge votes against 279 historical references. Require three consecutive votes.",
+    "input": "30 samples from the six-second December 21 training recording. No independent annotations.",
+    "result": "Four left-edge detections across two tracks suggested Newton. No displayed names. No detections at the rear. Firefox verified both clips at two widths. OBS sampled 30 fps without losses over 62.9 s.",
+    "decision": "Keep confirmation unchanged. Raw votes remain unverified.",
+    "next": "Compare edge-focused detections on the December 21 training clip. Review the partial goat and rear animals independently before scoring."
   }
 ]
