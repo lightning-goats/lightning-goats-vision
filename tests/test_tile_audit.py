@@ -67,3 +67,46 @@ class TileAuditTest(unittest.TestCase):
         report["comparison"]["truncated"] = True
         db.execute("UPDATE snapshot_runs SET report=?",(json.dumps(report),))
         self.assertFalse(audit(db)["runs"])
+
+    def test_isolated_no_clipping_conflicts_or_capacity_loss(self):
+        from tile_audit import isolated
+        from tracking import MAX_ANIMALS
+        a = dict(box=[0,0,30,30])
+        b = dict(box=[30,0,60,30])
+        c = dict(box=[59,29,80,50])
+        self.assertEqual(isolated([a],[b]),[a,b])
+        self.assertEqual(isolated([a],[a.copy(),b]),[a,b])
+        self.assertEqual(isolated([a],[c,b]),[a])
+        self.assertEqual(isolated([],[b,b]),[])
+        full = [dict(box=[0,i,10,i+1]) for i in range(MAX_ANIMALS)]
+        self.assertEqual(isolated(full,[b]),full)
+
+    def test_conditional_recovery_and_false_addition(self):
+        from browser_drafts import fixture
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            store,_,drafts = fixture(Path(tmp),8790)
+            with store.connect() as db:
+                records = []
+                for i,draft in enumerate(drafts):
+                    k = draft["source"]
+                    received = db.execute("SELECT json_extract(report,'$.received') FROM snapshot_runs WHERE checksum=?",(k,)).fetchone()[0]
+                    first = dict(box=[0,0,100,100],score=.8)
+                    second = dict(box=[150,0,200,100],score=.34)
+                    targets = [] if i else [first["box"],second["box"]]
+                    records.append(dict(source=k,received=received,state="empty" if i else "complete",
+                                        targets=targets,frame_size=[1280,720]))
+                    base = [] if i else [first]
+                    extra = [second] if i else [second,dict(box=[0,0,100,20],score=.31)]
+                    report = dict(received=received,threshold=.4,proposals=len(base),detections=base,
+                                  comparison=dict(threshold=.3,truncated=False,extra=extra),
+                                  channel=13,detector="fixture",backend="cuda")
+                    db.execute("UPDATE snapshot_runs SET report=? WHERE checksum=?",(json.dumps(report),k))
+                runs = audit(db,records,by_day=True)["runs"]
+                self.assertEqual(len(runs),2)
+                a,b = runs
+                self.assertNotEqual(a["day"],b["day"])
+                self.assertEqual((a["all_clear_lost"],a["isolated_clear_lost"]),(1,0))
+                self.assertEqual((a["isolated_gained"],a["fallback_gained"]),(1,0))
+                self.assertEqual((b["empty"],b["fallback_empty_detections"]),(1,1))

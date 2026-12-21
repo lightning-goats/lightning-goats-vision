@@ -3,6 +3,8 @@
 import argparse
 from collections import Counter
 from contextlib import closing
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import json
 from pathlib import Path
 import sqlite3
@@ -10,7 +12,8 @@ import sqlite3
 from detector_audit import match
 from recognition import digest
 from regions import iou
-from scene_audit import scores
+from scene_audit import scores, clear_predictions
+from tracking import MAX_ANIMALS
 from snapshot_archive import training_scene
 
 
@@ -96,7 +99,17 @@ def nested_audit(db):
     return dict(counts=dict(counts),selection=digest(versions),cases=cases)
 
 
-def audit(db, drafts=None):
+def isolated(base, extra):
+    """Only add disjoint proposals. Reject both members of any ambiguous pair."""
+    kept = [p for i,p in enumerate(extra)
+            if not any(iou(p["box"],q["box"]) > 0 for q in base)
+            and not any(i != j and iou(p["box"],q["box"]) > 0 for j,q in enumerate(extra))]
+    if len(base)+len(kept) > MAX_ANIMALS:
+        return base
+    return base+kept
+
+
+def audit(db, drafts=None, *, by_day=False):
     if drafts is None:
         records = (json.loads(raw) for raw, in db.execute("""
             SELECT record FROM scene_reviews JOIN
@@ -126,25 +139,37 @@ def audit(db, drafts=None):
                 not isinstance(report.get("detections"),list) or len(report["detections"])!=report["proposals"]):
             continue
         group = (report["detector"],report["backend"],report["channel"])
+        if by_day:
+            local = datetime.fromisoformat(record["received"]).astimezone(ZoneInfo("America/Denver"))
+            group += (local.date().isoformat(),)
         counts,versions = groups.setdefault(group,(Counter(),[]))
         targets,base = record["targets"],report["detections"]
         extra = comparison["extra"]
+        additions = isolated(base,extra)
+        counts["empty"] += int(not targets)
+        counts["assisted"] += int(bool(record.get("assisted")))
         candidate = expand(base,extra,record["frame_size"])
         versions.append(digest([record,base,extra]))
         counts["frames"] += 1
         counts["targets"] += len(targets)
         counts["replacements"] += sum(x is not y for x,y in zip(base,candidate))
         before = set(match(targets,base))
-        for label,boxes in (("original",base),("expanded",candidate),("all",base+extra)):
+        clear_before = set(match(targets,clear_predictions(base)))
+        for label,boxes in (("original",base),("expanded",candidate),("all",base+extra),
+                            ("isolated",additions),("fallback",base or additions)):
+            clear = set(match(targets,clear_predictions(boxes)))
+            counts[label+"_boxes"] += len(boxes)
+            counts[label+"_clear_gained"] += len(clear-clear_before)
+            counts[label+"_clear_lost"] += len(clear_before-clear)
             hits = set(match(targets,boxes))
             counts[label+"_hits"] += len(hits)
             counts[label+"_gained"] += len(hits-before)
             counts[label+"_lost"] += len(before-hits)
             for metric,value in scores(targets,boxes).items():
-                if metric in ("unmatched","possible_merges","disjoint_predictions"):
+                if metric in ("unmatched","possible_merges","disjoint_predictions","clear_hits","empty_detections"):
                     counts[label+"_"+metric] += value
     return dict(scope="operator" if drafts is None else "provisional",runs=[
-        dict(detector=k[0],backend=k[1],channel=k[2],version=digest(sorted(v)),**c)
+        dict(detector=k[0],backend=k[1],channel=k[2],version=digest(sorted(v)),**({"day":k[3]} if by_day else {}),**c)
         for k,(c,v) in groups.items()])
 
 
@@ -153,9 +178,10 @@ if __name__=="__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--provisional",type=Path)
     mode.add_argument("--nested",action="store_true")
+    parser.add_argument("--by-day",action="store_true")
     parser.add_argument("--config",type=Path,default=Path("config.json"))
     args = parser.parse_args()
     path = Path(json.loads(args.config.read_text())["database"]).resolve()
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
         db.execute("BEGIN")
-        print(json.dumps(nested_audit(db) if args.nested else audit(db,json.loads(args.provisional.read_text()) if args.provisional else None),indent=2))
+        print(json.dumps(nested_audit(db) if args.nested else audit(db,json.loads(args.provisional.read_text()) if args.provisional else None,by_day=args.by_day),indent=2))
