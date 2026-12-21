@@ -9077,5 +9077,17 @@
     "result": "Cold 40.40 s, warm 3.20 s, 261120 bytes of cached payload. Same signatures and duplicate counts on all probes. Peak memory 24 MiB. 34 focused tests passed. OBS sample at 30 fps with zero losses.",
     "decision": "Reuse signatures for manual screening. Cache up to 4096 entries and decode any overflow. Keep labels unchanged.",
     "next": "Inspect further training misses for distinct views and compare the eight masked decisions with independent reviews as they arrive."
+  },
+  {
+    "id": "m2-dec21-morning-scenes",
+    "timestamp": "2026-12-21T17:16:31+00:00",
+    "revision": "f4e92ef",
+    "title": "Morning platform and rear pen misses",
+    "status": "Provisional",
+    "recipe": "Compare stored CUDA views and lower threshold at IoU 0.50, then exclude nine uncertain rear boxes.",
+    "input": "12 December 21 training scenes with editable drafts, 25 provisional appearances.",
+    "result": "Full frame 4 matches, tiled 7, lower threshold 9 plus one unmatched fragment. Same hits across 16 appearances after excluding rear boxes. Four additional crops queued without hints.",
+    "decision": "Keep 0.40 pending independent review. No verified or live changes.",
+    "next": "Compare missed platform and doorway views on independent reviews. Check whether closer framing improves detection without duplicating animals."
   }
 ]
