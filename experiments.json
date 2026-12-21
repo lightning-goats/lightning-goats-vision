@@ -9065,5 +9065,17 @@
     "result": "Seven distinct manually selected crops and one automatic crop at revision zero. Three tentative names and five abstentions hidden. 26 focused tests passed. OBS sampled 30 fps without losses.",
     "decision": "Leave scene reviews and verified labels unchanged. These selected misses cannot estimate whole-pen recall.",
     "next": "Scale duplicate screening for further missed detections. Check the eight hidden decisions against independent reviews when available."
+  },
+  {
+    "id": "m2-draft-screen-20261221",
+    "timestamp": "2026-12-21T17:13:29+00:00",
+    "revision": "d891ce6",
+    "title": "Incremental duplicate screening",
+    "status": "Measured",
+    "recipe": "Compare two passes and replay every seventeenth signature against both indexes under the OBS guard at 10% CPU quota.",
+    "input": "320 training crops, 19 deliberate repeats.",
+    "result": "Cold 40.40 s, warm 3.20 s, 261120 bytes of cached payload. Same signatures and duplicate counts on all probes. Peak memory 24 MiB. 34 focused tests passed. OBS sample at 30 fps with zero losses.",
+    "decision": "Reuse signatures for manual screening. Cache up to 4096 entries and decode any overflow. Keep labels unchanged.",
+    "next": "Inspect further training misses for distinct views and compare the eight masked decisions with independent reviews as they arrive."
   }
 ]
