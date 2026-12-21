@@ -9281,5 +9281,17 @@
     "result": "Zero horizontal offset changes. March median 0.75 px, p95 2.80 px. December left crop one pair at 1.35 px. All pointers aligned.",
     "decision": "Retain private placement. Concurrent named motion and OBS alignment remain unverified.",
     "next": "Check whether more varied training footage can supply concurrent named tracks for motion tests. Continue independent review scoring when labels arrive."
+  },
+  {
+    "id": "m4-afternoon-dec23",
+    "timestamp": "2026-12-21T17:47:12+00:00",
+    "revision": "de66f14",
+    "title": "Afternoon training clip admission",
+    "status": "Scheduled",
+    "recipe": "Compare clear detections by Denver hour. Verify worker, timer and dashboard start time.",
+    "input": "16 afternoon and 20 morning training snapshots.",
+    "result": "At least two clear detections in 9 afternoon and 0 morning samples. Firefox and timer confirmed 13:00. 13 tests passed.",
+    "decision": "One guarded attempt on December 23. No additional retries.",
+    "next": "Check the guarded December 23 afternoon clip when available. Continue reviewing existing training evidence separately."
   }
 ]
