@@ -69,6 +69,8 @@ def run(store,path,bounds,check):
     (_,raw),=read_crops(store,[query],check)
     rgb,_=pixels(raw)
     vectors,removed=variants(rgb,bounds["left"],bounds["right"])
+    from bright_edges import transform,RULE
+    vectors["automatic"],removed["automatic"]=transform(rgb,vectors["original"])
     with store.connect() as db:
         row=db.execute("SELECT provenance FROM crops WHERE id=?",(query["id"],)).fetchone()
     marks=flags([json.loads(row[0])])*len(vectors)
@@ -81,7 +83,7 @@ def run(store,path,bounds,check):
                                    for k,v in base["calls"].items()):
         raise ValueError("Different baseline")
     verify()
-    report=dict(source=digest(prior),bounds=bounds,model=model,results=results,removed=removed,
+    report=dict(source=digest(prior),automatic=RULE,bounds=bounds,model=model,results=results,removed=removed,
                 timestamp=datetime.now(UTC).isoformat(),elapsed_s=time.monotonic()-start,
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     key=digest(report)
