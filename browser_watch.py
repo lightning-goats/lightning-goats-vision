@@ -1,4 +1,4 @@
-"""Read-only check of the platform replay on the Dell."""
+"""Read-only check of the available training replays on the Dell."""
 from pathlib import Path
 import sys
 from browser_reconnect import process,request,port,wait_for
@@ -21,24 +21,38 @@ def check(app):
         try:
             request(base+"/url","POST",{"url":app+"/watch"})
             wait_for(lambda:js("return !by('play').disabled"),"No playback",30)
-            js("if(by('play').textContent==='Pause')by('play').click()")
-            for width in (1280,500):
-                request(base+"/window/rect","POST",{"width":width,"height":850})
-                rows=js("""
-                    const seek=by('seek'),calls=[],canvas=by('video');
-                    if(document.documentElement.scrollWidth>innerWidth)throw Error('Overflow');
-                    for(let i=0;i<=Number(seek.max);i++){
-                      seek.value=i;seek.dispatchEvent(new Event('input'));
-                      if(by('prediction').textContent.includes('Newton'))calls.push(i);
-                    }
-                    by('rate').value='0.5';by('play').click();
-                    return calls;
-                """)
-                if len(rows)!=11:
-                    raise RuntimeError(str(rows))
-                wait_for(lambda:js("return by('seek').value!=='17'"),"No loop")
-                js("by('play').click()")
-                print(width,rows)
+            clips=request(app+"/api/clips/playback")
+            default=next((i for i,c in enumerate(clips) if any(d["name"] for f in c["frames"]
+                         for d in f["detections"])),0)
+            if js("return by('recording').selectedIndex")!=default:
+                raise RuntimeError("Expected a named recording when available")
+            for n,clip in enumerate(clips):
+                if js("return by('recording').selectedIndex")!=n:
+                    js(f"by('recording').selectedIndex={n};by('recording').dispatchEvent(new Event('change'))")
+                    wait_for(lambda:js("return !by('play').disabled"),"Recording change failed",30)
+                js("if(by('play').textContent==='Pause')by('play').click()")
+                expected=[]
+                for f in clip["frames"]:
+                    names=[d["name"] for d in f["detections"] if d["name"]]
+                    expected.append("Predicted · "+", ".join(names) if names else
+                                    "Detection without a confident name" if f["detections"] else "No detection")
+                for width in (1280,500):
+                    request(base+"/window/rect","POST",{"width":width,"height":850})
+                    rows=js("""
+                        const seek=by('seek'),calls=[];
+                        if(document.documentElement.scrollWidth>innerWidth)throw Error('Overflow');
+                        for(let i=0;i<=Number(seek.max);i++){
+                          seek.value=i;seek.dispatchEvent(new Event('input'));
+                          calls.push(by('prediction').textContent);
+                        }
+                        by('rate').value='0.5';by('play').click();
+                        return calls;
+                    """)
+                    if rows!=expected:
+                        raise RuntimeError("Prediction mismatch")
+                    wait_for(lambda:js("return by('seek').value!==by('seek').max"),"No loop")
+                    js("by('play').click()")
+                    print(width,n,len(rows),sum(r.startswith("Predicted") for r in rows))
         finally:
             request(base,"DELETE")
 

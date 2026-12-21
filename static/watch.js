@@ -76,7 +76,13 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
     if(!response.ok)throw Error();
     recordings=await response.json();
     if(!recordings.length){el("message").textContent="No scored training recordings available.";return;}
-    for(const c of recordings)el("recording").add(new Option(c.day+" · "+c.session.slice(0,8)));
+    for(const c of recordings){
+      const count=c.frames.filter(f=>f.detections.some(d=>d.name)).length;
+      el("recording").add(new Option(c.day+" · "+count+"/"+c.frames.length+" named · "+c.session.slice(0,8)));
+    }
+    const dated=recordings.findIndex(c=>"#day="+c.day===location.hash);
+    const named=recordings.findIndex(c=>c.frames.some(f=>f.detections.some(d=>d.name)));
+    el("recording").selectedIndex=dated>=0?dated:Math.max(0,named);
     await load();
   }catch{el("message").textContent="Could not load predictions. Reload to retry.";}
 })();
