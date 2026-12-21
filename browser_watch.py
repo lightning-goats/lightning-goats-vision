@@ -53,6 +53,14 @@ def check(app):
                     wait_for(lambda:js("return by('seek').value!==by('seek').max"),"No loop")
                     js("by('play').click()")
                     print(width,n,len(rows),sum(r.startswith("Predicted") for r in rows))
+            for n,clip in enumerate(clips):
+                if clip.get("trial")=="left":
+                    request(base+"/url","POST",{"url":"about:blank"})
+                    request(base+"/url","POST",{"url":app+"/watch#day="+clip["day"]+"&trial=left"})
+                    wait_for(lambda:js("return !by('play').disabled"),"Trial unavailable",30)
+                    if js("return by('recording').selectedIndex")!=n:
+                        raise RuntimeError("Wrong linked trial")
+                    print("Linked trial",n)
         finally:
             request(base,"DELETE")
 

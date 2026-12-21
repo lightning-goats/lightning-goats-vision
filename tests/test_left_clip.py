@@ -67,3 +67,33 @@ class LeftClip(TestCase):
         self.assertEqual(associate(trace,predictions)[-1]["detections"][0]["name"],"Nova")
         strict=associate(trace,predictions,edge_px=2)
         self.assertTrue(all(r["detections"][0]["name"] is None for r in strict))
+
+    def test_private_variant_never_changes_baseline(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from clip_review import playback
+        from test_clip_review import fixture
+        from recognition import digest
+        from sequence_identity import register
+        from left_playback import publish
+        import json
+        with TemporaryDirectory() as tmp:
+            store,key=fixture(Path(tmp))
+            with store.connect() as db:
+                index=json.loads(db.execute("SELECT manifest FROM clip_index").fetchone()[0])
+            frames=[dict(ms=f["ms"],detections=[]) for f in index["frames"]]
+            baseline=dict(session=key,index=digest(index),model="fixture",frames=frames,
+                          timestamp="test",revision="demo")
+            register(store,key,index,baseline)
+            old=playback(store)
+            trace=dict(source=key,region="full-plus-left")
+            pair=dict(index=digest(index),trace=trace)
+            trial=baseline|dict(scope="offline-left-comparison",comparison=digest(pair),trace=digest(trace))
+            publish(store,trial,pair)
+            self.assertEqual(playback(store)[0],old[0])
+            self.assertEqual(playback(store)[1]["trial"],"left")
+            with self.assertRaises(ValueError):
+                publish(store,trial|dict(model="changed"),pair)
+            with store.connect() as db:
+                db.execute("UPDATE dataset_roles SET split='holdout'")
+            self.assertEqual(playback(store),[])

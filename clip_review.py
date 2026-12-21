@@ -8,6 +8,7 @@ import time
 from recognition import NAMES
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS clip_trials(session TEXT PRIMARY KEY, report TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS clip_runs(session TEXT PRIMARY KEY, report TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS clip_crossings(session TEXT, frame INTEGER, revision INTEGER,
     crossing INTEGER NOT NULL, PRIMARY KEY(session,frame,revision));
@@ -132,8 +133,11 @@ def playback(store):
     results=[]
     with store.connect() as db:
         db.execute("BEGIN")
-        for key,raw,record in db.execute("""SELECT session,manifest,report FROM clip_index
-                JOIN clip_runs USING(session) ORDER BY clip_index.rowid DESC"""):
+        for key,raw,record,trial in db.execute("""SELECT session,manifest,r.report,r.trial
+                FROM clip_index JOIN (
+                    SELECT session,report,0 AS trial FROM clip_runs
+                    UNION ALL SELECT session,report,1 FROM clip_trials
+                ) r USING(session) ORDER BY r.trial,clip_index.rowid DESC"""):
             m=json.loads(raw)
             if not permitted(db,store.path.parent,key,m) or not media(store.path.parent,m):
                 continue
@@ -152,7 +156,8 @@ def playback(store):
                     validate([dict(name=d["name"] or "Unknown",box=d["box"])],*m["size"])
                     detections.append(dict(name=d["name"],box=d["box"]))
                 frames.append(dict(ms=sample["ms"],detections=detections))
-            results.append(dict(day=m["day"],session=key,size=m["size"],frames=frames))
+            results.append(dict(day=m["day"],session=key,size=m["size"],frames=frames,
+                                trial="left" if trial else None))
     return results
 
 

@@ -56,7 +56,7 @@ async function load(){
     ready=true;
     el("play").disabled=el("seek").disabled=false;
     el("seek").max=images.length-1;
-    el("message").textContent=clip.frames.filter(f=>f.detections.some(d=>d.name)).length+
+    el("message").textContent=(clip.trial?"Experimental left crop · Unverified · ":"")+clip.frames.filter(f=>f.detections.some(d=>d.name)).length+
       " of "+images.length+" frames have a predicted name.";
     draw();
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();
@@ -78,9 +78,14 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
     if(!recordings.length){el("message").textContent="No scored training recordings available.";return;}
     for(const c of recordings){
       const count=c.frames.filter(f=>f.detections.some(d=>d.name)).length;
-      el("recording").add(new Option(c.day+" · "+count+"/"+c.frames.length+" named · "+c.session.slice(0,8)));
+      el("recording").add(new Option(c.day+(c.trial?" · Left crop trial":"")+" · "+count+"/"+c.frames.length+" named · "+c.session.slice(0,8)));
     }
-    const dated=recordings.findIndex(c=>"#day="+c.day===location.hash);
+    const dated=recordings.findIndex(c=>"#day="+c.day+(c.trial?"&trial="+c.trial:"")===location.hash);
+    if(location.hash && dated<0){
+      el("message").textContent="Linked recording unavailable. Choose another recording.";
+      el("recording").selectedIndex=-1;el("recording").disabled=false;
+      return;
+    }
     const named=recordings.findIndex(c=>c.frames.some(f=>f.detections.some(d=>d.name)));
     el("recording").selectedIndex=dated>=0?dated:Math.max(0,named);
     await load();
