@@ -29,3 +29,15 @@ class BrightTest(TestCase):
         self.assertEqual(results["changed"],4)
         for k in ("avoided","introduced","gained","lost"):
             self.assertEqual(results[k],1)
+
+    def test_panel_excludes_nontraining_and_altered_totals(self):
+        from bright_panel import METHODS,RULE,panel
+        row=dict(id="a",actual="Nova",day="one",**{m:["Nova",None] for m in METHODS})
+        data=dict(rule=RULE,rows=[row],scores={m:tally([row],m) for m in METHODS})
+        sample=dict(id="a",label="Nova",day="one",split="train")
+        self.assertEqual(panel(data,[sample])[0]["ridge"]["assisted"],"Abstain")
+        with self.assertRaises(ValueError):
+            panel(data,[sample|dict(split="holdout")])
+        data["scores"]["ridge"]["changed"]=0
+        with self.assertRaises(ValueError):
+            panel(data,[sample])

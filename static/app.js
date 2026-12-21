@@ -2785,7 +2785,10 @@ function showClipEvents(clip) {
 }
 
 function showPairedFit(rows,scope) {
-  const training=scope==="training";
+  const edges=scope==="bright-edges";
+  const training=edges||scope==="training";
+  const titles=edges?[["base","Original colors"],["assisted","Filtered colors"]]:
+    [["base","Reviewed only"],["assisted","With suggestions"]];
   const rules=append("experiment","select","");
   rules.setAttribute("aria-label","Paired recognition rule");
   for (const [key,label] of [["agreement","Agreement"],["daily","Daily support"],["ridge","Kernel ridge"]])
@@ -2795,6 +2798,7 @@ function showPairedFit(rows,scope) {
   filter.setAttribute("aria-label",training?"Training replay outcome":"Validation outcome");
   for (const text of ["Errors and withheld","Wrong names","Withheld","Changed","All images"])
     filter.add(new Option(text,text));
+  if(edges){rules.value="ridge";filter.value="Changed";}
   const goat=append("experiment","select","");
   goat.setAttribute("aria-label","Reviewed identity");
   goat.add(new Option("All reviewed identities",""));
@@ -2833,7 +2837,7 @@ function showPairedFit(rows,scope) {
       tr.append(th);
       for (const value of values) tr.insertCell().textContent=value;
     }
-    const body=table(metrics,(training?"Later training crops":"All validation crops")+" · reviewed only → with suggestions",
+    const body=table(metrics,edges?"Training days · original → filtered colors":(training?"Later training crops":"All validation crops")+" · reviewed only → with suggestions",
       ["Goat","Examples","Precision","Coverage"]);
     for (const name of names) {
       const support=rows.filter(r=>r.actual===name).length;
@@ -2849,7 +2853,7 @@ function showPairedFit(rows,scope) {
     const heading=document.createElement("summary");
     heading.textContent="Confusion matrices · reviewed identity by predicted name";
     matrix.append(heading);
-    for (const [key,title] of [["base","Reviewed only"],["assisted","With suggestions"]]) {
+    for (const [key,title] of titles) {
       const labels=[...names,"Abstain"];
       const body=table(matrix,title,["Reviewed",...labels]);
       for (const actual of [...names,"Unknown","Not a goat"])
@@ -2858,7 +2862,7 @@ function showPairedFit(rows,scope) {
     metrics.append(matrix);
     summary.replaceChildren();
     strip.replaceChildren();
-    for (const [key,title] of [["base","Reviewed only"],["assisted","With suggestions"]]) {
+    for (const [key,title] of titles) {
       const count=test=>group.filter(r=>test(r,pair(r)[key])).length;
       const p=document.createElement("p");
       const support=group.filter(named).length;
@@ -2879,7 +2883,7 @@ function showPairedFit(rows,scope) {
       }
     });
     const count=document.createElement("p");
-    count.textContent=selected.length+" of "+group.length+" images match. Each card shows reviewed identity, then baseline → assisted.";
+    count.textContent=selected.length+" of "+group.length+" images match. Each card shows reviewed identity, then "+(edges?"original → filtered.":"baseline → assisted.");
     summary.append(count);
     for (const r of selected) {
       const {base,assisted}=pair(r);
