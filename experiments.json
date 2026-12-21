@@ -9113,5 +9113,17 @@
     "result": "All three lid policies ignore closure. AC and battery idle sleep disabled. OBS 30 fps, zero losses in 1866 frames.",
     "decision": "Leave critical battery and thermal protections active. Physical closed-lid test pending.",
     "next": "Check isolated detector additions on crowded gate and tire views and empty training scenes. Verify closed-lid cooling and stream health when a physical test is available."
+  },
+  {
+    "id": "m2-interior-replay-20261221",
+    "timestamp": "2026-12-21T17:23:17+00:00",
+    "revision": "d6813f1",
+    "title": "Individual matches at the gate and tire",
+    "status": "Provisional",
+    "recipe": "Replay both thresholds from all five passes. Reject isolated additions clipped at internal tile edges. Exclude possible merges from individual matches.",
+    "input": "32 draft training scenes with 105 appearances. 21 drafts and all 17 paired operator reviews lacked usable view logs.",
+    "result": "Individual matches rose from 28 to 35 with four unmatched boxes unchanged. Possible merges rose from seven to eight. 32 tests passed. Seven additional identity crops queued. OBS 30 fps with zero losses in 1875 frames.",
+    "decision": "Keep the new rule offline. Selected training scenes include an unresolved pair at the gate.",
+    "next": "Seek empty training scenes and independent reviews of gate and tire boxes. Check masked suggestions against saved labels before any new fit."
   }
 ]
