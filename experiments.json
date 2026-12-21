@@ -9257,5 +9257,17 @@
     "result": "Wide labels rose from 48 to 53. Smaller labels rose from 52 to 54. All widths fit every label in nine scenes, up from eight.",
     "decision": "Use the compact pass only when it fits more tags in private playback. No recognition claims.",
     "next": "Measure movement of compact labels as nearby animals enter and leave. Keep broadcast rendering separate."
+  },
+  {
+    "id": "m4-replay-entry-dec21",
+    "timestamp": "2026-12-21T17:43:37+00:00",
+    "revision": "6f524ef",
+    "title": "Replay label movement with nearby arrivals and departures",
+    "status": "Measured",
+    "recipe": "Remove and add each animal separately in reviewed layouts at three tag widths.",
+    "input": "434 shared placeholder positions per direction across 19 scenes.",
+    "result": "Shifts over four pixels fell from 86 to 3 on departure and 86 to 52 on entry. Largest entry shift 80.25 pixels. No additional suppression.",
+    "decision": "Keep smoothing in private playback. Real motion still needs testing.",
+    "next": "Measure label stability on moving detections and distinguish necessary entry shifts from avoidable changes."
   }
 ]
