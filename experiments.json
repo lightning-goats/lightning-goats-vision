@@ -9173,5 +9173,17 @@
     "result": "Rejected boxes overlapped at 0.914 IoU. Both matched the same detected animal. Continuous crop added no matches. 36 tests passed. OBS zero losses in 1866 frames.",
     "decision": "Retain boundary rejection and skip extra passes.",
     "next": "Check whether the rear misses are represented in the reviewed detector training set before considering fine-tuning."
+  },
+  {
+    "id": "m2-detector-readiness-20261221",
+    "timestamp": "2026-12-21T17:31:04+00:00",
+    "revision": "f9bce8a",
+    "title": "Detector fit readiness and rear view review priorities",
+    "status": "Awaiting review",
+    "recipe": "Verify training JPEG hashes. Compare small rear misses with reviewed rectangles at IoU 0.50 across frames.",
+    "input": "20 training reviews, 24 draft scenes with small rear misses.",
+    "result": "19 scenes without known omissions had 23 small targets. 22 of 33 draft misses had comparable geometry. Seven drafts covered the other 11.",
+    "decision": "Defer fitting until the omission is checked and independent validation scenes are reviewed.",
+    "next": "Review December 16 training drafts at 13:20, 13:10 and 11:38 Denver time before expiry. Check the flagged omission and independent hourly validation scenes."
   }
 ]
