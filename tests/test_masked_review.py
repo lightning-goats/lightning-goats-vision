@@ -92,3 +92,32 @@ class MaskedReview(unittest.TestCase):
                 db.execute("UPDATE dataset_roles SET split=?",(role,))
             with self.assertRaises(ValueError):
                 self.current()
+
+    def test_blind_scoring(self):
+        from blind_predictions import pending
+        from blind_scores import evaluate
+        from datetime import datetime, UTC, timedelta
+        first,second = self.add(1),self.add(2)
+        submit(self.store,DAY,self.current()["version"],["Nova",None])
+        now = datetime.now(UTC)+timedelta(seconds=1)
+        stamp = (now+timedelta(seconds=1)).isoformat()
+        with self.store.connect() as db:
+            queries = pending(db,DAY)
+            report = dict(day=DAY,timestamp=now.isoformat(),queries=queries,repeats=1,
+                          calls=[dict(ridge="Cosmo",daily="Abstain",agreement="Abstain")]*2)
+            def results():
+                return evaluate(db,report,lambda:None)
+            self.assertEqual(results()["excluded"],{"pending":2})
+            self.crops.edit(first,"Nova",0,stamp)
+            self.crops.edit(second,"Unknown",0,stamp)
+            result=results()
+            self.assertEqual(result["first_views"]["scored"],1)
+            self.assertEqual(result["all_reviews"]["methods"]["ridge"]["wrong"],2)
+            self.assertEqual(result["all_reviews"]["methods"]["visual"]["correct"],1)
+            self.crops.edit(first,"Cosmo",1,stamp)
+            self.assertEqual(results()["excluded"],{"changed_or_ineligible":1})
+            with self.assertRaisesRegex(ValueError,"Concurrent"):
+                evaluate(db,report,lambda:self.crops.edit(second,"Cosmo",1,stamp))
+            db.execute("UPDATE dataset_roles SET split='validation'")
+            with self.assertRaisesRegex(ValueError,"reassigned"):
+                results()
