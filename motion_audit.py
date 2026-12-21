@@ -1,5 +1,6 @@
 """Replay cached, private detections against one provisionally marked animal."""
 
+from clip_timing import aligned
 import argparse
 import json
 from pathlib import Path
@@ -117,7 +118,7 @@ def compare(report, anchors):
     if not 12 <= len(frames) == len(boxes) <= 30:
         raise ValueError("Expected a complete annotated sequence")
     for index,(frame, box) in enumerate(zip(frames,boxes)):
-        if not -.001 <= frame["timestamp"]-(index+.5)/5 <= .04:
+        if not aligned(index,round(frame["timestamp"]*1000)):
             raise ValueError("Misaligned timestamp")
         a,b,c,d = box
         for item in frame["items"]+frame.get("weak",[]):

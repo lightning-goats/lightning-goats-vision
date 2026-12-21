@@ -111,3 +111,10 @@ class MotionAuditTest(unittest.TestCase):
         result = replay(frames,self.reference["boxes"],"motion",bridge=True,cut=9)
         self.assertEqual(result["bridges"],[])
         self.assertEqual(result["sequence"][1],1)
+
+    def test_camera_jitter(self):
+        self.report["frames"][8]["timestamp"]=1.741
+        self.assertEqual(compare(self.report,self.reference)["observed"]["motion"]["matches"],18)
+        self.report["frames"][8]["timestamp"]=1.751
+        with self.assertRaises(ValueError):
+            compare(self.report,self.reference)

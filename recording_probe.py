@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 import time
 
+from clip_timing import aligned
 from detector_sweep import check_sample, LOCAL, ROOT
 from profile_trial import available
 from tracking import appearance
@@ -47,6 +48,12 @@ def capture(path, anchors, db, report):
     if not 1 <= len(anchors["boxes"]) <= 30:
         raise ValueError("Select at most six seconds")
     check_sample(db, session, anchors)
+    from fit_guard import healthy,timer_gap
+    from broadcast_window import public_stats
+    from host_pressure import obs_running
+    if not timer_gap(lead_seconds=80):
+        raise RuntimeError("Insufficient camera timer gap")
+    streaming=obs_running()
     gate = OverlayGate()
     guard = SnapshotGuard()
     def check():
@@ -55,6 +62,8 @@ def capture(path, anchors, db, report):
         available()
         if not gate.allows_output():
             raise RuntimeError("Control changed")
+        if (streaming or obs_running()) and not healthy(public_stats(LOCAL/"obs-counters.json")):
+            raise RuntimeError("OBS health unavailable or degraded")
 
     detector = Detector(LOCAL/"models/mdv6.onnx", snapshot_guard=check)
     report.update(source=session, detector=detector.checksum, frames=[], hz=HZ, threshold=.4, proposal_floor=.2)
@@ -72,10 +81,9 @@ def capture(path, anchors, db, report):
             if not stream.codec_context.is_hwaccel:
                 raise RuntimeError("No hardware decode")
             index = len(report["frames"])
-            target = (index+.5)/HZ
-            if frame.time is None or frame.time < target-.001:
+            if frame.time is None or round(frame.time*1000)<99+200*index:
                 continue
-            if frame.time > target+.04:
+            if not aligned(index,round(frame.time*1000)):
                 raise ValueError("Missing sample")
             image = frame.to_image()
             boxes = detector.detect(image, threshold=.2)
@@ -103,7 +111,11 @@ def main():
     database = ROOT / json.loads((ROOT/"config.json").read_text())["database"]
     try:
         with closing(sqlite3.connect(database.as_uri()+"?mode=ro", uri=True)) as db:
-            capture(args.recording,json.loads(args.annotations.read_text()) if args.annotations else None,db,report)
+            from fit_guard import reserve_reader
+            with reserve_reader(LOCAL) as acquired:
+                if not acquired:
+                    raise RuntimeError("Reader busy")
+                capture(args.recording,json.loads(args.annotations.read_text()) if args.annotations else None,db,report)
         report["status"] = "measured"
     except Exception as exc:
         report["status"] = type(exc).__name__

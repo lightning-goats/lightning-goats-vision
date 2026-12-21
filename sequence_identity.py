@@ -113,6 +113,14 @@ def read_index(store,db,session):
     return json.loads(row[0])
 
 
+def frozen_replay(frozen,current):
+    # Additional reviews cannot change the fitted inputs of a historical comparison.
+    # Require every original revision, label, role and provenance field to match.
+    ids={s["id"] for s in frozen["samples"]}
+    rows=[s for s in current["samples"] if s["id"] in ids]
+    return len(ids)==len(rows) and unchanged(frozen,current|dict(samples=rows))
+
+
 def run(store,folder,path,trace,check):
     start=time.monotonic()
     root=store.path.parent
@@ -123,9 +131,11 @@ def run(store,folder,path,trace,check):
     def verify():
         check()
         days=json.loads((root/"recording-days.json").read_text())
-        if not unchanged(manifest,snapshot(store,days,"America/Denver")):
+        current=snapshot(store,days,"America/Denver")
+        if not frozen_replay(manifest,current):
             raise ValueError("Reviews changed")
-    verify()
+        return current
+    current=verify()
     base=(root/"recordings").resolve()
     managed=path.parent.resolve()==base/"sequences"
     if (path.suffix!=".mkv" or path.stat().st_size>LIMIT or
@@ -137,7 +147,7 @@ def run(store,folder,path,trace,check):
     validate(trace,index)
     if managed and (path.is_symlink() or not PATTERN.fullmatch(path.name) or path.stem[-64:]!=session):
         raise ValueError("Changed recording")
-    fit=select(gallery,manifest,session,index["day"])
+    fit=select(gallery,current,session,index["day"])
     with (root/"models"/"mdv6.onnx").open("rb") as model_file:
         if file_digest(model_file,"sha256").hexdigest()!=trace["detector"]:
             raise ValueError("Detector changed")
@@ -155,7 +165,8 @@ def run(store,folder,path,trace,check):
     check()
     model,pred=predict([gallery[i] for i in fit],matrix[fit],vectors,marks)
     frames=associate(trace,pred)
-    verify()
+    if fit!=select(gallery,verify(),session,index["day"]):
+        raise ValueError("Query relationships changed")
     report=dict(session=session,index=digest(index),trace=digest(trace),model=model,train=len(fit),
                 dataset=probe["version"],frames=frames,elapsed_s=time.monotonic()-start,
                 timestamp=datetime.now(UTC).isoformat(),
