@@ -5,14 +5,28 @@ let recordings=[], clip, images=[], index=0, timer=null, ready=false;
 
 // Native replay pixels. Keep the pointer over its own box and reserve its entire path.
 function placeTags(items,measure){
+  const centered=arrange(items,measure,false);
+  if(centered.length===items.filter(p=>p.name).length)return centered;
+  const compact=arrange(items,measure,true);
+  return compact.length>centered.length?compact:centered;
+}
+
+function arrange(items,measure,compact){
   const tags=[];
   const occupied=items.map(item=>item.box);
   const unique=items.filter(item=>item.name && items.filter(p=>p.name===item.name).length===1);
   for(const {name,box:[x,y,r]} of unique.sort((a,b)=>a.box[0]-b.box[0])){
     const width=Math.ceil(measure(name))+20, anchor=(x+r)/2, top=y-49;
     if(top<0 || width>960)continue;
-    for(const bias of [.5,.75,.25,.9,.1]){
-      const left=Math.max(0,Math.min(960-width,anchor-width*bias));
+    const clamp=x=>Math.max(0,Math.min(960-width,x));
+    const positions=[.5,.75,.25,.9,.1].map(bias=>clamp(anchor-width*bias));
+    if(compact){
+      // A left-to-right pass can free room for the next name without moving the pointer.
+      const min=clamp(anchor-width+10), max=clamp(anchor-10);
+      positions.push(min,...occupied.map(box=>box[2]+3).filter(x=>x>=min && x<=max));
+      positions.sort((a,b)=>a-b);
+    }
+    for(const left of positions){
       const right=left+width;
       if(occupied.some(([a,b,c,d])=>left<c+3 && right>a-3 && top<d+3 && y-4>b-3))continue;
       tags.push({name,left,top,width,anchor});

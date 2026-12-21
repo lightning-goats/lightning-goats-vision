@@ -27,12 +27,18 @@ def check(app):
                 const near={name:"Cosmo",box:[30,100,70,180]};
                 const tags=(...items)=>placeTags(items,()=>100);
                 const both=tags(left,right);
+                const pair=[{name:"A",box:[285,200,315,250]},{name:"B",box:[335,200,365,250]}];
+                if(arrange(pair,()=>100,false).length!==1 || tags(...pair).length!==2)
+                  throw Error("Compact pair layout");
                 if(both.length!==2 || both[0].left!==0 || both[1].left!==840 ||
                    tags(left,near).length!==1 || tags(left,left).length ||
                    tags({name:"Nova",box:[0,20,100,160]}).length ||
                    tags(left,{name:null,box:[50,30,90,80]}).length)
                   throw Error("Crowded tag layout");
             """)
+            if "--geometry" in sys.argv:
+                from watch_geometry import check as inspect_geometry
+                inspect_geometry(js)
             clips=request(app+"/api/clips/playback")
             default=next((i for i,c in enumerate(clips) if any(d["name"] for f in c["frames"]
                          for d in f["detections"])),0)
