@@ -105,8 +105,41 @@ class TileAuditTest(unittest.TestCase):
                     db.execute("UPDATE snapshot_runs SET report=? WHERE checksum=?",(json.dumps(report),k))
                 runs = audit(db,records,by_day=True)["runs"]
                 self.assertEqual(len(runs),2)
+                verified = audit(db,records,verify_extras=True)
+                self.assertEqual(verified["excluded_view_replays"],2)
+                self.assertFalse(verified["runs"])
                 a,b = runs
                 self.assertNotEqual(a["day"],b["day"])
                 self.assertEqual((a["all_clear_lost"],a["isolated_clear_lost"]),(1,0))
                 self.assertEqual((a["isolated_gained"],a["fallback_gained"]),(1,0))
                 self.assertEqual((b["empty"],b["fallback_empty_detections"]),(1,1))
+
+    def test_internal_edges_use_origin_and_require_both_replays(self):
+        from regions import views
+        from tile_audit import interior_additions
+        logs = [dict(region=list(r),predictions=[],truncated=False) for r in views(*self.size,tiled=True)]
+        edge = dict(box=[100,30,180,70],score=.35)
+        outer = dict(box=[0,100,40,180],score=.32)
+        logs[3]["predictions"] = [edge]
+        logs[1]["predictions"] = [outer]
+        report = dict(views=logs,threshold=.40,proposals=0,detections=[],
+                      comparison=dict(threshold=.30,truncated=False,extra=[edge,outer]))
+        self.assertEqual(interior_additions(report,self.size),[outer])
+        logs[3]["predictions"] = []
+        logs[0]["predictions"] = [edge]
+        self.assertEqual(interior_additions(report,self.size),[edge,outer])
+        logs[0]["truncated"] = True
+        self.assertIsNone(interior_additions(report,self.size))
+        logs[0]["truncated"] = False
+        self.assertIsNone(interior_additions(report | dict(detections=[outer],proposals=1),self.size))
+        report["comparison"]["extra"] = [outer]
+        self.assertIsNone(interior_additions(report,self.size))
+
+    def test_possible_merge_cannot_earn_individual_credit(self):
+        from tile_audit import individual_hits
+        from detector_audit import match
+        a,b = [0,0,80,100],[60,0,100,100]
+        merged = dict(box=[0,0,100,100])
+        self.assertEqual(len(match([a,b],[merged])),1)
+        self.assertEqual(individual_hits([a,b],[merged]),set())
+        self.assertEqual(individual_hits([a],[merged]),{0})

@@ -11,8 +11,9 @@ import sqlite3
 
 from detector_audit import match
 from recognition import digest
-from regions import iou
-from scene_audit import scores, clear_predictions
+from regions import iou, suppress
+from scene_audit import scores, clear_predictions, discrepancies
+from view_evidence import verified_views, Candidate, export
 from tracking import MAX_ANIMALS
 from snapshot_archive import training_scene
 
@@ -109,7 +110,42 @@ def isolated(base, extra):
     return base+kept
 
 
-def audit(db, drafts=None, *, by_day=False):
+def interior_additions(report, size):
+    """Require exact reconstruction of both stored lists before using source tiles."""
+    if verified_views(report,size) is None:
+        return None
+    comparison = report.get("comparison") or {}
+    if (comparison.get("threshold") != .30 or comparison.get("truncated") is not False
+            or report.get("proposals") != len(report["detections"])):
+        return None
+    candidates = [Candidate(tuple(p["box"]),p["score"],i)
+                  for i,view in enumerate(report["views"]) for p in view["predictions"]]
+    kept = suppress(candidates)
+    weak = [p for p in kept if p.score < .40]
+    if export(weak) != comparison.get("extra"):
+        return None
+    base = report["detections"]
+    selected = isolated(base,comparison["extra"])[len(base):]
+    frame = (0,0,*size)
+    output = list(base)
+    for candidate,item in zip(weak,comparison["extra"],strict=True):
+        if item not in selected:
+            continue
+        tile = report["views"][candidate.origin]["region"]
+        if all(edge==outer or abs(value-edge)>2
+               for value,edge,outer in zip(candidate.box,tile,frame,strict=True)):
+            output.append(item)
+    return output
+
+
+def individual_hits(targets,boxes):
+    """Annotation-based diagnostic only. Exclude possible merges before rematching."""
+    clear = clear_predictions(boxes)
+    merges = discrepancies(targets,clear)["merges"]
+    return set(match(targets,[p for p in clear if p["box"] not in merges]))
+
+
+def audit(db, drafts=None, *, by_day=False, verify_extras=False):
     if drafts is None:
         records = (json.loads(raw) for raw, in db.execute("""
             SELECT record FROM scene_reviews JOIN
@@ -119,6 +155,7 @@ def audit(db, drafts=None, *, by_day=False):
     else:
         records = drafts
     groups = {}
+    rejected = 0
     seen = set()
     for record in records:
         key = record["source"]
@@ -138,6 +175,11 @@ def audit(db, drafts=None, *, by_day=False):
                 comparison.get("threshold")!=.30 or comparison.get("truncated") is not False or
                 not isinstance(report.get("detections"),list) or len(report["detections"])!=report["proposals"]):
             continue
+        if verify_extras:
+            interior = interior_additions(report,record["frame_size"])
+            if interior is None:
+                rejected += 1
+                continue
         group = (report["detector"],report["backend"],report["channel"])
         if by_day:
             local = datetime.fromisoformat(record["received"]).astimezone(ZoneInfo("America/Denver"))
@@ -149,14 +191,22 @@ def audit(db, drafts=None, *, by_day=False):
         counts["empty"] += int(not targets)
         counts["assisted"] += int(bool(record.get("assisted")))
         candidate = expand(base,extra,record["frame_size"])
-        versions.append(digest([record,base,extra]))
+        versions.append(digest([record,report] if verify_extras else [record,base,extra]))
         counts["frames"] += 1
         counts["targets"] += len(targets)
         counts["replacements"] += sum(x is not y for x,y in zip(base,candidate))
         before = set(match(targets,base))
         clear_before = set(match(targets,clear_predictions(base)))
-        for label,boxes in (("original",base),("expanded",candidate),("all",base+extra),
-                            ("isolated",additions),("fallback",base or additions)):
+        singles = individual_hits(targets,base)
+        variants = dict(original=base,expanded=candidate,all=base+extra,
+                        isolated=additions,fallback=base or additions)
+        if verify_extras:
+            variants["interior"] = interior
+        for label,boxes in variants.items():
+            individual = individual_hits(targets,boxes)
+            counts[label+"_individual"] += len(individual)
+            counts[label+"_individual_gained"] += len(individual-singles)
+            counts[label+"_individual_lost"] += len(singles-individual)
             clear = set(match(targets,clear_predictions(boxes)))
             counts[label+"_boxes"] += len(boxes)
             counts[label+"_clear_gained"] += len(clear-clear_before)
@@ -168,9 +218,17 @@ def audit(db, drafts=None, *, by_day=False):
             for metric,value in scores(targets,boxes).items():
                 if metric in ("unmatched","possible_merges","disjoint_predictions","clear_hits","empty_detections"):
                     counts[label+"_"+metric] += value
-    return dict(scope="operator" if drafts is None else "provisional",runs=[
-        dict(detector=k[0],backend=k[1],channel=k[2],version=digest(sorted(v)),**({"day":k[3]} if by_day else {}),**c)
-        for k,(c,v) in groups.items()])
+    runs = []
+    for key,(counts,versions) in groups.items():
+        row = dict(detector=key[0],backend=key[1],channel=key[2],
+                   version=digest(sorted(versions)),**counts)
+        if by_day:
+            row["day"] = key[3]
+        runs.append(row)
+    result = dict(scope="operator" if drafts is None else "provisional",runs=runs)
+    if verify_extras:
+        result["excluded_view_replays"] = rejected
+    return result
 
 
 if __name__=="__main__":
@@ -178,10 +236,18 @@ if __name__=="__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--provisional",type=Path)
     mode.add_argument("--nested",action="store_true")
+    parser.add_argument("--verify-extras",action="store_true",help="Require paired view reconstruction and test interior proposals")
     parser.add_argument("--by-day",action="store_true")
     parser.add_argument("--config",type=Path,default=Path("config.json"))
     args = parser.parse_args()
     path = Path(json.loads(args.config.read_text())["database"]).resolve()
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
         db.execute("BEGIN")
-        print(json.dumps(nested_audit(db) if args.nested else audit(db,json.loads(args.provisional.read_text()) if args.provisional else None,by_day=args.by_day),indent=2))
+        if args.nested:
+            if args.by_day or args.verify_extras:
+                parser.error("View reconstruction and daily grouping require a scene audit")
+            result = nested_audit(db)
+        else:
+            drafts = json.loads(args.provisional.read_text()) if args.provisional else None
+            result = audit(db,drafts,by_day=args.by_day,verify_extras=args.verify_extras)
+        print(json.dumps(result,indent=2))
