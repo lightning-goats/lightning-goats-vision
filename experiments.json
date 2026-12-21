@@ -9041,5 +9041,17 @@
     "result": "Excluding 500 of 2304 sites from color alone or both feature families withheld the ridge call. Texture exclusion alone still gave Nova. No tested variant recovered Cosmo. Six tests passed. OBS sampled 30 fps without losses.",
     "decision": "Keep manual outlines diagnostic only. The hidden face limits the available identity evidence.",
     "next": "Test how often bright background removal loses correct names across training days, particularly white markings and striped sunlight. Preserve the current model."
+  },
+  {
+    "id": "m3-bright-edges-20261221",
+    "timestamp": "2026-12-21T17:05:19+00:00",
+    "revision": "3ba9a89",
+    "title": "Cross-day bright-edge filter",
+    "status": "Rejected",
+    "recipe": "Exclude up to twelve contiguous bright pixels per side per row from query color histograms only. Reproduce the original cross-day fits.",
+    "input": "279 reviewed training crops. 233 affected.",
+    "result": "Ridge dropped from 115 correct and 19 wrong to 114 correct and 18 wrong. Five correct Nova calls lost. Agreement lost four correct calls on net with unchanged error count. Two CPU heat suspensions. OBS sampled 30 fps without losses.",
+    "decision": "Keep original features. The doorway fix was too costly across other views.",
+    "next": "Seek training views that separate Cosmo and Nova by visible face and ear markings. Keep bright-edge removal off."
   }
 ]
