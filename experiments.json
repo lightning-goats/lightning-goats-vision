@@ -6199,7 +6199,7 @@
     "id": "m3-agreement-75a5602e",
     "title": "Do three supporting crops prevent wrong names?",
     "timestamp": "2026-12-18T19:21:58Z",
-    "revision": "80b68c3",
+    "revision": "d4b792e",
     "status": "Training comparison · six remaining wrong calls inspected",
     "recipe": "Run guarded coat_probe.py and compare the two Training days reports on 75a5602e at margin 0.02.",
     "input": "The scheduled attempt stopped on changed reviews. The refreshed export included 157 usable named crops, one Unknown and six negatives across four training dates.",
@@ -6210,7 +6210,7 @@
   {
     "id": "m3-shape-75a5602e",
     "title": "Would a 3:1 crop limit reject the slatted object?",
-    "revision": "4777601",
+    "revision": "fe090a4",
     "timestamp": "2026-12-18T19:24:16Z",
     "status": "Retrospective training check · no deployment",
     "recipe": "Run crop_shape.py on the 75a5602e export and its paired training reports. Keep the reference gallery fixed. Abstain when the longer side exceeds three times the shorter side.",
@@ -6223,7 +6223,7 @@
     "id": "m3-visibility-75a5602e",
     "title": "Does suppressing crowded crops improve naming?",
     "timestamp": "2026-12-18T19:31:54Z",
-    "revision": "f36eb42",
+    "revision": "32ba8e6",
     "status": "Retrospective training replay · two wrong names remain",
     "recipe": "Run guarded visibility_audit.py after coat_probe.py on 75a5602e. Compare shape, edge, tracker overlap, 10% query coverage and partial tags. See M3.md.",
     "input": "164 queries on four training dates. Same gallery and result checksums as the training comparison. 39 crops had a conditions field.",
@@ -6235,7 +6235,7 @@
     "id": "m3-marking-75a5602e",
     "title": "Can repeated poses explain the two remaining Cosmo errors?",
     "timestamp": "2026-12-18T19:35:03Z",
-    "revision": "32b5581",
+    "revision": "e5a9712",
     "status": "Training replay · support from multiple dates worth testing",
     "recipe": "Run guarded marking_probe.py on version 75a5602e after the visibility replay. Test three time-separated supports, two supporting dates or pale details on Nova.",
     "input": "164 training queries. Baseline 32 correct names, two wrong. Both mistakes shared one nearest reference.",
@@ -6246,7 +6246,7 @@
   {
     "id": "m3-validate-75a5602e",
     "timestamp": "2026-12-18T19:42:39Z",
-    "revision": "7848bdc",
+    "revision": "b8ec2f0",
     "title": "Does a second supporting day improve validation precision?",
     "status": "Independent-day comparison · below release targets",
     "recipe": "Run guarded coat_validation.py on 75a5602e. Use the two validation reports in Compare recognition runs. See M3.md for frozen rules.",
@@ -6258,7 +6258,7 @@
   {
     "id": "m3-training-views-75a5602e",
     "timestamp": "2026-12-18T19:45:14Z",
-    "revision": "e1499f7",
+    "revision": "ebc448c",
     "title": "Do training views cover the two validation errors?",
     "status": "Training evidence incomplete · three new proposals",
     "recipe": "Run view_slices.py on 75a5602e. Follow M3.md for the narrow proposal search on retained training receipts.",
@@ -6270,7 +6270,7 @@
   {
     "id": "m3-timer-guard-20261218",
     "timestamp": "2026-12-18T19:52:31Z",
-    "revision": "65ff1bc",
+    "revision": "79cea7a",
     "title": "Can a guarded fit start between camera jobs?",
     "status": "Admission verified · 260 tests passed",
     "recipe": "Check fit_guard.timer_gap before and after a scheduled import. Run diagnostic(True) and a second checkpoint under the M3.md service limits.",
@@ -6282,7 +6282,7 @@
   {
     "id": "m1-61min-20261218",
     "timestamp": "2026-12-18T19:55:02Z",
-    "revision": "65ff1bc",
+    "revision": "79cea7a",
     "title": "61 minutes of OBS streaming with two guarded fits and scheduled CUDA imports",
     "status": "Verified · frequent CPU throttling",
     "recipe": "Run verify_observation.py on obs-window-20261218T185400Z.jsonl. Check service journal and compare the observation API. See M1.md for digest and paired totals.",
@@ -6294,7 +6294,7 @@
   {
     "id": "m2-edge-20261218",
     "timestamp": "2026-12-18T19:57:03Z",
-    "revision": "500304a",
+    "revision": "6098060",
     "title": "Does a wider pen crop recover edge detections?",
     "status": "One gain and two losses at 0.40",
     "recipe": "Run proposal_probe.py --bands then --wide-pen at cd8ae1a. Replay with edge_compare.py as documented in M2.md.",
@@ -6306,7 +6306,7 @@
   {
     "id": "m3-dexter-rowan-75a5602e",
     "timestamp": "2026-12-18T19:59:06Z",
-    "revision": "124521c",
+    "revision": "4c160dd",
     "title": "Which views show Dexter and Rowan’s distinguishing features?",
     "status": "Review guide updated · automatic cues inconclusive",
     "recipe": "Run pair_traits.py --guarded on 75a5602e under the M3 service limits. Inspect both crops from each matched frame.",
@@ -6318,7 +6318,7 @@
   {
     "id": "m3-localized-traits-75a5602e",
     "timestamp": "2026-12-18T20:02:50Z",
-    "revision": "fc22709",
+    "revision": "7500d71",
     "title": "Can we isolate the torso and white foot?",
     "status": "Training diagnostic · no promotion",
     "recipe": "Run localized_traits.py under the M3.md guarded service on 75a5602e. See private localized-traits.json.",
@@ -6330,7 +6330,7 @@
   {
     "id": "m3-coat-scale-75a5602e",
     "timestamp": "2026-12-18T20:04:04Z",
-    "revision": "e91cee6",
+    "revision": "7363e01",
     "title": "Does coat texture survive size controls?",
     "status": "Training diagnostic · no promotion",
     "recipe": "Run coat_scale.py under the M3.md guarded service on 75a5602e. See private coat-scale.json.",
@@ -6342,7 +6342,7 @@
   {
     "id": "m3-coat-mask-75a5602e",
     "timestamp": "2026-12-18T20:05:21Z",
-    "revision": "a6bbc39",
+    "revision": "c8f6454",
     "title": "Can a neutral coat mask replace manual patches?",
     "status": "Training diagnostic · no promotion",
     "recipe": "Run coat_mask.py under the M3.md guarded service on 75a5602e. See private coat-mask.json.",
@@ -6354,7 +6354,7 @@
   {
     "id": "m3-fence-probe-75a5602e",
     "timestamp": "2026-12-18T20:06:30Z",
-    "revision": "82e8ec3",
+    "revision": "2856d3b",
     "title": "Can we reject obscured coat views automatically?",
     "status": "Training diagnostic · no promotion",
     "recipe": "Run fence_probe.py under the M3.md guarded service on 75a5602e. See private fence-probe.json.",
@@ -6366,7 +6366,7 @@
   {
     "id": "m4-arrival-guard",
     "timestamp": "2026-12-18T20:11:20Z",
-    "revision": "9dd8bbe",
+    "revision": "d8459cf",
     "title": "What happens when two goats arrive together?",
     "status": "Synthetic replay · one unresolved entry case",
     "recipe": "Run merge_replay.py --timeline, display_audit.py and view_evidence.py --suppression. See M4.md.",
@@ -7521,7 +7521,7 @@
   {
     "id": "m4-private-crossing-20261218",
     "timestamp": "2026-12-18T20:15:29Z",
-    "revision": "6ad0176",
+    "revision": "b578024",
     "title": "Private CUDA tracking during a foreground crossing",
     "status": "Measured · high thermal pressure",
     "recipe": "Use the M1.md 30-second private trial at 1 Hz with --track --training-geometry. Replay with trial_summary.py and shadow_replay.py at fa75fcb.",
@@ -7533,7 +7533,7 @@
   {
     "id": "m4-foreground-scale-20261218",
     "timestamp": "2026-12-18T20:17:44Z",
-    "revision": "b71c031",
+    "revision": "e040fa4",
     "title": "Would a change in box area catch the crossing at frame 858?",
     "status": "Offline diagnostic · 285 tests passed",
     "recipe": "Run shadow_replay.py --foreground and scale_replay.py as documented in M4.md. Compare two archived platform variants.",
@@ -7545,7 +7545,7 @@
   {
     "id": "m2-tile-warning-20261218",
     "timestamp": "2026-12-18T20:20:42Z",
-    "revision": "dbe50e6",
+    "revision": "80b3981",
     "title": "Whole-tile warnings in private review",
     "status": "Advisory only · Firefox checked",
     "recipe": "Run python3 whole_tile.py against the frozen training archive. Check all four edges within two pixels.",
@@ -7557,7 +7557,7 @@
   {
     "id": "m2-shadow-scores-20261218",
     "timestamp": "2026-12-18T20:22:10Z",
-    "revision": "3ea75a8",
+    "revision": "74213de",
     "title": "Where did the two foreground detections disappear?",
     "status": "Training diagnostic · CUDA verified",
     "recipe": "Run raw_proposals.run for each receipt as in M2.md. Compare eligible boxes at IoU ≥ 0.50 across five views.",
@@ -7569,7 +7569,7 @@
   {
     "id": "m2-shadow-views-20261218",
     "timestamp": "2026-12-18T20:24:58Z",
-    "revision": "0e1923d",
+    "revision": "666c416",
     "title": "Can a closer view recover shadowed partial goats?",
     "status": "Private CUDA replay · 289 tests passed",
     "recipe": "Run foreground_probe.py with guarded limits in M2.md. Map lower 960 × 576 crops and reflections to source coordinates.",
@@ -7581,7 +7581,7 @@
   {
     "id": "m2-retained-scene-support-20261218",
     "timestamp": "2026-12-18T20:29:50Z",
-    "revision": "bf57034",
+    "revision": "ea8c163",
     "title": "Which retained scenes can support detector fitting?",
     "status": "Fitting deferred · 290 tests passed",
     "recipe": "Open Private detector validation. Compare GET /api/detector-support with the frozen roles and omission queue.",
@@ -7593,7 +7593,7 @@
   {
     "id": "m2-hourly-validation-20261218",
     "timestamp": "2026-12-18T20:32:22Z",
-    "revision": "ff2703b",
+    "revision": "00116e0",
     "title": "Spread five validation reviews across the recording day",
     "status": "LAN verified · 291 tests passed",
     "recipe": "Compare first five results from /api/stills?mode=validation and /api/stills?mode=hourly. Count clock hours and receipt span.",
@@ -7605,7 +7605,7 @@
   {
     "id": "m4-scale-controls-20261218",
     "timestamp": "2026-12-18T20:35:33Z",
-    "revision": "c357ed4",
+    "revision": "0065e75",
     "title": "Can size changes distinguish an approaching goat from a merge?",
     "status": "Offline comparison · 295 tests passed",
     "recipe": "Run scale_controls.py and replay the December crossing and two platform variants as in M4.md with area, aspect and perspective checks.",
@@ -7617,7 +7617,7 @@
   {
     "id": "m4-competing-views-20261218",
     "timestamp": "2026-12-18T20:38:18Z",
-    "revision": "574f1b0",
+    "revision": "bfb6532",
     "title": "Can a second view reveal a composite missed by overlap?",
     "status": "Private replay · 298 tests passed",
     "recipe": "Run competing_views.py and view_evidence.py --suppression. Require two distinct boxes in one alternate view. Score with separately reviewed crop names.",
@@ -7629,7 +7629,7 @@
   {
     "id": "m3-frozen-backbone-20261218",
     "timestamp": "2026-12-18T20:41:39Z",
-    "revision": "c4e4df8",
+    "revision": "16136d0",
     "title": "Can frozen animal detector features distinguish individuals?",
     "status": "Private cross-day training replay · CUDA verified",
     "recipe": "Run backbone_probe.py using the M3.md service limits and pinned MegaDetector. Average stages 4, 6 and 8. Exclude the query day and require a 0.02 lead.",
@@ -7641,7 +7641,7 @@
   {
     "id": "m3-frozen-fusion-20261218",
     "timestamp": "2026-12-18T20:43:09Z",
-    "revision": "195d400",
+    "revision": "2b114fc",
     "title": "Do coat measurements complement the frozen detector?",
     "status": "Private training diagnostic · 302 tests passed",
     "recipe": "Run backbone_probe.py --fuse under the capped service in M3.md. Compare equal feature weights with strict agreement at margin 0.02 and three supporting receipts.",
@@ -7653,7 +7653,7 @@
   {
     "id": "m3-border-scenery-20261218",
     "timestamp": "2026-12-18T20:47:00Z",
-    "revision": "c855115",
+    "revision": "b48fe55",
     "title": "How much do crop corners affect a name?",
     "status": "Private cross-day diagnostic",
     "recipe": "Run border_probe.py --guarded with the screened export as in M3.md. Replace four corners or the same area at the center with patches from outside the saved crop. Keep references fixed.",
@@ -7665,7 +7665,7 @@
   {
     "id": "m3-corner-exclusion-20261218",
     "timestamp": "2026-12-18T20:48:13Z",
-    "revision": "e07cbb2",
+    "revision": "8a3d334",
     "title": "Does removing corners from both sides help recognition?",
     "status": "Private training diagnostic · 306 tests passed",
     "recipe": "Run border_probe.py --trim --guarded on the same screened export, then border_review.py. See M3.md for resource limits and linked decisions.",
@@ -7677,7 +7677,7 @@
   {
     "id": "m3-reference-groups-20261218",
     "timestamp": "2026-12-18T20:52:35Z",
-    "revision": "fdc9546",
+    "revision": "8aa7ceb",
     "title": "Do repeated views count as independent support?",
     "status": "Private training audit · 309 tests passed",
     "recipe": "Run reference_groups.py --guarded on the screened training export with the M3.md CPU limits. Group same-goat observations with gaps up to 30 minutes and at least 0.75 IoU to both first and prior boxes.",
@@ -7689,7 +7689,7 @@
   {
     "id": "m3-group-validation-interrupted-20261218",
     "timestamp": "2026-12-18T20:53:37Z",
-    "revision": "8cc993c",
+    "revision": "47412c2",
     "title": "Interrupted group validation attempt",
     "status": "Failed · no results published",
     "recipe": "Guarded coat_validation.py --grouped with systemd-run --pipe, 10% CPU quota, 256 MiB memory and a 90 s deadline.",
@@ -7701,7 +7701,7 @@
   {
     "id": "m3-validate-groups-20261218",
     "timestamp": "2026-12-18T20:56:15Z",
-    "revision": "005e3ba",
+    "revision": "87364df",
     "title": "Grouping repeated references did not improve validation",
     "status": "Completed retry · private validation only",
     "recipe": "After the scheduled camera import, run coat_validation.py --guarded --grouped under the M3.md resource limits with durable logging. Check both reports against the prior cohort.",
@@ -7713,7 +7713,7 @@
   {
     "id": "m2-shadow-contrast-20261218",
     "timestamp": "2026-12-18T20:59:02Z",
-    "revision": "cfdb393",
+    "revision": "6790b1e",
     "title": "A brighter lower view recovered one shadowed goat",
     "status": "Exploratory · training drafts",
     "recipe": "Run foreground_probe.py local/foreground-shadow-dec18.json --tone with the guarded CUDA limits in M2.md. Compare at 0.40 confidence and 0.50 IoU.",
@@ -7725,7 +7725,7 @@
   {
     "id": "m2-tone-audit-20261218",
     "timestamp": "2026-12-18T21:02:40Z",
-    "revision": "7c5e3af",
+    "revision": "ce46ab7",
     "title": "Brightening added no matches on six reviewed scenes",
     "status": "Completed · private training replay",
     "recipe": "Run tone_audit.py under the guarded CUDA limits in M2.md. Preserve saved boxes and compare supplemental plain and square-root views separately at 0.40.",
@@ -7737,7 +7737,7 @@
   {
     "id": "m2-zoom-omission-20261218",
     "timestamp": "2026-12-18T21:07:02Z",
-    "revision": "9ed000d",
+    "revision": "d1b29ec",
     "title": "Saved drafts now show missing-goat warnings immediately",
     "status": "Verified · disposable Firefox and LAN readback",
     "recipe": "Run the still tests and browser_drafts.py on an isolated database. Save a zoomed correction, reload, then save a draft that excludes a named crop.",
@@ -7749,7 +7749,7 @@
   {
     "id": "m2-head-budget-20261218",
     "timestamp": "2026-12-18T21:08:23Z",
-    "revision": "63c5954",
+    "revision": "5ddefe9",
     "title": "Detector optimizer completed a guarded synthetic rehearsal during OBS",
     "status": "Synthetic features · numeric stage only",
     "recipe": "Run head_budget.py as described in M2.md. NumPy 2.5.5 with single-thread BLAS and OpenMP. Fixed seed 1729. CPU quota 10%, 256 MiB.",
@@ -7761,7 +7761,7 @@
   {
     "id": "m2-head-sample-20261218",
     "timestamp": "2026-12-18T21:09:29Z",
-    "revision": "6a68bbb",
+    "revision": "8ed49de",
     "title": "Two detector scales supplied positive examples",
     "status": "Private CUDA sampling only · no model fit",
     "recipe": "Run head_sample_probe.py with the guarded CUDA replay limits and graph-tools in M2.md. Use the same selection as the shadow comparison.",
@@ -7773,7 +7773,7 @@
   {
     "id": "m2-staged-synthetic-20261218",
     "timestamp": "2026-12-18T21:12:42Z",
-    "revision": "2d142f3",
+    "revision": "079b33e",
     "title": "CUDA ran a rebuilt detector after guarded optimization",
     "status": "Synthetic systems test only",
     "recipe": "Use staged_rehearsal.py under the two service limits in M2.md. Three synthetic training inputs, one synthetic reload, seed 1729.",
@@ -7785,7 +7785,7 @@
   {
     "id": "m2-staged-timer-20261218",
     "timestamp": "2026-12-18T21:14:43Z",
-    "revision": "2d142f3",
+    "revision": "079b33e",
     "title": "Second-stage timer check prevented a late fit",
     "status": "Interrupted before optimization",
     "recipe": "Repeat staged_rehearsal.py during obs_experiment.py recording, every five seconds. Inspect journal and compare first six intervals.",
@@ -7797,7 +7797,7 @@
   {
     "id": "m2-staged-paired-20261218",
     "timestamp": "2026-12-18T21:18:35Z",
-    "revision": "fc5487e",
+    "revision": "7a836bf",
     "title": "Synthetic fit reproduced the model with zero observed OBS losses",
     "status": "Completed · matched synthetic rehearsal only",
     "recipe": "Run staged_rehearsal.py after reserving 175 s. Pair obs_experiment.py samples 0–9 and 10–19, extending through 22 for the whole trial. See M2.md.",
@@ -7809,7 +7809,7 @@
   {
     "id": "m3-expanded-gallery-20261218",
     "timestamp": "2026-12-18T21:24:13Z",
-    "revision": "9d5b940",
+    "revision": "f43848b",
     "title": "21 new reviews removed the Dexter → Rowan claim",
     "status": "Private validation replay · one day",
     "recipe": "After the stale-manifest stop, verify a fresh backup and non-final similarity audit. Run guarded coat_probe.py and coat_validation.py with no threshold changes.",
@@ -7821,7 +7821,7 @@
   {
     "id": "m3-ridge-20261218",
     "timestamp": "2026-12-18T21:24:58Z",
-    "revision": "eefe5fa",
+    "revision": "59ff923",
     "title": "Coat classifier improved coverage but mistook tires for Nova",
     "status": "Rejected · private validation replay",
     "recipe": "Run coat_ridge.py --guarded on f905d63d then repeat with --validation. Fixed kernel ridge settings in M3.md. Compare three-receipt retrieval and joint agreement. Omit each identity in turn.",
@@ -7833,7 +7833,7 @@
   {
     "id": "m3-assistant-visual-20261218",
     "timestamp": "2026-12-18T21:30:05Z",
-    "revision": "22dee91",
+    "revision": "6e6b348",
     "title": "Assistant identified 13 of 19 recent training crops correctly",
     "status": "Training exercise · individual labels hidden",
     "recipe": "Use prior named references and 19 new December 18 training queries, ordered by salted crop digest as in M3.md. Save the guesses before checking individual labels.",
@@ -7845,7 +7845,7 @@
   {
     "id": "m3-proposal-identity-20261218",
     "timestamp": "2026-12-18T21:34:46Z",
-    "revision": "65d8c8b",
+    "revision": "c0e47c1",
     "title": "Duplicate boxes prevented two correct Newton identifications",
     "status": "Private validation · before temporal confirmation",
     "recipe": "Refresh the non-final export, run coat_probe.py and proposal_identity.py with the M3 guards. Keep all saved detector boxes, including duplicates. Count each target at most once.",
@@ -7857,7 +7857,7 @@
   {
     "id": "m2-nested-20261218",
     "timestamp": "2026-12-18T21:36:20Z",
-    "revision": "5f03a39",
+    "revision": "8e04736",
     "title": "One isolated tile-edge pair in 100 training receipts",
     "status": "Read-only training check",
     "recipe": "Run python3 tile_audit.py --nested. Require the existing clipping rule, one stronger enclosing box and no third overlapping box.",
@@ -7869,7 +7869,7 @@
   {
     "id": "m3-ear-cues-20261218",
     "timestamp": "2026-12-18T21:39:24Z",
-    "revision": "f73cca6",
+    "revision": "379c6d7",
     "title": "Visual review distinguished Cosmo more often than Rowan",
     "status": "Two-goat training exercise only",
     "recipe": "Follow the individual-label-hidden ordering in M3.md. Compare against the saved three-receipt coat retrieval confusion matrix.",
@@ -7881,7 +7881,7 @@
   {
     "id": "m3-head-regions-20261218",
     "timestamp": "2026-12-18T21:43:21Z",
-    "revision": "f674a35",
+    "revision": "bbc73c4",
     "title": "Head and body features improved first choices, especially for Cosmo",
     "status": "Training only · manual head regions",
     "recipe": "Use head_region_probe.py under the M3 guard. Exclude all same-day references. Compare whole crops, manually located heads and equal-weight combination.",
@@ -7893,7 +7893,7 @@
   {
     "id": "m3-head-location-20261218",
     "timestamp": "2026-12-18T21:47:03Z",
-    "revision": "e522782",
+    "revision": "4214f86",
     "title": "Automatic head location still confuses rumps and shadows",
     "status": "Training days only · private comparison",
     "recipe": "Run head_location.py under the guarded M3 unit. Exclude each query day from all fitting. Rank candidate windows and score overlap at 0.5. Repeat with three hard negatives per training image.",
@@ -7905,7 +7905,7 @@
   {
     "id": "m3-head-pair-20261218",
     "timestamp": "2026-12-18T21:49:51Z",
-    "revision": "59676ec",
+    "revision": "be0b485",
     "title": "Head direction was more reliable than exact location",
     "status": "Training images only",
     "recipe": "Run head_pair.py with the guarded M3 unit. Compare local and opposite-half penalties against a second detector fit only on other recording days.",
@@ -7917,7 +7917,7 @@
   {
     "id": "m3-head-side-20261218",
     "timestamp": "2026-12-18T21:54:12Z",
-    "revision": "dac5de5",
+    "revision": "4abc0f4",
     "title": "Using the predicted head half increased wrong names",
     "status": "Private cross-day training comparison",
     "recipe": "Run head_pair.py then head_side.py under M3 guards. Use all 83 queries and only manually oriented references from other days. Reject reports with missing recording days.",
@@ -7929,7 +7929,7 @@
   {
     "id": "m2-provisional-six-20261218",
     "timestamp": "2026-12-18T21:58:28Z",
-    "revision": "365c8d4",
+    "revision": "c42980c",
     "title": "Six challenging training scenes gained three matches at the lower cutoff",
     "status": "Provisional scenes only",
     "recipe": "Run scene_audit.py --provisional local/drafts-six-20261218.json on archived CUDA reports.",
@@ -7941,7 +7941,7 @@
   {
     "id": "m3-frozen-replay-20261220",
     "timestamp": "2026-12-20T15:20:02Z",
-    "revision": "28a3735",
+    "revision": "b5a6daf",
     "title": "Two more Nova identifications on the same 33 validation observations",
     "status": "Private guarded replay · no model promoted",
     "recipe": "Screen the non-final export, run coat_probe.py, then use proposal_identity.py in separate guarded preparation and cached scoring units. Freeze membership while new training reviews arrive.",
@@ -7953,7 +7953,7 @@
   {
     "id": "m3-completed-queue-20261220",
     "timestamp": "2026-12-20T15:28:55Z",
-    "revision": "7dccaba",
+    "revision": "33b3fbb",
     "title": "Forty additional reviews left validation coverage unchanged",
     "status": "Private recognition · 13 correct, 20 withheld",
     "recipe": "Use the non-final export, coat_probe.py --save-gallery and proposal_identity.py --cached-gallery in separate guarded units.",
@@ -7966,7 +7966,7 @@
     "id": "m3-daily-20261220",
     "title": "Daily coat comparisons recovered Rowan once and made three false Nova claims",
     "timestamp": "2026-12-20T15:41:27Z",
-    "revision": "7dd3559",
+    "revision": "6808618",
     "status": "Private comparison · no promotion",
     "recipe": "Run coat_ridge.py --guarded --cached-gallery with --stage base, each goat separately, then --stage summarize. Run --validation separately. See M3.md.",
     "input": "a49abf5c. 271 training observations after repeat filtering. 34 retained December 17 validation crops. Holdout excluded.",
@@ -7977,7 +7977,7 @@
   {
     "id": "m3-nova-patches-20261220",
     "timestamp": "2026-12-20T15:45:26Z",
-    "revision": "4684161",
+    "revision": "cc49567",
     "title": "White patches kept every false Nova call",
     "status": "Training only · rejected",
     "recipe": "Run daily_markings.py <export> --guarded at 3c1c52a. Same script as marking_probe.py at 4684161. See M3.md.",
@@ -7989,7 +7989,7 @@
   {
     "id": "m3-nova-head-support-20261220",
     "timestamp": "2026-12-20T15:46:51Z",
-    "revision": "36a77f6",
+    "revision": "6543c58",
     "title": "Existing head annotations miss all six false Nova calls",
     "status": "Training annotation audit",
     "recipe": "Join cd1145c7 head-boxes to a49abf5c filtered training gallery by crop ID. Count box, null and missing for daily Nova calls.",
@@ -8001,7 +8001,7 @@
   {
     "id": "m3-nova-head-marks-20261220",
     "timestamp": "2026-12-20T15:48:26Z",
-    "revision": "6792e7a",
+    "revision": "a555ad1",
     "title": "Head markings retained 22 Nova calls and one Cosmo mistake",
     "status": "Exploratory training results · manual head locations",
     "recipe": "daily_markings.py <export> --guarded --prior-boxes <earlier>/head-boxes.json. See M3.md.",
@@ -8013,7 +8013,7 @@
   {
     "id": "m3-head-auto-20261220",
     "timestamp": "2026-12-20T15:52:36Z",
-    "revision": "ef91524",
+    "revision": "41708ad",
     "title": "Aligned head locations improved training coverage",
     "status": "Exploratory training replay",
     "recipe": "daily_markings.py <export> --guarded --prior-boxes <earlier>/head-boxes.json --automatic at e53a3a7, then add --aligned at ef91524.",
@@ -8025,7 +8025,7 @@
   {
     "id": "m3-head-validation-20261220",
     "timestamp": "2026-12-20T15:54:06Z",
-    "revision": "7df108c",
+    "revision": "cfbd0d0",
     "title": "Automatic head check lost four Nova calls and retained both Newton errors",
     "status": "Rejected · validation replay",
     "recipe": "daily_markings.py <export> --guarded --prior-boxes <earlier>/head-boxes.json --automatic --aligned --validation",
@@ -8037,7 +8037,7 @@
   {
     "id": "m3-recurring-20261220",
     "timestamp": "2026-12-20T16:00:17Z",
-    "revision": "a39f9ad",
+    "revision": "f5011ad",
     "title": "Similar training views affected correct names and which goats were confused",
     "status": "Training sensitivity test · no promotion",
     "recipe": "recurring_views.py <export> STAGE --guarded. Scan then reproduce baseline, thin same-label references or exclude matches to the query day.",
@@ -8049,7 +8049,7 @@
   {
     "id": "m3-recurring-val-20261220",
     "timestamp": "2026-12-20T16:02:09Z",
-    "revision": "5e66802",
+    "revision": "354897d",
     "title": "All seven correct Nova calls came from one repeated view",
     "status": "Validation audit · 7/27 view groups covered",
     "recipe": "Run recurring_validation.py with scan then score. Run view_coverage.py to publish the linked examples. See M3.md.",
@@ -8061,7 +8061,7 @@
   {
     "id": "m2-priority-batch-20261220",
     "timestamp": "2026-12-20T16:09:38Z",
-    "revision": "667c381",
+    "revision": "830c633",
     "title": "Rare grid cells did not consistently yield more varied training views",
     "status": "Historical training queue replay",
     "recipe": "Run priority_replay.py <export> --guarded with the recurring training scan. Mask each current date, count novel views only after ranking.",
@@ -8073,7 +8073,7 @@
   {
     "id": "m2-priority-refresh-20261220",
     "timestamp": "2026-12-20T16:16:29Z",
-    "revision": "3bb7a26",
+    "revision": "0161c12",
     "title": "After each review, refreshing reached 80 different stills in 80 choices",
     "status": "Priority queue updated · historical replay",
     "recipe": "At c24323c use priority_replay.py <export> --guarded --refresh-day with each December training day. Exact hour boundary retained as fresh at 3bb7a26.",
@@ -8085,7 +8085,7 @@
   {
     "id": "m2-rear-omission-20261220",
     "timestamp": "2026-12-20T16:23:59Z",
-    "revision": "fe7ff5a",
+    "revision": "de01f1b",
     "title": "The rear mesh and upper targets remained undetected at all tested cutoffs",
     "status": "Provisional training replay · no detector change",
     "recipe": "Run detector_sweep.py on the flagged training receipt with default tiling and --rear. Test rear_probe.pack separately at 0.05. See M2.md.",
@@ -8097,7 +8097,7 @@
   {
     "id": "m4-arrival-20261220",
     "timestamp": "2026-12-20T16:28:12Z",
-    "revision": "d27fa82",
+    "revision": "9d4f959",
     "title": "An incoming goat can inherit a name without a duplicate claim",
     "status": "Private tracking comparison · no deployment",
     "recipe": "Run arrival_replay.py and arrival_audit.py. See M4.md for paired timelines.",
@@ -8109,7 +8109,7 @@
   {
     "id": "m4-confirmation-20261220",
     "timestamp": "2026-12-20T16:34:00Z",
-    "revision": "7ef534b",
+    "revision": "f83339b",
     "title": "Competing arrivals and lost tracks",
     "status": "Synthetic only",
     "recipe": "python3 arrival_confirmation.py",
@@ -8121,7 +8121,7 @@
   {
     "id": "m4-replacement-20261220",
     "timestamp": "2026-12-20T16:37:30Z",
-    "revision": "bb30c28",
+    "revision": "981daad",
     "title": "Spatial warnings after a lost track",
     "status": "Experimental",
     "recipe": "python3 replacement_replay.py and python3 arrival_audit.py",
@@ -8133,7 +8133,7 @@
   {
     "id": "m4-handoff-20261220",
     "timestamp": "2026-12-20T16:44:08Z",
-    "revision": "666640c / ac63b78",
+    "revision": "eec5649 / aa38d49",
     "title": "Which goat inherits a track?",
     "status": "Synthetic geometry with training images",
     "recipe": "handoff_replay.py and arrival_appearance.py on a49abf5c",
@@ -8145,7 +8145,7 @@
   {
     "id": "m4-appearance-absence-20261220",
     "timestamp": "2026-12-20T16:48:25Z",
-    "revision": "ceef576 / 3b19fb2 / 969bdda",
+    "revision": "6892b82 / 5146849 / 4a64644",
     "title": "Does appearance know when a goat is missing?",
     "status": "Private training replay",
     "recipe": "arrival_quality.py and arrival_absence.py with guarded training limits",
@@ -8157,7 +8157,7 @@
   {
     "id": "m4-missing-identity-20261220",
     "timestamp": "2026-12-20T16:53:57Z",
-    "revision": "4293c7d / 0b51362 / 07c4e0d",
+    "revision": "a7fb797 / 71a478f / 880b477",
     "title": "Which name survives a missed detection?",
     "status": "Private training and validation replays",
     "recipe": "arrival_identity.py, missing_validation.py and missing_examples.py under fit limits",
@@ -8169,7 +8169,7 @@
   {
     "id": "m3-learned-rejection-20261220",
     "timestamp": "2026-12-20T16:58:25Z",
-    "revision": "a84ab39 / 3277995 / c913955",
+    "revision": "7950e69 / a78e46a / 24e130b",
     "title": "Can we learn to withhold wrong names?",
     "status": "Training and validation only",
     "recipe": "identity_rejection.py then missing_validation.py --reject under fit limits",
@@ -8181,7 +8181,7 @@
   {
     "id": "m3-training-views-20261220",
     "timestamp": "2026-12-20T17:03:03Z",
-    "revision": "c2f5aa5 / 8579c65",
+    "revision": "e908c6b / 166a259",
     "title": "Which views of Cosmo and Rowan are missing?",
     "status": "Training photo audit",
     "recipe": "training_views.py with a49abf5c and provisional view-tags",
@@ -8193,7 +8193,7 @@
   {
     "id": "m3-ear-color-20261220",
     "timestamp": "2026-12-20T17:09:30Z",
-    "revision": "455e778 / dcd543b",
+    "revision": "928ba38 / e8f63b8",
     "title": "Do face and ear colors transfer across days?",
     "status": "Training images only",
     "recipe": "ear_color.py manual, locate and automatic with a49abf5c under fit limits",
@@ -8205,7 +8205,7 @@
   {
     "id": "m3-kernel-head-20261220",
     "timestamp": "2026-12-20T17:15:21Z",
-    "revision": "fd706d3 / 52530af",
+    "revision": "785923a / f42e0b5",
     "title": "Head localization by size and pose",
     "status": "Private training comparison",
     "recipe": "head_kernel.py followed by ear_color.py kernel under guarded limits",
@@ -8217,7 +8217,7 @@
   {
     "id": "m2-draft-crops-20261220",
     "timestamp": "2026-12-20T17:22:16Z",
-    "revision": "bfe01c9",
+    "revision": "987dd0d",
     "title": "Identity review from inspected training scenes",
     "status": "Pending independent review",
     "recipe": "Guarded draft_crops.py dry run then apply. Verify context, priority queue and export.",
@@ -8229,7 +8229,7 @@
   {
     "id": "m3-head-visibility-20261220",
     "timestamp": "2026-12-20T17:25:40Z",
-    "revision": "575fdcd",
+    "revision": "ad1d225",
     "title": "What happens when the head is unclear?",
     "status": "Private training diagnostic",
     "recipe": "ear_color.py visibility with margin above 0.02, compared with locator threshold 0.80. All 427 tests passed on rerun.",
@@ -8241,7 +8241,7 @@
   {
     "id": "m3-ear-support-20261220",
     "timestamp": "2026-12-20T17:28:49Z",
-    "revision": "df9da08",
+    "revision": "0d268f6",
     "title": "Can a second day confirm Rowan?",
     "status": "Rejected for live use",
     "recipe": "ear_support.py after the visibility comparison. Guarded run took 36.2 s. All 429 tests passed.",
@@ -8253,7 +8253,7 @@
   {
     "id": "m3-balanced-gallery-20261220",
     "timestamp": "2026-12-20T17:34:35Z",
-    "revision": "47b7672",
+    "revision": "c322bcb",
     "title": "Equal head reference counts by goat",
     "status": "Private comparison rejected",
     "recipe": "ear_support.py --balance 0 and 1 then ear_balance.py. Batches ran in 42.3 and 40.2 s. Camera guard delayed batch 1. All 433 tests passed.",
@@ -8265,7 +8265,7 @@
   {
     "id": "m3-pose-coverage-20261220",
     "timestamp": "2026-12-20T17:37:25Z",
-    "revision": "1485bf0",
+    "revision": "7c161e5",
     "title": "Where do head references fall short?",
     "status": "Private training audit",
     "recipe": "head_views.py with the original automatic predictions and 51 additional provisional tags. All 434 tests passed.",
@@ -8277,7 +8277,7 @@
   {
     "id": "m3-pose-gate-20261220",
     "timestamp": "2026-12-20T17:41:46Z",
-    "revision": "9295aa9 / ebef6f7",
+    "revision": "bdfac12 / ca42b0c",
     "title": "Visibility estimates on five training dates",
     "status": "Private comparison rejected",
     "recipe": "pose_gate.py then pose_review.py on a49abf5c. Fit took 29.3 seconds. Archive display verified the unchanged source subset after additions.",
@@ -8289,7 +8289,7 @@
   {
     "id": "m3-reviewed-gallery-20261220",
     "timestamp": "2026-12-20T17:49:13Z",
-    "revision": "ebef6f7",
+    "revision": "ca42b0c",
     "title": "Gallery after eight assisted reviews",
     "status": "Validation unchanged",
     "recipe": "Guarded non-final extraction, coat_probe.py --save-gallery and proposal_identity.py --cached-gallery. All 439 tests passed.",
@@ -8301,7 +8301,7 @@
   {
     "id": "m4-turn-review-20261220",
     "timestamp": "2026-12-20T17:53:13Z",
-    "revision": "f9723e1 / f798e0a",
+    "revision": "b9c6006 / 79ba30b",
     "title": "Fresh confirmation after turns",
     "status": "Private replay with scripted names",
     "recipe": "turn_replay.py with a training platform trace. All 443 tests passed. Dell Firefox verified three timeline selections.",
@@ -8313,7 +8313,7 @@
   {
     "id": "m4-platform-real-20261220",
     "timestamp": "2026-12-20T17:57:44Z",
-    "revision": "130b987 / 0c7254b",
+    "revision": "806e73f / ae0e11b",
     "title": "Measured recognition through a missed detection",
     "status": "Offline training encounter",
     "recipe": "platform_identity.py with CUDA hardware decode and platform_review.py. Software decode exceeded the guard deadline. Hardware replay took 48.9 s.",
@@ -8325,7 +8325,7 @@
   {
     "id": "m4-clip-storage-20261220",
     "timestamp": "2026-12-20T18:04:45Z",
-    "revision": "b169249 / c91da03",
+    "revision": "fae5bcf / 06a7ef7",
     "title": "Six-second training clips and storage limits",
     "status": "Offline checks passed. Live capture pending.",
     "recipe": "Run the suite with the private PyAV reader. Test compressed video copying, OBS counter changes, date checks and expiry.",
@@ -8337,7 +8337,7 @@
   {
     "id": "m4-review-clips-20261220",
     "timestamp": "2026-12-20T18:10:42Z",
-    "revision": "99f7768",
+    "revision": "69972b7",
     "title": "Frame-by-frame training review",
     "status": "Live private dashboard, offline footage",
     "recipe": "prepare_clip.py under guarded limits, browser_clips.py on temporary data and LAN read-only check.",
@@ -8349,7 +8349,7 @@
   {
     "id": "m4-clip-metrics-20261220",
     "timestamp": "2026-12-20T18:14:40Z",
-    "revision": "b675495",
+    "revision": "7ffd42e",
     "title": "Connect clip reviews to tracking scores",
     "status": "Synthetic scoring verified",
     "recipe": "clip_metrics.py on the frozen Newton trace. Test a separate 12-frame synthetic review with browser_clips.py.",
@@ -8361,7 +8361,7 @@
   {
     "id": "m4-sequence-identity-20261220",
     "timestamp": "2026-12-20T18:18:23Z",
-    "revision": "a0b40c9",
+    "revision": "d896823",
     "title": "Reproduce recorded names without review annotations",
     "status": "measured",
     "recipe": "Guarded sequence_identity.py with frozen export, training MKV and motion report at d09834b. Run test_sequence_identity.py at a0b40c9.",
@@ -8373,7 +8373,7 @@
   {
     "id": "m3-assisted-trial-20261220",
     "timestamp": "2026-12-20T18:22:55Z",
-    "revision": "5c43bcc",
+    "revision": "ad58096",
     "title": "Visual suggestions versus full verified training",
     "status": "measured",
     "recipe": "Run guarded assisted_trial.py on export 3ddcb5d6 with the two saved vote checksums. See M3.md for deterministic ordering and the first run at 184b8b6.",
@@ -8385,7 +8385,7 @@
   {
     "id": "m2-masked-review-20261220",
     "timestamp": "2026-12-20T18:29:19Z",
-    "revision": "34694ac",
+    "revision": "b1b2f04",
     "title": "Hidden choices for prospective training review",
     "status": "measured",
     "recipe": "Run unittest discovery and browser_masked.py with a temporary Firefox profile. Inspect masked_review in the LAN dataset response after dashboard restart.",
@@ -8397,7 +8397,7 @@
   {
     "id": "m4-visible-coverage-20261220",
     "timestamp": "2026-12-20T18:33:59Z",
-    "revision": "80166d4",
+    "revision": "e0c4bdf",
     "title": "Platform coverage including obscured rear goats",
     "status": "measured",
     "recipe": "Run clip_sensitivity.py against the private provisional platform annotations. Run browser_clips.py with an isolated synthetic database. See M4.md.",
@@ -8409,7 +8409,7 @@
   {
     "id": "m2-rear-change-20261220",
     "timestamp": "2026-12-20T18:38:27Z",
-    "revision": "d0a763f",
+    "revision": "112b51b",
     "title": "Rear mesh proposals from brightness changes across days",
     "status": "measured",
     "recipe": "Guarded rear_change.py at 8235830 for the reviewed training day, then rear_filter.py on the saved report. See M2.md.",
@@ -8421,7 +8421,7 @@
   {
     "id": "m2-prior-rear-20261220",
     "timestamp": "2026-12-20T18:44:00Z",
-    "revision": "ab3012c",
+    "revision": "ed54276",
     "title": "Rear proposals with earlier reference dates only",
     "status": "measured",
     "recipe": "Run guarded prior_rear.py with the two private annotation files and their frozen digests. See M2.md for sampling, baseline and inspection rules.",
@@ -8433,7 +8433,7 @@
   {
     "id": "m5-websocket-20261220",
     "timestamp": "2026-12-20T18:49:24Z",
-    "revision": "cf4d34b",
+    "revision": "02b589d",
     "title": "Read-only overlay WebSocket, restart and expiry",
     "status": "measured",
     "recipe": "System Python unittest discovery for test_overlay*.py, browser_zones.py with and without --websocket, and obs_geometry.py. Read-only survey and isolated Firefox only.",
@@ -8445,7 +8445,7 @@
   {
     "id": "m5-sequence-socket-20261220",
     "timestamp": "2026-12-20T18:54:13Z",
-    "revision": "c4f4d00",
+    "revision": "401f1a6",
     "title": "Recorded decisions through the WebSocket preview",
     "status": "measured",
     "recipe": "Run browser_sequence.py with the registered private sequence report at 238ef13 and twice at c4f4d00. See M5.md.",
@@ -8457,7 +8457,7 @@
   {
     "id": "m5-motion-gaps-20261220",
     "timestamp": "2026-12-20T19:02:14Z",
-    "revision": "d817454",
+    "revision": "e3a37c0",
     "title": "Crossing drift between 5 Hz observations",
     "status": "simulated",
     "recipe": "Run browser_zones.py --gaps and --fast-gaps separately in isolated Firefox. See M5.md for the proximity and motion limits.",
@@ -8469,7 +8469,7 @@
   {
     "id": "m5-independent-expiry-20261220",
     "timestamp": "2026-12-20T19:07:05Z",
-    "revision": "8c58b7e",
+    "revision": "a675918",
     "title": "Mixed-speed overlay deadlines and camera cuts",
     "status": "simulated",
     "recipe": "Run browser_zones.py --mixed-gaps and --websocket separately. See M5.md for the first stopped run and the comparative checks.",
@@ -8481,7 +8481,7 @@
   {
     "id": "m5-program-guard-20261220",
     "timestamp": "2026-12-20T19:11:40.578Z",
-    "revision": "58f8650",
+    "revision": "308e228",
     "title": "OBS program guard and isolated scene cuts",
     "status": "Measured",
     "recipe": "Read the unchanged program over an authenticated event subscription for 2.5 s. Repeat SocketTest.test_scene_cut eight times with fake OBS and a temporary loopback server.",
@@ -8493,7 +8493,7 @@
   {
     "id": "m5-firefox-program-cut-20261220",
     "timestamp": "2026-12-20T19:16:08.368Z",
-    "revision": "7de399b",
+    "revision": "de712dd",
     "title": "Scene notification through first marker-only Firefox draw",
     "status": "Measured",
     "recipe": "python3 browser_zones.py --cuts with headless Firefox, 40% CPU quota and 950 MiB limit. Check tag pixels before and scan the full canvas after each cut.",
@@ -8505,7 +8505,7 @@
   {
     "id": "m4-feed-continuity-20261220",
     "timestamp": "2026-12-20T19:20:00.712Z",
-    "revision": "5d1c980",
+    "revision": "62b3e73",
     "title": "Private tracking resets on picture changes with advancing timestamps",
     "status": "Measured",
     "recipe": "Run continuity_replay.py in a bounded offline scope at simulated 5 Hz. Inject faults from frame 6 and assert constant detections and votes. Replay anonymous tracks.",
@@ -8517,7 +8517,7 @@
   {
     "id": "m4-changing-clock-freeze-20261220",
     "timestamp": "2026-12-20T19:26:37.755Z",
-    "revision": "d354458",
+    "revision": "946bd48",
     "title": "Freeze detection under changing clocks, JPEG noise and delayed delivery",
     "status": "Measured",
     "recipe": "Run freeze_replay.py and browser_zones.py --freeze. Compare against the original visual check, then vary packet expiry, latency and lost clears.",
@@ -8529,7 +8529,7 @@
   {
     "id": "m5-feed-mailbox-20261220",
     "timestamp": "2026-12-20T19:33:15.738Z",
-    "revision": "cfab1f6",
+    "revision": "626d5c2",
     "title": "Reject delayed identities across camera interruptions and wake overlay clients",
     "status": "Measured",
     "recipe": "python3 browser_zones.py --feed in an isolated 40% CPU scope. Compare periodic reads and notification at three offsets. Inject delayed work and recover with a new epoch.",
@@ -8541,7 +8541,7 @@
   {
     "id": "m5-recorded-interruption-20261220",
     "timestamp": "2026-12-20T19:37:42.804Z",
-    "revision": "6fa2d44",
+    "revision": "827a095",
     "title": "Recorded Newton predictions through a three-sample freeze",
     "status": "Measured",
     "recipe": "browser_zones.py --interrupted-report with the private registered sequence. Repeat index 6 at 7–9. Rebuild identity evidence from index 10 and reject old epochs.",
@@ -8553,7 +8553,7 @@
   {
     "id": "m3-balanced-coat-20261220",
     "timestamp": "2026-12-20T19:43:34.189Z",
-    "revision": "1c5864a",
+    "revision": "ccdac0d",
     "title": "Do equal weights improve recognition of Rowan and Dexter?",
     "status": "Measured",
     "recipe": "Run balanced_coat.py on the screened training export and repeat with --omit Rowan under the fit guard. Use balance_comparison.py at c399824 for six archived comparisons.",
@@ -8565,7 +8565,7 @@
   {
     "id": "m3-wire-audit-20261220",
     "timestamp": "2026-12-20T19:50:32.325Z",
-    "revision": "389fe8a",
+    "revision": "3c15eba",
     "title": "Wire fencing in extra Dexter claims",
     "status": "Measured",
     "recipe": "wire_audit.py stages 0, 1 and score on both frozen balance trials. Publish six pairs with wire_cases.py. Inspect paired images on the Dell dashboard.",
@@ -8577,7 +8577,7 @@
   {
     "id": "m3-brightness-training-20261220",
     "timestamp": "2026-12-20T19:58:11.932Z",
-    "revision": "89a04f4",
+    "revision": "f710d52",
     "title": "Do shaded Rowan and Dexter decisions survive brightness changes?",
     "status": "Measured",
     "recipe": "exposure_replay.py on the original unweighted five-goat training folds, batches 0 through 2. exposure_review.py at ee1ee24 with archived pose tags. Query gains 0.85, 1 and 1.15.",
@@ -8589,7 +8589,7 @@
   {
     "id": "m3-dexter-validation-20261220",
     "timestamp": "2026-12-20T20:02:22.042Z",
-    "revision": "4577fc7",
+    "revision": "cae6f96",
     "title": "Brighter agreement on Dexter claims with Rowan absent and on validation",
     "status": "Measured",
     "recipe": "dexter_check.py for both original balanced-coat reports. Fixed 1.15 query gain. dexter_review.py at c5cc325 for original crop inspection.",
@@ -8601,7 +8601,7 @@
   {
     "id": "m3-snapshot-influence-20261220",
     "timestamp": "2026-12-20T20:07:44.921Z",
-    "revision": "493f8b4",
+    "revision": "9b73221",
     "title": "Does a name depend on one training snapshot?",
     "status": "Diagnostic only",
     "recipe": "Delete each source snapshot at fixed kernel scale. Compare winner stability with continued acceptance at the existing thresholds.",
@@ -8613,7 +8613,7 @@
   {
     "id": "m3-day-curve-20261220",
     "timestamp": "2026-12-20T20:12:28.277Z",
-    "revision": "4387e9d",
+    "revision": "72fd4f7",
     "title": "How much does another training day help?",
     "status": "Training diagnostic",
     "recipe": "Fit 28 ridge models across every subset of other complete training dates. Exclude related sessions and groups.",
@@ -8625,7 +8625,7 @@
   {
     "id": "m3-review-yield-20261220",
     "timestamp": "2026-12-20T20:18:21.679Z",
-    "revision": "8b16ffc",
+    "revision": "e18b175",
     "title": "Does review order improve later recognition?",
     "status": "Historical training replay",
     "recipe": "Two chronological tests comparing balanced, uncertain and diverse review samples at 10 and 20 photos per date with prior and full-day fits.",
@@ -8637,7 +8637,7 @@
   {
     "id": "m2-tile-risk-20261220",
     "timestamp": "2026-12-20T20:22:33.863Z",
-    "revision": "2c7721b",
+    "revision": "29f074c",
     "title": "Could removing whole-tile boxes hide a goat?",
     "status": "Offline replay",
     "recipe": "Remove secondary proposals within two pixels of every tile edge and replay suppression. Enumerate all 324 eligible boxes for an independent geometry check.",
@@ -8649,7 +8649,7 @@
   {
     "id": "m3-stripe-fit-20261220",
     "timestamp": "2026-12-20T20:29:48.449Z",
-    "revision": "9ae637f",
+    "revision": "4093c30",
     "title": "Do simulated fence shadows improve identification?",
     "status": "Rejected after training replay",
     "recipe": "Cross-day ridge with paired illumination kernels and uniform gain control, unchanged queries and thresholds.",
@@ -8661,7 +8661,7 @@
   {
     "id": "m3-absent-scene-20261220",
     "timestamp": "2026-12-20T20:33:38.500Z",
-    "revision": "5a29ae3",
+    "revision": "0907b83",
     "title": "When does a missing goat’s name transfer?",
     "status": "Training replay",
     "recipe": "Compare fully linked operator scenes and one-at-a-time simulated losses on training groups. Recompute obstruction and name conflicts for four methods with two conflict settings.",
@@ -8673,7 +8673,7 @@
   {
     "id": "m4-loss-timing-20261220",
     "timestamp": "2026-12-20T20:39:37.550Z",
-    "revision": "0320249",
+    "revision": "cddd2e4",
     "title": "Can the tracker prevent a missing name from transferring?",
     "status": "Scripted training replay",
     "recipe": "Run loss_timing.py for agreement and ridge. Warm up three ticks, remove one known crop for eight ticks and restore for four at nominal 5 Hz.",
@@ -8685,7 +8685,7 @@
   {
     "id": "m4-prolonged-loss-20261220",
     "timestamp": "2026-12-20T20:40:41.819Z",
-    "revision": "c7551a0",
+    "revision": "eb36db4",
     "title": "What happens when the detection stays missing?",
     "status": "Scripted stress test",
     "recipe": "Extend the four baseline agreement failures from eight to 25 missing updates at nominal 5 Hz with unchanged model votes.",
@@ -8697,7 +8697,7 @@
   {
     "id": "m3-paired-coat-20261220",
     "timestamp": "2026-12-20T20:44:16.799Z",
-    "revision": "f604d1d",
+    "revision": "378178c",
     "title": "Can paired training distinguish Cosmo from Nova?",
     "status": "Rejected after training replay",
     "recipe": "Train ridge on differences between simultaneous examples with a whole training date and related groups excluded. Independently screen each Nova proposal.",
@@ -8709,7 +8709,7 @@
   {
     "id": "m3-paired-head-20261220",
     "timestamp": "2026-12-20T20:49:48.519Z",
-    "revision": "28f1399",
+    "revision": "c4f5636",
     "title": "Can better head placement correct Cosmo and Nova errors?",
     "status": "Training diagnostic",
     "recipe": "Use aligned gradient localization and paired color differences on 17 same-frame pairs. Compare whole crops and marked or predicted heads on other dates.",
@@ -8721,7 +8721,7 @@
   {
     "id": "m3-facial-pattern-20261220",
     "timestamp": "2026-12-20T20:57:28.331Z",
-    "revision": "b941d7c",
+    "revision": "bde36b4",
     "title": "Does the placement of facial markings matter?",
     "status": "Private diagnostic",
     "recipe": "Train on 17 paired views across dates. Compare pooled two-sided contrast with a symmetric grid. Apply frozen rules to ten validation Nova calls after overlap and duplicate checks.",
@@ -8733,7 +8733,7 @@
   {
     "id": "m3-head-rank-20261220",
     "timestamp": "2026-12-20T21:03:11.529Z",
-    "revision": "f4a7f83",
+    "revision": "872e424",
     "title": "Does correcting head window size improve identity?",
     "status": "Training diagnostic",
     "recipe": "Compare original and pre-mining locators with equal photo weights and within-photo ranking. Freeze marking model hashes and all manual query scores.",
@@ -8745,7 +8745,7 @@
   {
     "id": "m3-head-transfer-20261220",
     "timestamp": "2026-12-20T21:09:03.758Z",
-    "revision": "1bd3946",
+    "revision": "80330af",
     "title": "Head location on three goats absent from training",
     "status": "Training diagnostic",
     "recipe": "Reproduce the four date-specific fits and exclude related queries. Require head IoU of at least 0.50.",
@@ -8757,7 +8757,7 @@
   {
     "id": "m3-herd-heads-20261220",
     "timestamp": "2026-12-20T21:12:31.486Z",
-    "revision": "b95d02d",
+    "revision": "629df79",
     "title": "Paired head placement after adding three goats",
     "status": "Training diagnostic",
     "recipe": "Exclude each query date, session and related group. Compare the two-goat and five-goat fits on identical views.",
@@ -8769,7 +8769,7 @@
   {
     "id": "m3-vertical-coat-20261220",
     "timestamp": "2026-12-20T21:20:30.481Z",
-    "revision": "96fdaf4",
+    "revision": "91f5916",
     "title": "Whole-body cues on difficult views and unfamiliar goats",
     "status": "Training diagnostic",
     "recipe": "Compare middle, lower and both vertical transition histograms. Exclude the query date and related views. Omit each identity separately for the unknown test.",
@@ -8781,7 +8781,7 @@
   {
     "id": "m3-middle-support-20261220",
     "timestamp": "2026-12-20T21:24:52.718Z",
-    "revision": "3388e15",
+    "revision": "c935657",
     "title": "Why the two methods disagree on Rowan",
     "status": "Training diagnostic",
     "recipe": "Remove reference sessions in turn, then compare each candidate against all rival names using simultaneous pairs on other dates.",
@@ -8793,7 +8793,7 @@
   {
     "id": "m3-lighting-projection-20261220",
     "timestamp": "2026-12-20T21:32:41.583Z",
-    "revision": "7597a34",
+    "revision": "765f3d6",
     "title": "Shared lighting and unfamiliar goat rejection",
     "status": "Training diagnostic",
     "recipe": "Measure lighting matches by reference goat and day. Remove three lighting directions learned from training groups only.",
@@ -8805,7 +8805,7 @@
   {
     "id": "m3-detector-names-20261220",
     "timestamp": "2026-12-20T21:40:33.681Z",
-    "revision": "8a4b516",
+    "revision": "b7c2b17",
     "title": "Actual detector boxes and a separate manual challenge",
     "status": "Training and reused validation",
     "recipe": "Replay complete CUDA proposal groups, apply first-frame holds, then raise score limits. Compare three frozen coat variants on the previously reviewed validation date.",
@@ -8817,7 +8817,7 @@
   {
     "id": "m4-border-motion-20261220",
     "timestamp": "2026-12-20T21:46:16.120Z",
-    "revision": "d7036de",
+    "revision": "0a3414f",
     "title": "Can clipping explain persistent Cosmo → Nova calls?",
     "status": "Private replay and scripted motion",
     "recipe": "Replay registered motion separately from repeated detector boxes. Preserve conflicts and switch delays while requiring three clear votes after clipping.",
@@ -8829,7 +8829,7 @@
   {
     "id": "m4-clip-events-20261220",
     "timestamp": "2026-12-20T21:53:52.353Z",
-    "revision": "333849d",
+    "revision": "a5ee36a",
     "title": "Review movement without relying on delayed detector reports",
     "status": "Training recording and archive",
     "recipe": "Check sustained edge changes during preparation, then scan anonymous tracks after replay. Compare receipt and processing times for archived detector events.",
@@ -8841,7 +8841,7 @@
   {
     "id": "m4-clip-preflight-20261220",
     "timestamp": "2026-12-20T22:00:39.533Z",
-    "revision": "90c6eaa / 93d0c53",
+    "revision": "26a13b9 / 5f7b650",
     "title": "Recording capacity and synthetic review",
     "status": "partial",
     "recipe": "Run clip_preflight.py and guarded clip_rehearsal.py with the optional reader. Run focused clip tests.",
@@ -8853,7 +8853,7 @@
   {
     "id": "m3-prospective-fit-20261220",
     "timestamp": "2026-12-20T22:06:44.931Z",
-    "revision": "30cb5a2",
+    "revision": "dba04b3",
     "title": "First private fit with pending visual suggestions",
     "status": "measured",
     "recipe": "Run prospective_trial.py on screened 3ddcb5d6 with single-threaded numerical libraries in guarded scope. Local report 9b52b2d663e3ba21.",
@@ -8865,7 +8865,7 @@
   {
     "id": "m3-color-contrast-20261220",
     "timestamp": "2026-12-20T22:12:25.549Z",
-    "revision": "73c71ca / 6b58b4e / 6aec36a",
+    "revision": "f8882d8 / 372397a / eb8830f",
     "title": "Why two similar Rowan views received different names",
     "status": "Measured",
     "recipe": "Run feature_contrast.py on the private prospective report and balanced_coat.py --drop-color on the screened export under the fit guard.",
@@ -8877,7 +8877,7 @@
   {
     "id": "m6-private-identity-worker-20261220",
     "timestamp": "2026-12-20T22:18:58.017Z",
-    "revision": "5c7a403 / 7503e15",
+    "revision": "f8a30bc / ea21426",
     "title": "Private worker replay with wall and recorded timestamps",
     "status": "Measured simulation",
     "recipe": "Run private_replay.py on the registered platform training sequence with --rule ridge and repeat with --recorded.",
@@ -8889,7 +8889,7 @@
   {
     "id": "m4-synthetic-cuda-review-20261220",
     "timestamp": "2026-12-20T22:22:46.658Z",
-    "revision": "61e826f",
+    "revision": "4cd627d",
     "title": "Hardware review of a synthetic recording",
     "status": "Measured simulation",
     "recipe": "Run clip_rehearsal.py --cuda with optional PyAV, guarded generation and separate guarded review in a 150-second timer gap.",
@@ -8901,7 +8901,7 @@
   {
     "id": "m6-worker-timing-20261220",
     "timestamp": "2026-12-20T22:25:30.323Z",
-    "revision": "6c340b0 / 97461fa",
+    "revision": "df32980 / 9a30cc6",
     "title": "Timing losses and agreement on the private worker",
     "status": "Measured simulation",
     "recipe": "Run private_replay.py with --rule ridge, then add --preload. Compare against --recorded --preload with the default agreement rule.",
@@ -8913,7 +8913,7 @@
   {
     "id": "m6-worker-freeze-20261220",
     "timestamp": "2026-12-20T22:35:54.797Z",
-    "revision": "bbbfb71 / 7b79232 / 03f8815 / 5233c04 / af27b2b",
+    "revision": "6ad4a61 / 3a1e4e8 / 53aa9a4 / 4397c15 / 32f5825",
     "title": "Can motion elsewhere hide a frozen name?",
     "status": "Measured simulation",
     "recipe": "Run worker_recovery.py with the registered training sequence and ridge. Compare basic, strict, movement, luminance and jitter settings. Repeat jitter with agreement.",
@@ -8925,7 +8925,7 @@
   {
     "id": "m6-stationary-cost-20261220",
     "timestamp": "2026-12-20T22:46:17.676Z",
-    "revision": "942d26f / e3c1379 / ccad44a",
+    "revision": "4775ed8 / d05bd68 / d0ae5f4",
     "title": "How often does the freeze check hide a valid name?",
     "status": "Measured simulation",
     "recipe": "Use motion_controls.py on the screened training gallery and paired_motion.py separately for each target with December 16 excluded from fitting.",
@@ -8937,7 +8937,7 @@
   {
     "id": "m4-single-training-window-20261220",
     "timestamp": "2026-12-20T22:51:10.783Z",
-    "revision": "db46f8a",
+    "revision": "efe8a00",
     "title": "One guarded training encounter scheduled for December 21",
     "status": "Scheduled",
     "recipe": "Arm the dated clip request and enable its user timer. Check an out-of-window invocation, request marker and next elapse.",
@@ -8949,7 +8949,7 @@
   {
     "id": "m4-request-status-20261220",
     "timestamp": "2026-12-20T22:55:19.475Z",
-    "revision": "7bce018",
+    "revision": "740efd1",
     "title": "Training request status and review access",
     "status": "Simulation passed",
     "recipe": "Run focused clip tests and browser_request.py against the dated request on the private dashboard.",
@@ -8961,7 +8961,7 @@
   {
     "id": "m4-motion-visibility-20261220",
     "timestamp": "2026-12-20T22:57:40.152Z",
-    "revision": "0d1d8d7",
+    "revision": "7c890d3",
     "title": "Motion and visibility in clip review",
     "status": "Synthetic checks passed",
     "recipe": "Score per-goat conditions against frozen training predictions. Verify review controls with browser_clips.py.",
@@ -8973,7 +8973,7 @@
   {
     "id": "m4-paired-platform-20261220",
     "timestamp": "2026-12-20T23:02:22.601Z",
-    "revision": "6e0c958",
+    "revision": "1cc9cc6",
     "title": "Does the repeat check hide a standing goat?",
     "status": "Provisional training replay",
     "recipe": "Run clip_pair.py with agreement and ridge against the same source and notes. Compare simulated names per detection with the previous-box check off and on.",
@@ -8985,7 +8985,7 @@
   {
     "id": "m4-playback-20261221",
     "timestamp": "2026-12-21T16:41:31+00:00",
-    "revision": "4130028",
+    "revision": "b7404d9",
     "title": "Private tagged footage and recovered recording",
     "status": "Dell Firefox passed",
     "recipe": "Run browser_watch.py against the LAN dashboard and seek through the archived platform clip.",
@@ -8997,7 +8997,7 @@
   {
     "id": "m4-dec21-playback",
     "timestamp": "2026-12-21T16:47:33+00:00",
-    "revision": "517dead",
+    "revision": "22ff286",
     "title": "December 21 training footage · two short tracks",
     "status": "Private replay",
     "recipe": "Full-frame CUDA detection at 5 Hz with a 0.40 cutoff. Replay ridge votes against 279 historical references. Require three consecutive votes.",
@@ -9009,7 +9009,7 @@
   {
     "id": "m4-dec21-left",
     "timestamp": "2026-12-21T16:55:36+00:00",
-    "revision": "b7d6462",
+    "revision": "f3fad79",
     "title": "Left-edge crop · two experimental name tags",
     "status": "Private replay",
     "recipe": "Merge .40 full-view and 640-square left detections, keeping full boxes first. Check five provisional outlines at .50 IoU.",
@@ -9021,7 +9021,7 @@
   {
     "id": "m3-masked-followup-20261221",
     "timestamp": "2026-12-21T16:59:19+00:00",
-    "revision": "d068619",
+    "revision": "7d53ff9",
     "title": "Masked suggestions after independent review",
     "status": "Training replay",
     "recipe": "Verify first review dates and frozen model digests. Score original, assisted and fully reviewed fits on six later training images.",
@@ -9033,7 +9033,7 @@
   {
     "id": "m3-doorway-20261221",
     "timestamp": "2026-12-21T17:01:51+00:00",
-    "revision": "327ca87",
+    "revision": "390a745",
     "title": "Cosmo at the doorway · background sensitivity",
     "status": "Single training error",
     "recipe": "Manually mark bright side margins in the feature grid. Recompute color and texture histograms separately and together. Preserve the model checksum.",
@@ -9045,7 +9045,7 @@
   {
     "id": "m3-bright-edges-20261221",
     "timestamp": "2026-12-21T17:05:19+00:00",
-    "revision": "3ba9a89",
+    "revision": "fd5524f",
     "title": "Cross-day bright-edge filter",
     "status": "Rejected",
     "recipe": "Exclude up to twelve contiguous bright pixels per side per row from query color histograms only. Reproduce the original cross-day fits.",
@@ -9057,7 +9057,7 @@
   {
     "id": "m2-dec21-missed-crops",
     "timestamp": "2026-12-21T17:09:53+00:00",
-    "revision": "3d93c97",
+    "revision": "9faa5c5",
     "title": "Training views missed at the doorway and platform",
     "status": "Awaiting review",
     "recipe": "Inspect retained channel 13 training stills with zero proposals. Screen each selected box for overlap and near duplicates before queueing without hints.",
@@ -9069,7 +9069,7 @@
   {
     "id": "m2-draft-screen-20261221",
     "timestamp": "2026-12-21T17:13:29+00:00",
-    "revision": "d891ce6",
+    "revision": "09c89d7",
     "title": "Incremental duplicate screening",
     "status": "Measured",
     "recipe": "Compare two passes and replay every seventeenth signature against both indexes under the OBS guard at 10% CPU quota.",
@@ -9081,7 +9081,7 @@
   {
     "id": "m2-dec21-morning-scenes",
     "timestamp": "2026-12-21T17:16:31+00:00",
-    "revision": "f4e92ef",
+    "revision": "ac9581d",
     "title": "Morning platform and rear pen misses",
     "status": "Provisional",
     "recipe": "Compare stored CUDA views and lower threshold at IoU 0.50, then exclude nine uncertain rear boxes.",
@@ -9093,7 +9093,7 @@
   {
     "id": "m2-isolated-additions-20261221",
     "timestamp": "2026-12-21T17:18:53+00:00",
-    "revision": "305584e",
+    "revision": "1d95518",
     "title": "Lower detector scores on isolated boxes",
     "status": "Provisional",
     "recipe": "Run tile_audit.py by day and pooled with operator and draft inputs separately.",
@@ -9105,7 +9105,7 @@
   {
     "id": "m1-lid-settings-20261221",
     "timestamp": "2026-12-21T17:18:53+00:00",
-    "revision": "305584e",
+    "revision": "1d95518",
     "title": "Dell closed-lid configuration",
     "status": "Provisional",
     "recipe": "Reload logind and check active properties and GNOME power settings.",
@@ -9117,7 +9117,7 @@
   {
     "id": "m2-interior-replay-20261221",
     "timestamp": "2026-12-21T17:23:17+00:00",
-    "revision": "d6813f1",
+    "revision": "c9983dd",
     "title": "Individual matches at the gate and tire",
     "status": "Provisional",
     "recipe": "Replay both thresholds from all five passes. Reject isolated additions clipped at internal tile edges. Exclude possible merges from individual matches.",
@@ -9129,7 +9129,7 @@
   {
     "id": "m2-first-receipts-20261221",
     "timestamp": "2026-12-21T17:24:43+00:00",
-    "revision": "1d0cd65",
+    "revision": "4140d6b",
     "title": "First scored still across five training dates",
     "status": "Provisional",
     "recipe": "Replay the earliest complete paired CUDA receipt per training date with scene drafts.",
@@ -9141,7 +9141,7 @@
   {
     "id": "m2-small-suppression-20261221",
     "timestamp": "2026-12-21T17:25:50+00:00",
-    "revision": "ea0a134",
+    "revision": "1f16ad6",
     "title": "Small goats before cross-view suppression",
     "status": "Provisional",
     "recipe": "Reconstruct saved CUDA proposals down to 0.30. Match all sizes together at IoU 0.50.",
@@ -9153,7 +9153,7 @@
   {
     "id": "m2-rear-control-20261221",
     "timestamp": "2026-12-21T17:27:24+00:00",
-    "revision": "0014b2a",
+    "revision": "f6d9ada",
     "title": "Rear panels with an empty snow control",
     "status": "Provisional",
     "recipe": "One guarded CUDA pass per image with stacked rear panels. Preserve archived matches.",
@@ -9165,7 +9165,7 @@
   {
     "id": "m2-rear-seam-20261221",
     "timestamp": "2026-12-21T17:29:51+00:00",
-    "revision": "84194ec",
+    "revision": "08be805",
     "title": "Two clipped boxes traced to one detected goat",
     "status": "Provisional",
     "recipe": "Project rejected boxes to camera coordinates and compare a continuous 320 square at equal magnification.",
@@ -9177,7 +9177,7 @@
   {
     "id": "m2-detector-readiness-20261221",
     "timestamp": "2026-12-21T17:31:04+00:00",
-    "revision": "f9bce8a",
+    "revision": "74535b2",
     "title": "Detector fit readiness and rear view review priorities",
     "status": "Awaiting review",
     "recipe": "Verify training JPEG hashes. Compare small rear misses with reviewed rectangles at IoU 0.50 across frames.",
@@ -9189,7 +9189,7 @@
   {
     "id": "m2-linked-drafts-20261221",
     "timestamp": "2026-12-21T17:32:44+00:00",
-    "revision": "7548b9c",
+    "revision": "32ef9c0",
     "title": "Ordered training scene review on the LAN",
     "status": "Measured",
     "recipe": "Exercise disposable Firefox and open the private batch read-only on the LAN dashboard.",
@@ -9201,7 +9201,7 @@
   {
     "id": "m3-blind-dec21",
     "timestamp": "2026-12-21T17:34:52+00:00",
-    "revision": "71c8e45",
+    "revision": "9ad0d1d",
     "title": "Blinded model predictions before review",
     "status": "Awaiting review",
     "recipe": "Reproduce screened baseline and save three decision rules privately before review.",
@@ -9213,7 +9213,7 @@
   {
     "id": "m3-blind-score-dec21",
     "timestamp": "2026-12-21T17:36:49+00:00",
-    "revision": "6e53939",
+    "revision": "ac5adbf",
     "title": "Independent first-review scoring",
     "status": "Awaiting review",
     "recipe": "Verify frozen report and image digests. Compare all eligible first reviews and earliest views separately.",
@@ -9225,7 +9225,7 @@
   {
     "id": "m4-named-seek-dec21",
     "timestamp": "2026-12-21T17:38:23+00:00",
-    "revision": "e6ea580",
+    "revision": "8d81873",
     "title": "Pause on named frames in private replay",
     "status": "Measured",
     "recipe": "Run browser_watch.py against the LAN dashboard in Dell Firefox.",
@@ -9237,7 +9237,7 @@
   {
     "id": "m4-watch-crowding-dec21",
     "timestamp": "2026-12-21T17:39:45+00:00",
-    "revision": "f99921a",
+    "revision": "ef9288c",
     "title": "Private replay tag placement",
     "status": "Measured",
     "recipe": "Run browser_watch.py against LAN playback in Firefox at 1280 and 500 pixels.",
@@ -9249,7 +9249,7 @@
   {
     "id": "m4-watch-geometry-dec21",
     "timestamp": "2026-12-21T17:41:34+00:00",
-    "revision": "7606606",
+    "revision": "e884d72",
     "title": "Crowded replay placement on reviewed positions",
     "status": "Measured",
     "recipe": "Run browser_watch.py with --geometry on Dell Firefox. Assign placeholder widths of 100, 120 and 140 pixels.",
@@ -9261,7 +9261,7 @@
   {
     "id": "m4-replay-entry-dec21",
     "timestamp": "2026-12-21T17:43:37+00:00",
-    "revision": "6f524ef",
+    "revision": "38e0494",
     "title": "Replay label movement with nearby arrivals and departures",
     "status": "Measured",
     "recipe": "Remove and add each animal separately in reviewed layouts at three tag widths.",
@@ -9273,7 +9273,7 @@
   {
     "id": "m4-watch-motion-dec21",
     "timestamp": "2026-12-21T17:44:43+00:00",
-    "revision": "1c4e4ab",
+    "revision": "fea75bf",
     "title": "Measured motion of private replay names",
     "status": "Measured",
     "recipe": "Capture canvas commands in Firefox. Compare adjacent samples with the same name against recorded detector positions.",
@@ -9285,7 +9285,7 @@
   {
     "id": "m4-afternoon-dec23",
     "timestamp": "2026-12-21T17:47:12+00:00",
-    "revision": "de66f14",
+    "revision": "724558d",
     "title": "Afternoon training clip admission",
     "status": "Scheduled",
     "recipe": "Compare clear detections by Denver hour. Verify worker, timer and dashboard start time.",
@@ -9293,5 +9293,17 @@
     "result": "At least two clear detections in 9 afternoon and 0 morning samples. Firefox and timer confirmed 13:00. 13 tests passed.",
     "decision": "One guarded attempt on December 23. No additional retries.",
     "next": "Check the guarded December 23 afternoon clip when available. Continue reviewing existing training evidence separately."
+  },
+  {
+    "id": "m2-tile-recheck-dec21",
+    "timestamp": "2026-12-21T17:51:06+00:00",
+    "revision": "bedddb1",
+    "title": "Whole-tile replay on expanded training evidence",
+    "status": "Measured",
+    "recipe": "Run whole_tile.py and tile_risk.py on verified training reports.",
+    "input": "144 frames and 204 retained detections, version f45d58de.",
+    "result": "Six removals, zero replacements. Five confirmed false detections and one pending. Draft matches stayed at 43 of 110. No tile reached 0.5 IoU on 69 assisted operator targets or 300 named training crops.",
+    "decision": "Keep the warning and preserve all detections. Training evidence alone cannot establish safety on new days.",
+    "next": "Review the new whole-tile candidate in context. Check independent validation scenes before enabling any filter."
   }
 ]

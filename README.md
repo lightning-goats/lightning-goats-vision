@@ -153,3 +153,9 @@ Segments with conflicting identities or over 16 members require a split
 first. **Undo segment edit** restores the prior label for every member of
 the current batch. A concurrent edit invalidates the open segment, so the
 dashboard can show the new labels before another attempt.
+
+For historical experiment notes, [published revisions](published-revisions.csv)
+maps original commit IDs to the corresponding public revisions after
+a private dashboard link was replaced with a placeholder. Search the
+first column by prefix. The dashboard experiment catalog uses the
+published revisions for these runs.
