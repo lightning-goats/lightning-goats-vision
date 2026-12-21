@@ -2108,7 +2108,7 @@ async function showExperiment(refresh=false) {
     if (run.absence_panels) showSceneAbsence(run.absence_panels);
     if (run.motion_controls) showMotionControls(run.motion_controls);
     if (run.worker_recovery) showWorkerRecovery(run.worker_recovery);
-    if (run.paired_fit) showPairedFit(run.paired_fit);
+    if (run.paired_fit) showPairedFit(run.paired_fit,run.paired_scope);
     if (run.stripe_panels) showStripes(run.stripe_panels);
     if (run.tile_panels) showTiles(run.tile_panels);
     if (run.review_yield) showReviewYield(run.review_yield);
@@ -2784,14 +2784,15 @@ function showClipEvents(clip) {
   }).catch(()=>{status.textContent="Unable to check recording availability. Reload to retry.";});
 }
 
-function showPairedFit(rows) {
+function showPairedFit(rows,scope) {
+  const training=scope==="training";
   const rules=append("experiment","select","");
   rules.setAttribute("aria-label","Paired recognition rule");
   for (const [key,label] of [["agreement","Agreement"],["daily","Daily support"],["ridge","Kernel ridge"]])
     rules.add(new Option(label,key));
   const metrics=append("experiment","div","");
   const filter=append("experiment","select","");
-  filter.setAttribute("aria-label","Validation outcome");
+  filter.setAttribute("aria-label",training?"Training replay outcome":"Validation outcome");
   for (const text of ["Errors and withheld","Wrong names","Withheld","Changed","All images"])
     filter.add(new Option(text,text));
   const goat=append("experiment","select","");
@@ -2832,7 +2833,7 @@ function showPairedFit(rows) {
       tr.append(th);
       for (const value of values) tr.insertCell().textContent=value;
     }
-    const body=table(metrics,"All validation crops · reviewed only → with suggestions",
+    const body=table(metrics,(training?"Later training crops":"All validation crops")+" · reviewed only → with suggestions",
       ["Goat","Examples","Precision","Coverage"]);
     for (const name of names) {
       const support=rows.filter(r=>r.actual===name).length;

@@ -27,3 +27,19 @@ class Followup(TestCase):
         self.row["split"]="holdout"
         with self.assertRaises(ValueError):
             self.check(first="Dexter")
+
+    def test_panel_checks_current_roles_and_all_three_fits(self):
+        from masked_panel import panel
+        from assisted_trial import score
+        q=[self.row]
+        def result(name):
+            calls={k:[name] for k in ("agreement","daily","ridge")}
+            return dict(calls=calls,scores={k:score(q,v) for k,v in calls.items()})
+        data=dict(scope="training",queries=q,day=self.row["day"],reviews=[],
+                  results={arm:result("Nova") for arm in ("base","assisted","reviewed")})
+        self.assertEqual(panel(data,dict(samples=q))[0]["actual"],"Nova")
+        with self.assertRaises(ValueError):
+            panel(data,dict(samples=[self.row|dict(split="holdout")]))
+        data["results"]["reviewed"]=result("Cosmo")
+        with self.assertRaises(ValueError):
+            panel(data,dict(samples=q))
