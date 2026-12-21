@@ -8981,5 +8981,17 @@
     "result": "Both rules gave identical decisions with the check off and on. Ridge named the platform goat on frames 5–14 and 18. Agreement named it on 5–10. Three misses each and every rear target missed. Twenty focused tests passed. OBS sampled 30 fps with zero losses for 62.366 s.",
     "decision": "The five frames differed by identity rule. This single encounter cannot establish safety for motionless goats. Keep public tags disabled.",
     "next": "Rescore from independent reviews when complete. All 18 frames remain pending."
+  },
+  {
+    "id": "m4-playback-20261221",
+    "timestamp": "2026-12-21T16:41:31+00:00",
+    "revision": "4130028",
+    "title": "Private tagged footage and recovered recording",
+    "status": "Dell Firefox passed",
+    "recipe": "Run browser_watch.py against the LAN dashboard and seek through the archived platform clip.",
+    "input": "18 training frames with saved model predictions. Separate new 30-frame training recording.",
+    "result": "Newton on 11 frames at both viewport sizes. OBS sampled 30 fps without losses for 62.434 seconds. The new recording recovered after a 41 ms sample delay.",
+    "decision": "Keep the 5 Hz replay private. No live labels.",
+    "next": "Prepare predictions for the December 21 training recording and examine the left-edge goat and obscured rear animals. Keep public tags disabled."
   }
 ]
