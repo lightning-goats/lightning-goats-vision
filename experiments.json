@@ -9029,5 +9029,17 @@
     "result": "All suggested names agreed. The three fits repeated the same calls. Ridge named two correctly and called Cosmo Nova. Agreement named one correctly with five abstentions.",
     "decision": "No demonstrated gain from using the suggestions. Keep verified reviews separate.",
     "next": "Check additional days and collect more verified views of the underrepresented goats."
+  },
+  {
+    "id": "m3-doorway-20261221",
+    "timestamp": "2026-12-21T17:01:51+00:00",
+    "revision": "327ca87",
+    "title": "Cosmo at the doorway · background sensitivity",
+    "status": "Single training error",
+    "recipe": "Manually mark bright side margins in the feature grid. Recompute color and texture histograms separately and together. Preserve the model checksum.",
+    "input": "One reviewed training image selected after the wrong Nova call. 279 earlier references.",
+    "result": "Excluding 500 of 2304 sites from color alone or both feature families withheld the ridge call. Texture exclusion alone still gave Nova. No tested variant recovered Cosmo. Six tests passed. OBS sampled 30 fps without losses.",
+    "decision": "Keep manual outlines diagnostic only. The hidden face limits the available identity evidence.",
+    "next": "Test how often bright background removal loses correct names across training days, particularly white markings and striped sunlight. Preserve the current model."
   }
 ]
