@@ -27,11 +27,11 @@ def validate(request,boxes,existing):
             raise ValueError("Invalid hint")
 
 
-def candidates(store):
+def candidates(store,misses=False):
     result = {}
     for offset in range(0,96,24):
-        page = review_listing(store,offset,"drafts")
-        result.update((s["session"],s) for s in page["items"] if s["draft"])
+        page = review_listing(store,offset,"misses" if misses else "drafts")
+        result.update((s["session"],s) for s in page["items"] if (misses and s["channel"]==13) or (not misses and s["draft"]))
         if not page["more"]:
             break
     return result
@@ -42,13 +42,24 @@ def existing_boxes(db,key):
         "SELECT provenance FROM crops WHERE json_extract(provenance,'$.session')=?",(key,))]
 
 
-def run(store,requests,check,apply=False):
+def missed_box(request):
+    box=request["box"]
+    if (set(request)-{"source","box","conditions"} or not isinstance(box,list)
+            or len(box)!=4 or any(type(v) is not int for v in box)):
+        raise ValueError("Expected unlabelled source box")
+    x,y,r,b=box
+    if not (0<=x<=r-12<=1268 and 0<=y<=b-12<=708):
+        raise ValueError("Outside channel 13 frame")
+    return [box]
+
+
+def run(store,requests,check,apply=False,*,misses=False):
     from PIL import Image
     from snapshot_archive import review_image
     if not 1<=len(requests)<=12:
         raise ValueError("Expected one to twelve inspected targets")
     check()
-    available = candidates(store)
+    available = candidates(store,misses)
     audit = SimilarityAudit()
     with store.connect() as db:
         drafts = draft_targets(db,store.path.parent)
@@ -75,7 +86,7 @@ def run(store,requests,check,apply=False):
         s = available[key]
         b = request["box"]
         with store.connect() as db:
-            validate(request,drafts[key],existing_boxes(db,key)+[x["box"] for x,_,_ in proposed if x["source"]==key])
+            validate(request,missed_box(request) if misses else drafts[key],existing_boxes(db,key)+[x["box"] for x,_,_ in proposed if x["source"]==key])
         path = store.path.parent/"recordings"/"instar"/s["id"]
         if path.is_symlink() or path.stat().st_size>MAX_JPEG:
             raise ValueError("Invalid source")
@@ -103,10 +114,10 @@ def run(store,requests,check,apply=False):
     for request,s,crop in proposed:
         check()
         key = request["source"]
-        if candidates(store).get(key)!=s:
+        if candidates(store,misses).get(key)!=s:
             raise ValueError("Draft no longer pending")
         with store.connect() as db:
-            validate(request,draft_targets(db,store.path.parent)[key],existing_boxes(db,key))
+            validate(request,missed_box(request) if misses else draft_targets(db,store.path.parent)[key],existing_boxes(db,key))
         rect = [round(n*10000/edge) for n,edge in zip(request["box"],(1280,720)*2)]
         result = review_image(store,s["id"],dict(box=rect,conditions=request.get("conditions",[])),proposed=True)
         if result["id"]!=crop or not result["added"]:
@@ -121,7 +132,8 @@ if __name__=="__main__":
     parser.add_argument("requests",type=Path)
     parser.add_argument("--guarded",action="store_true")
     parser.add_argument("--apply",action="store_true")
+    parser.add_argument("--misses",action="store_true",help="Use inspected boxes from zero-proposal training receipts without hints")
     args = parser.parse_args()
     with diagnostic(args.guarded) as check:
         config = json.loads((ROOT/"config.json").read_text())
-        run(Store(ROOT/config["database"],config),json.loads(args.requests.read_text()),check,args.apply)
+        run(Store(ROOT/config["database"],config),json.loads(args.requests.read_text()),check,args.apply,misses=args.misses)

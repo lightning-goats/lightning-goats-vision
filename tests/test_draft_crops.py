@@ -43,3 +43,30 @@ class DraftCropTest(TestCase):
             self.assertEqual(item["revision"],0)
             self.assertIsNone(item["label"])
             self.assertEqual(before,store.crops.export()["samples"])
+
+    def test_missed_crop_without_draft_requires_unreviewed_training_miss(self):
+        from browser_drafts import fixture
+        from draft_crops import run
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store,_,drafts=fixture(root,8790)
+            (root/"scene-drafts.json").unlink()
+            request=dict(source=drafts[0]["source"],box=[0,40,224,180],conditions=["partial"])
+            def add(**override):
+                run(store,[request|override],lambda:None,apply=True,misses=True)
+            for change in (dict(box=[0,0,1281,30]),dict(box=[0,0,15,11]),dict(name="Nova")):
+                with self.assertRaises(ValueError):
+                    add(**change)
+            with self.assertRaises(KeyError):
+                add(source=drafts[2]["source"])
+            add()
+            with self.assertRaises(ValueError):
+                add()
+            with store.connect() as db:
+                self.assertEqual(tuple(db.execute("SELECT revision,label FROM crops").fetchone()),(0,None))
+                self.assertFalse(db.execute("SELECT 1 FROM visual_suggestions").fetchone())
+                db.execute("UPDATE snapshot_runs SET report=json_set(report,'$.proposals',1)")
+            with self.assertRaises(KeyError):
+                add(source=drafts[1]["source"])
