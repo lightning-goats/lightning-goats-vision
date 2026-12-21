@@ -36,16 +36,19 @@ def describe(png):
     return dict(grid=flat/np.linalg.norm(flat), **result)
 
 
-def coat_features(rgb, *, omit_corners=False):
+def coat_features(rgb, *, omit_corners=False, mask=None):
     import numpy as np
     light = rgb.mean(axis=2)
     def hist(values, bins):
+        if not values.size:
+            raise ValueError("Empty feature band")
         counts = np.bincount(values.astype(int).ravel(), minlength=bins)
         return np.sqrt(counts/values.size)
 
     # Pool across width so the descriptor survives a left/right change of pose.
     colors, patterns = [], []
-    mask = None
+    if mask is not None and (omit_corners or mask.shape!=light.shape or mask.dtype!=np.bool_):
+        raise ValueError("Expected one boolean sampling mask")
     if omit_corners:
         y,x = np.indices(light.shape)
         mask = ((x>=8)&(x<40)) | ((y>=8)&(y<40))
