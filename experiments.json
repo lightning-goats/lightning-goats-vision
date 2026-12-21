@@ -9245,5 +9245,17 @@
     "result": "All 13 named frames retained tags. Synthetic conflicts suppressed. OBS sampled 30 fps with zero losses.",
     "decision": "Keep broadcast geometry separate. Simultaneous real predictions remain untested.",
     "next": "Check placement against crowded reviewed scenes with multiple animals. Keep independent identity scores pending until reviewed."
+  },
+  {
+    "id": "m4-watch-geometry-dec21",
+    "timestamp": "2026-12-21T17:41:34+00:00",
+    "revision": "7606606",
+    "title": "Crowded replay placement on reviewed positions",
+    "status": "Measured",
+    "recipe": "Run browser_watch.py with --geometry on Dell Firefox. Assign placeholder widths of 100, 120 and 140 pixels.",
+    "input": "66 reviewed positions in 19 training scenes.",
+    "result": "Wide labels rose from 48 to 53. Smaller labels rose from 52 to 54. All widths fit every label in nine scenes, up from eight.",
+    "decision": "Use the compact pass only when it fits more tags in private playback. No recognition claims.",
+    "next": "Measure movement of compact labels as nearby animals enter and leave. Keep broadcast rendering separate."
   }
 ]
