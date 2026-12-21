@@ -39,7 +39,39 @@ def restore(box):
     return None
 
 
-def compare(targets, original, candidates, cutoff):
+CENTER = (448,96,768,416)
+
+
+def fragments(box, panels=PANELS):
+    """Map each portion separately. A seam-crossing box has no single source rectangle."""
+    x,y,r,b = box
+    parts = []
+    offset = 0
+    for index,(left,top,right,bottom) in enumerate(panels):
+        end = offset+bottom-top
+        a,c = max(y,offset),min(b,end)
+        if a<c:
+            parts.append(dict(panel=index,box=[left+x,top+a-offset,left+r,top+c-offset]))
+        offset = end
+    return parts
+
+
+def project(output,panels):
+    kept,rejected = [],[]
+    for p in output:
+        pieces = fragments(p.box,panels)
+        if len(pieces)==1:
+            part = pieces[0]
+            x,y,r,b = part["box"]
+            a,c,d,e = panels[part["panel"]]
+            if a<x<r<d and c<y<b<e:
+                kept.append(dict(box=part["box"],score=p.score))
+                continue
+        rejected.append(dict(packed=p.box,score=p.score,parts=pieces))
+    return kept,rejected
+
+
+def compare(targets, original, candidates, cutoff, panels=PANELS):
     # Lock the original assignments. Only evaluate new proposals against misses.
     assigned = match(targets,original)
     indices = [i for i in range(len(targets)) if i not in assigned]
@@ -52,7 +84,7 @@ def compare(targets, original, candidates, cutoff):
     added = [indices[i] for i in found]
     small = {i for i,(x,y,r,b) in enumerate(targets) if (r-x)*(b-y) < 9216}
     contained = {i for i,(x,y,r,b) in enumerate(targets)
-                 if any(a < x < r < c and d < y < b < e for a,d,c,e in PANELS)}
+                 if any(a < x < r < c and d < y < b < e for a,d,c,e in panels)}
     return dict(targets=len(targets), original_hits=len(assigned), added=added,
                 missing_in_panels=len(contained.intersection(indices)),
                 small_misses=len(small.intersection(indices)), small_added=len(small.intersection(added)),
@@ -80,7 +112,7 @@ def lift_shadows(image):
     return image.point([round(255*(i/255)**.5) for i in range(256)]*3)
 
 
-def run(db, prefixes, *, shadows=False, drafts=None):
+def run(db, prefixes, *, shadows=False, drafts=None, center=False):
     from detection import Detector, MEGADETECTOR
     from profile_trial import available
     from raw_proposals import verify
@@ -110,6 +142,9 @@ def run(db, prefixes, *, shadows=False, drafts=None):
         if record["state"] != "complete" or record["kind"] != "operator scene review" or record in selected:
             raise ValueError("Expected distinct reviewed scenes")
         selected.append(record)
+    if shadows and center:
+        raise ValueError("Select one layout")
+    panels = (CENTER,) if center else PANELS
     guard = SnapshotGuard()
 
     def check():
@@ -132,17 +167,20 @@ def run(db, prefixes, *, shadows=False, drafts=None):
             detector = Detector(ROOT/"local/models/mdv6.onnx",snapshot_guard=check)
             if detector.checksum != MEGADETECTOR:
                 raise ValueError("Unexpected model")
-        output = detector.detect(lift_shadows(image) if shadows else pack(image),threshold=.20)
-        predictions = [dict(box=box,score=p.score) for p in output
-                       if (box:=(p.box if shadows else restore(p.box)))]
-        comparisons = {str(t):compare(record["targets"],saved["detections"],predictions,t)
+        view = lift_shadows(image) if shadows else image.crop(CENTER) if center else pack(image)
+        output = detector.detect(view,threshold=.20)
+        if shadows:
+            predictions,rejected = [dict(box=p.box,score=p.score) for p in output],[]
+        else:
+            predictions,rejected = project(output,panels)
+        comparisons = {str(t):compare(record["targets"],saved["detections"],predictions,t,panels)
                        for t in (.40,.20)}
         frames.append(dict(source=record["source"],annotation=digest(record),forward_ms=detector.forward_ms,
-                           boundary_rejects=len(output)-len(predictions), predictions=predictions,
+                           boundary_rejects=len(rejected), rejected=rejected, predictions=predictions,
                            comparisons=comparisons))
     return dict(timestamp=datetime.now(UTC).isoformat(),annotations=digest(selected),
                 scope="draft" if drafts is not None else "operator",
-                view="full-rgb-sqrt" if shadows else "rear-panels", panels=[] if shadows else PANELS,
+                view="full-rgb-sqrt" if shadows else "rear-center" if center else "rear-panels", panels=[] if shadows else panels,
                 backend=detector.backend,detector=detector.checksum,trace=detector.trace,frames=frames,
                 summary=summarize(frames))
 
@@ -151,9 +189,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix",nargs="+")
     parser.add_argument("--shadows", action="store_true", help="Test a full frame with lifted shadows")
+    parser.add_argument("--center",action="store_true")
     parser.add_argument("--drafts",type=Path)
     parser.add_argument("--config",type=Path,default=ROOT/"config.json")
     args = parser.parse_args()
     path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
-        print(json.dumps(run(db,args.prefix,shadows=args.shadows,drafts=json.loads(args.drafts.read_text()) if args.drafts else None)))
+        print(json.dumps(run(db,args.prefix,shadows=args.shadows,center=args.center,drafts=json.loads(args.drafts.read_text()) if args.drafts else None)))

@@ -83,3 +83,28 @@ class RearProbeTest(unittest.TestCase):
                 run(db,[prefix],drafts=[draft|dict(state="complete")])
             with self.assertRaisesRegex(ValueError,"distinct"):
                 run(db,[prefix,prefix],drafts=[draft])
+
+    def test_seam_fragments_keep_separate_camera_coordinates(self):
+        from rear_probe import project, PANELS, CENTER
+        from types import SimpleNamespace
+        def proposal(box):
+            return SimpleNamespace(box=box,score=.7)
+        crossing = proposal([10,150,50,190])
+        kept,rejected = project([crossing],PANELS)
+        self.assertFalse(kept)
+        self.assertEqual(rejected[0]["parts"],[
+            dict(panel=0,box=[394,306,434,316]),
+            dict(panel=1,box=[586,156,626,186])])
+        kept,rejected = project([crossing],(CENTER,))
+        self.assertFalse(rejected)
+        self.assertEqual(kept,[dict(box=[458,246,498,286],score=.7)])
+
+    def test_packed_projection_matches_prior_rejections(self):
+        from rear_probe import project, PANELS
+        from types import SimpleNamespace
+        for y in (0,1,110,140,159,160,161,299,300):
+            for x in (0,1,299,300):
+                box = [x,y,x+20,y+20]
+                kept,rejected = project([SimpleNamespace(box=box,score=.5)],PANELS)
+                self.assertEqual(len(kept)+len(rejected),1)
+                self.assertEqual(kept[0]["box"] if kept else None,restore(box))
