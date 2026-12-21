@@ -9005,5 +9005,17 @@
     "result": "Four left-edge detections across two tracks suggested Newton. No displayed names. No detections at the rear. Firefox verified both clips at two widths. OBS sampled 30 fps without losses over 62.9 s.",
     "decision": "Keep confirmation unchanged. Raw votes remain unverified.",
     "next": "Compare edge-focused detections on the December 21 training clip. Review the partial goat and rear animals independently before scoring."
+  },
+  {
+    "id": "m4-dec21-left",
+    "timestamp": "2026-12-21T16:55:36+00:00",
+    "revision": "b7d6462",
+    "title": "Left-edge crop · two experimental name tags",
+    "status": "Private replay",
+    "recipe": "Merge .40 full-view and 640-square left detections, keeping full boxes first. Check five provisional outlines at .50 IoU.",
+    "input": "30 samples from one training encounter. The assistant saw full-view outputs before marking five foreground outlines.",
+    "result": "Combined detections 13 versus 4. Longest track 4 versus 2 frames. Outline matches 3/5 versus 2/5. All votes suggested Newton. Ordinary confirmation displayed frames 7 and 8. Edge veto withheld both. Two CPU heat pauses. OBS sample at 30 fps without losses.",
+    "decision": "Keep the trial separate. Identity is unverified. No changes to live output or registered predictions.",
+    "next": "Check additional training views for edge false positives and misses at the rear. Collect independent annotations before changing confirmation."
   }
 ]
