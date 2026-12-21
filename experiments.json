@@ -9185,5 +9185,17 @@
     "result": "19 scenes without known omissions had 23 small targets. 22 of 33 draft misses had comparable geometry. Seven drafts covered the other 11.",
     "decision": "Defer fitting until the omission is checked and independent validation scenes are reviewed.",
     "next": "Review December 16 training drafts at 13:20, 13:10 and 11:38 Denver time before expiry. Check the flagged omission and independent hourly validation scenes."
+  },
+  {
+    "id": "m2-linked-drafts-20261221",
+    "timestamp": "2026-12-21T17:32:44+00:00",
+    "revision": "7548b9c",
+    "title": "Ordered training scene review on the LAN",
+    "status": "Measured",
+    "recipe": "Exercise disposable Firefox and open the private batch read-only on the LAN dashboard.",
+    "input": "Seven selected training drafts across two pages.",
+    "result": "All seven opened in order. Synthetic reserved scene excluded. OBS 30 fps and zero losses over 1866 frames.",
+    "decision": "Keep the actual batch link private and all reviews manual.",
+    "next": "Review the seven linked rear scenes, starting with December 16. Check the flagged omission and independent hourly validation scenes."
   }
 ]
