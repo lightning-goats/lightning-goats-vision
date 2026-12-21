@@ -36,6 +36,21 @@ def check(app):
                     names=[d["name"] for d in f["detections"] if d["name"]]
                     expected.append("Predicted · "+", ".join(names) if names else
                                     "Detection without a confident name" if f["detections"] else "No detection")
+                named=[i for i,row in enumerate(expected) if row.startswith("Predicted")]
+                if js("return by('next-name').disabled") != (not named):
+                    raise RuntimeError("Named frame control mismatch")
+                if named:
+                    sequence=js("""
+                        const slider=by('seek'),result=[];
+                        slider.value=slider.max;slider.dispatchEvent(new Event('input'));
+                        for(let i=0;i<=Number(slider.max);i++){
+                          by('next-name').click();result.push(Number(slider.value));
+                          if(by('play').textContent!=='Play')throw Error("Expected pause");
+                        }
+                        return result;
+                    """)
+                    if sequence!=[named[i%len(named)] for i in range(len(expected))]:
+                        raise RuntimeError("Named seek order mismatch")
                 for width in (1280,500):
                     request(base+"/window/rect","POST",{"width":width,"height":850})
                     rows=js("""
@@ -61,6 +76,27 @@ def check(app):
                     if js("return by('recording').selectedIndex")!=n:
                         raise RuntimeError("Wrong linked trial")
                     print("Linked trial",n)
+            js("location.hash='day=missing'")
+            wait_for(lambda:js("return by('play').disabled && by('next-name').disabled && !by('prediction').textContent && by('recording').selectedIndex===-1"),"Stale prediction")
+            js("location.hash=''")
+            wait_for(lambda:js("return !by('play').disabled"),"Recovery failed",30)
+            print("Missing link cleared and recovered")
+            js("""
+                const decode=Image.prototype.decode;
+                Image.prototype.decode=function(){
+                  Image.prototype.decode=decode;
+                  return new Promise((resolve,reject)=>{window.releaseDecode=reject;});
+                };
+                by('recording').dispatchEvent(new Event('change'));
+                location.hash='day=missing';
+            """)
+            wait_for(lambda:js("return by('recording').selectedIndex===-1"),"Missing link failed")
+            js("location.hash=''")
+            wait_for(lambda:js("return !by('play').disabled"),"New recording failed",30)
+            js("window.releaseDecode(new Error('obsolete frame'))")
+            if js("return by('message').textContent.includes('unavailable') || by('play').disabled"):
+                raise RuntimeError("Old frame error replaced current recording")
+            print("Obsolete decode failure ignored")
         finally:
             request(base,"DELETE")
 

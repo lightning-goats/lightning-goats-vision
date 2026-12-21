@@ -38,33 +38,69 @@ function play(){
   const delay=next?clip.frames[next].ms-clip.frames[index].ms:200;
   timer=setTimeout(()=>{index=next;draw();play();},delay/Number(el("rate").value));
 }
+let generation=0;
+const namedFrame=f=>f.detections.some(d=>d.name);
+const link=c=>"#day="+c.day+(c.trial?"&trial="+c.trial:"");
 async function load(){
+  const token=++generation;
   pause();ready=false;images=[];index=0;
   ctx.clearRect(0,0,960,540);
   el("time").textContent=el("prediction").textContent="";
+  el("next-name").disabled=true;
+  el("seek").value=0;
   el("recording").disabled=el("play").disabled=el("seek").disabled=true;
   clip=recordings[el("recording").selectedIndex];
+  if(!clip){
+    el("message").textContent="Linked recording unavailable. Choose another recording.";
+    el("recording").disabled=false;
+    return;
+  }
   try{
     for(let i=0;i<clip.frames.length;i++){
       el("message").textContent="Loading frame "+(i+1)+" of "+clip.frames.length+"…";
       const image=new Image();
       image.src="/api/clips/"+clip.session+"/"+i+"/image";
       await image.decode();
+      if(token!==generation)return;
       if(image.naturalWidth!==960||image.naturalHeight!==540)throw Error();
       images.push(image);
     }
     ready=true;
+    el("next-name").disabled=!clip.frames.some(namedFrame);
     el("play").disabled=el("seek").disabled=false;
     el("seek").max=images.length-1;
     el("message").textContent=(clip.trial?"Experimental left crop · Unverified · ":"")+clip.frames.filter(f=>f.detections.some(d=>d.name)).length+
       " of "+images.length+" frames have a predicted name.";
     draw();
-    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();
+    if(!document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches)play();
   }catch{
+    if(token!==generation)return;
+    images=[];
     el("message").textContent="Recording unavailable or expired. Reload to refresh.";
-  }finally{el("recording").disabled=false;}
+  }finally{if(token===generation)el("recording").disabled=false;}
 }
-el("recording").onchange=load;
+function followLink(){
+  const named=recordings.findIndex(c=>c.frames.some(namedFrame));
+  el("recording").selectedIndex=location.hash ?
+    recordings.findIndex(c=>link(c)===location.hash) : Math.max(0,named);
+  return load();
+}
+el("recording").onchange=()=>{
+  history.replaceState(null,"",link(recordings[el("recording").selectedIndex]));
+  load();
+};
+el("next-name").onclick=()=>{
+  if(!ready)return;
+  pause();
+  for(let step=1;step<=images.length;step++){
+    const next=(index+step)%images.length;
+    if(namedFrame(clip.frames[next])){
+      index=next;
+      draw();
+      return;
+    }
+  }
+};
 el("play").onclick=()=>timer?pause():play();
 el("seek").oninput=()=>{pause();index=Number(el("seek").value);draw();};
 el("rate").onchange=()=>{if(timer)play();};
@@ -80,14 +116,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
       const count=c.frames.filter(f=>f.detections.some(d=>d.name)).length;
       el("recording").add(new Option(c.day+(c.trial?" · Left crop trial":"")+" · "+count+"/"+c.frames.length+" named · "+c.session.slice(0,8)));
     }
-    const dated=recordings.findIndex(c=>"#day="+c.day+(c.trial?"&trial="+c.trial:"")===location.hash);
-    if(location.hash && dated<0){
-      el("message").textContent="Linked recording unavailable. Choose another recording.";
-      el("recording").selectedIndex=-1;el("recording").disabled=false;
-      return;
-    }
-    const named=recordings.findIndex(c=>c.frames.some(f=>f.detections.some(d=>d.name)));
-    el("recording").selectedIndex=dated>=0?dated:Math.max(0,named);
-    await load();
+    window.addEventListener("hashchange",followLink);
+    await followLink();
   }catch{el("message").textContent="Could not load predictions. Reload to retry.";}
 })();
