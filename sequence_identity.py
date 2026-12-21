@@ -145,6 +145,8 @@ def run(store,folder,path,trace,check):
     with store.connect() as db:
         index=read_index(store,db,session)
     validate(trace,index)
+    if "region" in trace:
+        raise ValueError("Cropped trials cannot replace registered decisions")
     if managed and (path.is_symlink() or not PATTERN.fullmatch(path.name) or path.stem[-64:]!=session):
         raise ValueError("Changed recording")
     fit=select(gallery,current,session,index["day"])

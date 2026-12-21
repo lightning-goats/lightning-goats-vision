@@ -18,7 +18,26 @@ from vision_control import OverlayGate
 HZ = 5
 
 
-def capture(path, anchors, db, report):
+LEFT=(0,80,640,720)
+
+
+def edge_boxes(detector,image):
+    from dataclasses import replace
+    if image.size!=(1280,720):
+        raise ValueError("Expected a 720p indexed recording")
+    accepted=[]
+    rejected=0
+    for proposal in detector.detect(image.crop(LEFT),threshold=.2):
+        x,y,r,b=proposal.box
+        # The top and right sides are artificial cuts. Left and bottom are real.
+        if y<=2 or r>=638 or x<0 or b>640 or x>=r or y>=b:
+            rejected+=1
+            continue
+        accepted.append(replace(proposal,box=(x,y+80,r,b+80)))
+    return accepted,rejected
+
+
+def capture(path, anchors, db, report, *, left=False):
     import av
     from av.codec.hwaccel import HWAccel
     from detection import Detector
@@ -36,6 +55,9 @@ def capture(path, anchors, db, report):
         session = file_digest(f, "sha256").hexdigest()
     if managed and path.stem[-64:]!=session:
         raise ValueError("Changed clip")
+    if left and (anchors is not None or not managed):
+        raise ValueError("Edge trial needs an indexed managed recording")
+    sample_times=None
     if anchors is None:
         row=db.execute("SELECT manifest FROM clip_index WHERE session=?",(session,)).fetchone()
         if not row:
@@ -44,6 +66,7 @@ def capture(path, anchors, db, report):
         from clip_review import permitted
         if not permitted(db,LOCAL,session,index):
             raise ValueError("Training clip required")
+        sample_times=[f["ms"] for f in index["frames"]]
         anchors=dict(source=session,boxes=[None]*len(index["frames"]))
     if not 1 <= len(anchors["boxes"]) <= 30:
         raise ValueError("Select at most six seconds")
@@ -67,6 +90,8 @@ def capture(path, anchors, db, report):
 
     detector = Detector(LOCAL/"models/mdv6.onnx", snapshot_guard=check)
     report.update(source=session, detector=detector.checksum, frames=[], hz=HZ, threshold=.4, proposal_floor=.2)
+    if left:
+        report["region"]=LEFT
     start = time.monotonic()
     with av.open(str(path), format="matroska", options={"protocol_whitelist":"file"},
                  hwaccel=HWAccel("cuda", allow_software_fallback=False)) as video:
@@ -85,12 +110,17 @@ def capture(path, anchors, db, report):
                 continue
             if not aligned(index,round(frame.time*1000)):
                 raise ValueError("Missing sample")
+            if sample_times and round(frame.time*1000)!=sample_times[index]:
+                raise ValueError("Recording index timestamp mismatch")
             image = frame.to_image()
-            boxes = detector.detect(image, threshold=.2)
+            if left:
+                boxes,rejected=edge_boxes(detector,image)
+            else:
+                boxes,rejected=detector.detect(image,threshold=.2),0
             if not gate.allows_output():
                 raise RuntimeError("Control changed")
             report.update(trace=detector.trace)
-            report["frames"].append({"timestamp":frame.time, "forward_ms":detector.forward_ms[0],
+            report["frames"].append({"timestamp":frame.time, "boundary_rejects":rejected, "forward_ms":detector.forward_ms[0],
                 "items":[{"box":p.box, "score":p.score, "appearance":appearance(image,p.box)} for p in boxes if p.score >= .4],
                 "weak":[{"box":p.box, "score":p.score} for p in boxes if .2 <= p.score < .4]})
             if index+1 == len(anchors["boxes"]):
@@ -103,6 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path)
     parser.add_argument("annotations", type=Path,nargs="?",help="Omit to use indexed sample count")
+    parser.add_argument("--left",action="store_true",help="Experimental left crop only")
     args = parser.parse_args()
     stamp = datetime.now(UTC)
     path = LOCAL / stamp.strftime("motion-%Y%m%dT%H%M%S%fZ.json")
@@ -115,7 +146,7 @@ def main():
             with reserve_reader(LOCAL) as acquired:
                 if not acquired:
                     raise RuntimeError("Reader busy")
-                capture(args.recording,json.loads(args.annotations.read_text()) if args.annotations else None,db,report)
+                capture(args.recording,json.loads(args.annotations.read_text()) if args.annotations else None,db,report,left=args.left)
         report["status"] = "measured"
     except Exception as exc:
         report["status"] = type(exc).__name__
