@@ -44,6 +44,9 @@ class LeftClip(TestCase):
         notes=dict(frames=[dict(index=2,hash="2",ms=500,box=target["box"])])
         combined=merge(base,crop,index)
         r=summarize(combined,notes,index)
+        import json
+        from recognition import digest
+        self.assertEqual(digest(r),digest(json.loads(json.dumps(r))))
         self.assertEqual((r["proposals"],r["longest"],r["hits"]),(8,5,[2]))
         self.assertEqual(summarize(base,notes,index)["longest"],1)
         with self.assertRaises(ValueError):

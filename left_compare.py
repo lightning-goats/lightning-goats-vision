@@ -63,7 +63,7 @@ def summarize(trace,notes,index):
         prior=key
         longest=max(longest,streak)
         if streak:
-            lengths[i]=streak
+            lengths[str(i)]=streak
     return dict(proposals=len(votes),edge_frames=len(lengths),longest=longest,
                 streaks=lengths,marked=len(samples),hits=hits)
 
