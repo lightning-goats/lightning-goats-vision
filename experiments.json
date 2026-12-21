@@ -9125,5 +9125,17 @@
     "result": "Individual matches rose from 28 to 35 with four unmatched boxes unchanged. Possible merges rose from seven to eight. 32 tests passed. Seven additional identity crops queued. OBS 30 fps with zero losses in 1875 frames.",
     "decision": "Keep the new rule offline. Selected training scenes include an unresolved pair at the gate.",
     "next": "Seek empty training scenes and independent reviews of gate and tire boxes. Check masked suggestions against saved labels before any new fit."
+  },
+  {
+    "id": "m2-first-receipts-20261221",
+    "timestamp": "2026-12-21T17:24:43+00:00",
+    "revision": "1d0cd65",
+    "title": "First scored still across five training dates",
+    "status": "Provisional",
+    "recipe": "Replay the earliest complete paired CUDA receipt per training date with scene drafts.",
+    "input": "Five scenes including one apparently empty snow scene. Retrospective selection.",
+    "result": "Both thresholds matched 5 of 12, including 0 of 3 small targets. Neither produced detections on the apparent empty.",
+    "decision": "Keep 0.40. A single draft cannot establish empty-scene reliability.",
+    "next": "Investigate small rear animals using training views. Seek independent empty-scene reviews and compare masked votes when labels arrive."
   }
 ]
