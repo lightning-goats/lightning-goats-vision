@@ -9209,5 +9209,17 @@
     "result": "Model digest matched the baseline. Two thermal pauses, 25.836 seconds elapsed. OBS reported zero losses in 1866 frames.",
     "decision": "Freeze this first report. Keep calls hidden and public labels disabled.",
     "next": "Compare frozen model and visual calls after independent review. Account for the similar pair separately."
+  },
+  {
+    "id": "m3-blind-score-dec21",
+    "timestamp": "2026-12-21T17:36:49+00:00",
+    "revision": "6e53939",
+    "title": "Independent first-review scoring",
+    "status": "Awaiting review",
+    "recipe": "Verify frozen report and image digests. Compare all eligible first reviews and earliest views separately.",
+    "input": "14 December 21 training queries.",
+    "result": "14 pending, one similar pair reproduced. No accuracy estimate. Nine tests passed.",
+    "decision": "Ignore corrections for this diagnostic and discard concurrent reads on edits.",
+    "next": "Recheck blinded accuracy after independent reviews. Keep the first-view subset fixed across edits."
   }
 ]
