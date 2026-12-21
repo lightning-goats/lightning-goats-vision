@@ -40,15 +40,21 @@ def record(path,data):
         os.close(fd)
 
 
-def arm(root,day,now):
+def opening(hour):
+    if type(hour) is not int or not 8<=hour<17:
+        raise ValueError("Expected a Denver start hour from 8 through 16")
+    return time(hour)
+
+
+def arm(root,day,now,*,start_hour=8):
     target=folder(root,day)
-    planned=datetime.combine(date.fromisoformat(day),time(8),tzinfo=ZONE)
+    planned=datetime.combine(date.fromisoformat(day),opening(start_hour),tzinfo=ZONE)
     control=state()
     if (now.tzinfo is None or now>=planned or control["mode"]!="collection"
             or calendar(root,planned)[1]!=day):
         raise ValueError("Expected a future training window with collection enabled")
     target.mkdir(mode=0o700)
-    record(target/"request",dict(day=day,control=control))
+    record(target/"request",dict(day=day,control=control,start_hour=start_hour))
     return "armed"
 
 
@@ -75,7 +81,7 @@ def allowed(root,path,day,now):
     if local.date().isoformat()!=day or not 8<=local.hour<17:
         return False
     request=json.loads((path/"request").read_text())
-    return (request["day"]==day and request["control"]["mode"]=="collection"
+    return (local.time()>=opening(request.get("start_hour",8)) and request["day"]==day and request["control"]["mode"]=="collection"
             and request["control"]==state() and calendar(root,now)[1]==day and not pause_optional())
 
 
@@ -105,8 +111,9 @@ def report(database,day,outcome=None,*,now=None):
     step=phase(path)
     if step=="absent":
         return
+    start=opening(json.loads((path/"request").read_text()).get("start_hour",8))
     info={
-        "request":("Waiting","One camera attempt permitted from 08:00 to 16:59 Denver time on the assigned day.","Wait for all admission checks. This request cannot run on another date."),
+        "request":("Waiting",f"One camera attempt permitted from {start:%H:%M} to 16:59 Denver time on the assigned day.","Wait for all admission checks. This request cannot run on another date."),
         "expired":("Window closed","The window ended before all stages completed.","Check earlier receipts and the local service journal."),
         "attempted":("Stopped","The camera attempt was reserved without a completed receipt.","Inspect the local service journal before any manual action."),
         "captured":("Recorded","A private video-only training clip was saved.","Wait for the separate CUDA review window."),
@@ -124,7 +131,7 @@ def report(database,day,outcome=None,*,now=None):
               input="Six-second capture window on an assigned training date. Video only.",
               result=result,decision="No automatic retries after a camera or preparation attempt.",next=action)
     window=dict(phase=step,checked=now.isoformat() if outcome is not None else None,
-                start=datetime.combine(date.fromisoformat(day),time(8),tzinfo=ZONE).isoformat(),
+                start=datetime.combine(date.fromisoformat(day),start,tzinfo=ZONE).isoformat(),
                 end=datetime.combine(date.fromisoformat(day),time(17),tzinfo=ZONE).isoformat())
     if outcome is not None and step in ("request","captured") and outcome!=step:
         window["note"]=safe_note(outcome)
@@ -144,7 +151,7 @@ def report(database,day,outcome=None,*,now=None):
                     archived=dict(previous,id=prefix+"armed")
                     db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",
                                (archived["id"],json.dumps(archived)))
-                elif outcome is None and previous["clip_window"]["phase"]==step:
+                elif outcome is None and previous["clip_window"]["phase"]==step and previous["clip_window"]["start"]==window["start"]:
                     return
             db.execute("INSERT OR IGNORE INTO experiments VALUES (?,?)",(key,json.dumps(item)))
             live=dict(item,id=current,clip_window=window)
@@ -226,12 +233,15 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action",choices=("arm","tick","status"))
     parser.add_argument("day")
+    parser.add_argument("--start-hour",type=int,choices=range(8,17))
     args=parser.parse_args()
+    if args.start_hour is not None and args.action!="arm":
+        parser.error("--start-hour is only valid with arm")
     try:
         database=ROOT/json.loads((ROOT/"config.json").read_text())["database"]
         root=database.parent
         if args.action=="arm":
-            print(arm(root,args.day,datetime.now(UTC)))
+            print(arm(root,args.day,datetime.now(UTC),start_hour=args.start_hour or 8))
             report(database,args.day)
         elif args.action=="status":
             print(phase(folder(root,args.day)))

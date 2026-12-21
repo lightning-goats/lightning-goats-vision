@@ -179,3 +179,27 @@ class RequestTests(TestCase):
         self.assertIn("interrupted",item["clip_window"]["note"])
         self.assertNotIn("secret",str(item))
         self.collect.assert_not_called()
+
+    def test_delayed_opening_enforced_before_admission_and_displayed(self):
+        from dashboard import Store
+        from clip_request import report,opening
+        for invalid in (True,7,17,"13",13.5):
+            with self.assertRaises(ValueError):
+                opening(invalid)
+        store=Store(self.root/"app.db")
+        report(store.path,self.day)
+        path=self.path/"request"
+        original=json.loads(path.read_text())
+        path.write_text(json.dumps(original|dict(start_hour=13)))
+        report(store.path,self.day)
+        current=store.experiments("training-window-"+self.day+"-request")
+        self.assertEqual(current["clip_window"]["start"],"2026-12-21T13:00:00-07:00")
+        self.assertIn("13:00",current["result"])
+        self.now+=timedelta(hours=2,minutes=59)
+        self.receipt()
+        self.assertIn("outside",self.tick())
+        self.info.assert_not_called()
+        self.now+=timedelta(minutes=1)
+        self.info.return_value["capture_holds"]=["broadcast"]
+        self.assertEqual(self.tick(),"waiting for broadcast")
+        self.collect.assert_not_called()

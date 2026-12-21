@@ -2030,7 +2030,8 @@ function describeWindow(windowInfo, now) {
     if (now>=Date.parse(end)) {
       details.push("Window ended without a final update. Check the Dell journal.");
     } else if (now<opening) {
-      details.push("Checks begin at 08:00 Denver time on the scheduled date.");
+      const hour=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Denver",hour:"2-digit",minute:"2-digit"}).format(opening);
+      details.push("Checks begin at "+hour+" Denver time on the scheduled date.");
     } else if (now-Math.max(opening,Date.parse(checked)||0)>12*60000) {
       details.push("Status stale. No recent check from the Dell.");
     } else {
