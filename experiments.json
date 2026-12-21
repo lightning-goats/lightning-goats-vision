@@ -9149,5 +9149,17 @@
     "result": "6 matches at 0.40 and 9 at 0.30 before and after suppression. All 35 misses fit a secondary tile with 12 pixels of margin. 33 tests passed.",
     "decision": "Leave suppression unchanged. Lower scores and internal detector filtering remain unobserved.",
     "next": "Compare detector input scale on small rear targets with empty background controls. Keep thresholds unchanged."
+  },
+  {
+    "id": "m2-rear-control-20261221",
+    "timestamp": "2026-12-21T17:27:24+00:00",
+    "revision": "0014b2a",
+    "title": "Rear panels with an empty snow control",
+    "status": "Provisional",
+    "recipe": "One guarded CUDA pass per image with stacked rear panels. Preserve archived matches.",
+    "input": "Four occupied training drafts and one apparently empty draft.",
+    "result": "3 of 9 matched originally. Neither cutoff added matches. Two boundary rejects. Zero detections on the control. OBS 30 fps with zero losses over 1851 frames.",
+    "decision": "Keep the added pass offline.",
+    "next": "Check whether the two boundary rejections on December 18 were clipped goats. Retain the original detector schedule."
   }
 ]
