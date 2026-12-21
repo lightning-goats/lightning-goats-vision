@@ -9197,5 +9197,17 @@
     "result": "All seven opened in order. Synthetic reserved scene excluded. OBS 30 fps and zero losses over 1866 frames.",
     "decision": "Keep the actual batch link private and all reviews manual.",
     "next": "Review the seven linked rear scenes, starting with December 16. Check the flagged omission and independent hourly validation scenes."
+  },
+  {
+    "id": "m3-blind-dec21",
+    "timestamp": "2026-12-21T17:34:52+00:00",
+    "revision": "71c8e45",
+    "title": "Blinded model predictions before review",
+    "status": "Awaiting review",
+    "recipe": "Reproduce screened baseline and save three decision rules privately before review.",
+    "input": "14 fresh masked crops from December 21, one similar pair.",
+    "result": "Model digest matched the baseline. Two thermal pauses, 25.836 seconds elapsed. OBS reported zero losses in 1866 frames.",
+    "decision": "Freeze this first report. Keep calls hidden and public labels disabled.",
+    "next": "Compare frozen model and visual calls after independent review. Account for the similar pair separately."
   }
 ]
