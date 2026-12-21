@@ -9017,5 +9017,17 @@
     "result": "Combined detections 13 versus 4. Longest track 4 versus 2 frames. Outline matches 3/5 versus 2/5. All votes suggested Newton. Ordinary confirmation displayed frames 7 and 8. Edge veto withheld both. Two CPU heat pauses. OBS sample at 30 fps without losses.",
     "decision": "Keep the trial separate. Identity is unverified. No changes to live output or registered predictions.",
     "next": "Check additional training views for edge false positives and misses at the rear. Collect independent annotations before changing confirmation."
+  },
+  {
+    "id": "m3-masked-followup-20261221",
+    "timestamp": "2026-12-21T16:59:19+00:00",
+    "revision": "d068619",
+    "title": "Masked suggestions after independent review",
+    "status": "Training replay",
+    "recipe": "Verify first review dates and frozen model digests. Score original, assisted and fully reviewed fits on six later training images.",
+    "input": "Nine reviewed drafts, three hidden suggestions, six abstentions and five later training receipts.",
+    "result": "All suggested names agreed. The three fits repeated the same calls. Ridge named two correctly and called Cosmo Nova. Agreement named one correctly with five abstentions.",
+    "decision": "No demonstrated gain from using the suggestions. Keep verified reviews separate.",
+    "next": "Check additional days and collect more verified views of the underrepresented goats."
   }
 ]
