@@ -9161,5 +9161,17 @@
     "result": "3 of 9 matched originally. Neither cutoff added matches. Two boundary rejects. Zero detections on the control. OBS 30 fps with zero losses over 1851 frames.",
     "decision": "Keep the added pass offline.",
     "next": "Check whether the two boundary rejections on December 18 were clipped goats. Retain the original detector schedule."
+  },
+  {
+    "id": "m2-rear-seam-20261221",
+    "timestamp": "2026-12-21T17:29:51+00:00",
+    "revision": "84194ec",
+    "title": "Two clipped boxes traced to one detected goat",
+    "status": "Provisional",
+    "recipe": "Project rejected boxes to camera coordinates and compare a continuous 320 square at equal magnification.",
+    "input": "December 18 training draft plus three controls for the continuous crop.",
+    "result": "Rejected boxes overlapped at 0.914 IoU. Both matched the same detected animal. Continuous crop added no matches. 36 tests passed. OBS zero losses in 1866 frames.",
+    "decision": "Retain boundary rejection and skip extra passes.",
+    "next": "Check whether the rear misses are represented in the reviewed detector training set before considering fine-tuning."
   }
 ]
