@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T17:38:23+00:00",
+  "updated": "2026-12-21T17:39:45+00:00",
   "summary": "December 21 · Use Next named frame in Tagged footage to inspect predictions · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Recheck blinded accuracy after independent reviews. Keep the first-view subset fixed across edits."
+  "next": "Check placement against crowded reviewed scenes with multiple animals. Keep independent identity scores pending until reviewed."
 }
