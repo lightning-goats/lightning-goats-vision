@@ -54,11 +54,16 @@ def check(app):
                     js(f"by('recording').selectedIndex={n};by('recording').dispatchEvent(new Event('change'))")
                     wait_for(lambda:js("return !by('play').disabled"),"Recording change failed",30)
                 js("if(by('play').textContent==='Pause')by('play').click()")
+                from replay_motion import capture,motion
+                draws=capture(js)
+                print("Motion",n,motion(clip,draws))
                 expected=[]
-                for f in clip["frames"]:
+                for f,draw in zip(clip["frames"],draws,strict=True):
                     names=[d["name"] for d in f["detections"] if d["name"]]
                     expected.append("Predicted · "+", ".join(names) if names else
                                     "Detection without a confident name" if f["detections"] else "No detection")
+                    if len(draw["text"])<len(names):
+                        expected[-1]+=" · Some tags hidden for clarity"
                 named=[i for i,row in enumerate(expected) if row.startswith("Predicted")]
                 if js("return by('next-name').disabled") != (not named):
                     raise RuntimeError("Named frame control mismatch")
