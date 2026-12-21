@@ -9137,5 +9137,17 @@
     "result": "Both thresholds matched 5 of 12, including 0 of 3 small targets. Neither produced detections on the apparent empty.",
     "decision": "Keep 0.40. A single draft cannot establish empty-scene reliability.",
     "next": "Investigate small rear animals using training views. Seek independent empty-scene reviews and compare masked votes when labels arrive."
+  },
+  {
+    "id": "m2-small-suppression-20261221",
+    "timestamp": "2026-12-21T17:25:50+00:00",
+    "revision": "ea0a134",
+    "title": "Small goats before cross-view suppression",
+    "status": "Provisional",
+    "recipe": "Reconstruct saved CUDA proposals down to 0.30. Match all sizes together at IoU 0.50.",
+    "input": "44 small draft appearances in 27 of 35 reconstructed scenes.",
+    "result": "6 matches at 0.40 and 9 at 0.30 before and after suppression. All 35 misses fit a secondary tile with 12 pixels of margin. 33 tests passed.",
+    "decision": "Leave suppression unchanged. Lower scores and internal detector filtering remain unobserved.",
+    "next": "Compare detector input scale on small rear targets with empty background controls. Keep thresholds unchanged."
   }
 ]
