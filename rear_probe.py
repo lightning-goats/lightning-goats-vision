@@ -80,7 +80,7 @@ def lift_shadows(image):
     return image.point([round(255*(i/255)**.5) for i in range(256)]*3)
 
 
-def run(db, prefixes, *, shadows=False):
+def run(db, prefixes, *, shadows=False, drafts=None):
     from detection import Detector, MEGADETECTOR
     from profile_trial import available
     from raw_proposals import verify
@@ -91,6 +91,15 @@ def run(db, prefixes, *, shadows=False):
     for prefix in prefixes:
         if len(prefix) < 8 or any(c not in "0123456789abcdef" for c in prefix):
             raise ValueError("Invalid receipt prefix")
+        if drafts is not None:
+            records = [d for d in drafts if d["source"].startswith(prefix)]
+            if len(records)!=1 or records[0] in selected:
+                raise ValueError("Expected one distinct draft")
+            record = records[0]
+            if record["state"] != ("complete" if record["targets"] else "empty"):
+                raise ValueError("Inconsistent draft")
+            selected.append(record)
+            continue
         rows = db.execute("""SELECT s.record FROM scene_reviews s JOIN dataset_roles d
             ON d.kind='session' AND d.identifier=s.session AND d.split='train'
             WHERE s.session LIKE ? AND s.revision=(SELECT MAX(revision) FROM scene_reviews
@@ -104,14 +113,21 @@ def run(db, prefixes, *, shadows=False):
     guard = SnapshotGuard()
 
     def check():
-        available()
+        from fit_guard import healthy
+        from broadcast_window import public_stats
+        from host_pressure import obs_running
+        def admission():
+            available()
+            if obs_running() and not healthy(public_stats(ROOT/"local/obs-counters.json")):
+                raise RuntimeError("Broadcast health unavailable or degraded")
+        admission()
         guard()
-        available()
+        admission()
 
     frames = []
     detector = None
     for record in selected:
-        image, saved = verify(db,record)
+        image, saved = verify(db,record,allow_empty=drafts is not None)
         if detector is None:
             detector = Detector(ROOT/"local/models/mdv6.onnx",snapshot_guard=check)
             if detector.checksum != MEGADETECTOR:
@@ -125,6 +141,7 @@ def run(db, prefixes, *, shadows=False):
                            boundary_rejects=len(output)-len(predictions), predictions=predictions,
                            comparisons=comparisons))
     return dict(timestamp=datetime.now(UTC).isoformat(),annotations=digest(selected),
+                scope="draft" if drafts is not None else "operator",
                 view="full-rgb-sqrt" if shadows else "rear-panels", panels=[] if shadows else PANELS,
                 backend=detector.backend,detector=detector.checksum,trace=detector.trace,frames=frames,
                 summary=summarize(frames))
@@ -134,8 +151,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix",nargs="+")
     parser.add_argument("--shadows", action="store_true", help="Test a full frame with lifted shadows")
+    parser.add_argument("--drafts",type=Path)
     parser.add_argument("--config",type=Path,default=ROOT/"config.json")
     args = parser.parse_args()
     path = ROOT / json.loads(args.config.read_text())["database"]
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
-        print(json.dumps(run(db,args.prefix,shadows=args.shadows)))
+        print(json.dumps(run(db,args.prefix,shadows=args.shadows,drafts=json.loads(args.drafts.read_text()) if args.drafts else None)))

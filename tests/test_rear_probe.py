@@ -62,3 +62,24 @@ class RearProbeTest(unittest.TestCase):
         self.assertEqual(report["0.2"]["hits"],4)
         self.assertEqual(report["0.2"]["suppressed"],2)
         self.assertEqual(report["0.2"]["small_added"],2)
+
+    def test_empty_control_counts_each_extra_as_unmatched(self):
+        row = compare([],[],[dict(box=[400,180,450,230],score=.5)],.4)
+        self.assertEqual(row["extra_unmatched"],1)
+        self.assertFalse(row["added"])
+
+    def test_draft_rejects_duplicate_inconsistent_or_reserved(self):
+        import sqlite3
+        from contextlib import closing
+        from rear_probe import run
+        prefix = "abcdefff"
+        draft = dict(source=prefix*8,targets=[],state="empty")
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE dataset_roles(kind,identifier,split)")
+            db.execute("INSERT INTO dataset_roles VALUES('session',?,'holdout')",(draft["source"],))
+            with self.assertRaisesRegex(ValueError,"training images"):
+                run(db,[prefix],drafts=[draft])
+            with self.assertRaisesRegex(ValueError,"Inconsistent"):
+                run(db,[prefix],drafts=[draft|dict(state="complete")])
+            with self.assertRaisesRegex(ValueError,"distinct"):
+                run(db,[prefix,prefix],drafts=[draft])

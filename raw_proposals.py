@@ -59,7 +59,7 @@ def raw_metrics(boxes, scores, filtered, padding, region, targets):
     return results
 
 
-def verify(db, record):
+def verify(db, record, *, allow_empty=False):
     session = record["source"]
     if len(session) != 64 or any(c not in "0123456789abcdef" for c in session):
         raise ValueError("Invalid receipt")
@@ -78,7 +78,7 @@ def verify(db, record):
             len(saved["detections"]) != saved["proposals"]):
         raise ValueError("Need matching CUDA baseline")
     targets = record["targets"]
-    if (record["frame_size"] != [1280,720] or not 1 <= len(targets) <= 8 or
+    if (record["frame_size"] != [1280,720] or not (0 if allow_empty else 1) <= len(targets) <= 8 or
             any(not (0 <= x < r <= 1280 and 0 <= y < b <= 720) for x,y,r,b in targets)):
         raise ValueError("Invalid annotations")
     with path.open("rb") as f:
