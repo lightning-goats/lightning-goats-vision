@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 from broadcast_window import window
 from camera_profiles import account, endpoint, PROFILES
@@ -38,12 +39,32 @@ def check(row, previous=None):
 def available():
     if not collection_allowed():
         raise StopTrial("Disabled")
-    for name in ("snapshots", "review-import"):
-        status = subprocess.check_output(
-            ["systemctl", "--user", "show", "--value", "-p", "ActiveState",
-             "lightning-goats-" + name + ".service"], text=True, timeout=2).strip()
-        if status != "inactive":
-            raise StopTrial("Other camera work in progress")
+    day = datetime.now(ZoneInfo("America/Denver")).date().isoformat()
+    check_workers(LOCAL,day)
+
+
+def check_workers(root,day):
+    """Optional probes yield before a dated capture or separate clip preparation."""
+    units = ["lightning-goats-snapshots.service","lightning-goats-review-import.service"]
+    request = root/("clip-request-"+day)
+    clip = "lightning-goats-clip@"+day
+    if request.exists():
+        units.append(clip+".service")
+    states = subprocess.check_output(
+        ["systemctl","--user","show","--value","-p","ActiveState",*units],
+        text=True,timeout=2).split()
+    if states != ["inactive"]*len(units):
+        raise StopTrial("Other camera work in progress")
+    if len(units)==2 or any((request/name).exists() for name in ("ready","expired")):
+        return
+    timer = clip+".timer"
+    rows = json.loads(subprocess.check_output(
+        ["systemctl","--user","list-timers","--all","--output=json",timer],
+        text=True,timeout=2))
+    for row in rows:
+        if (row.get("unit")!=timer or type(row.get("next")) is not int
+                or row["next"]<=time.time_ns()//1000+90_000_000):
+            raise StopTrial("Dated training window approaching")
 
 
 def profile_url(config, channel, password_file):
