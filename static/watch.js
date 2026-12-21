@@ -1,7 +1,7 @@
 "use strict";
 const el=id=>document.getElementById(id);
 const ctx=el("video").getContext("2d");
-let recordings=[], clip, images=[], index=0, timer=null, ready=false;
+let layouts=[], recordings=[], clip, images=[], index=0, timer=null, ready=false;
 
 // Native replay pixels. Keep the pointer over its own box and reserve its entire path.
 function placeTags(items,measure){
@@ -37,12 +37,43 @@ function arrange(items,measure,compact){
   return tags;
 }
 
+// Only adjust current tags. Never carry a prediction into a later frame.
+function settle(items,tags,previous){
+  const result=tags.map(t=>({...t}));
+  for(const tag of result){
+    const prior=previous.find(p=>p.name===tag.name && p.width===tag.width);
+    if(!prior || Math.hypot(tag.anchor-prior.anchor,tag.top-prior.top)>80)continue;
+    const preferred=prior.left+tag.anchor-prior.anchor;
+    const left=Math.max(0,Math.min(960-tag.width,
+      preferred+Math.max(-4,Math.min(4,tag.left-preferred))));
+    if(tag.anchor<left || tag.anchor>left+tag.width)continue;
+    const occupied=items.map(item=>item.box);
+    for(const other of result){
+      if(other!==tag)occupied.push([other.left,other.top,other.left+other.width,other.top+45]);
+    }
+    if(!occupied.some(([a,b,c,d])=>left<c+3 && left+tag.width>a-3 &&
+        tag.top<d+3 && tag.top+45>b-3))tag.left=left;
+  }
+  return result;
+}
+
+function prepareLayouts(recording){
+  ctx.font="bold 24px system-ui";
+  let previous=[];
+  const [width,height]=recording.size;
+  return recording.frames.map(f=>{
+    const items=f.detections.map(({name,box})=>({name,
+      box:box.map((n,i)=>n*(i%2?540/height:960/width))}));
+    const tags=settle(items,placeTags(items,name=>ctx.measureText(name).width),previous);
+    previous=tags;
+    return {items,tags};
+  });
+}
+
 function draw(){
   if(!ready)return;
-  const f=clip.frames[index], [width,height]=clip.size;
+  const f=clip.frames[index], {items,tags}=layouts[index];
   ctx.drawImage(images[index],0,0);
-  const items=f.detections.map(({name,box})=>({name,
-    box:box.map((n,i)=>n*(i%2?540/height:960/width))}));
   const names=items.filter(item=>item.name).map(item=>item.name);
   if(el("outlines").checked){
     for(const {name,box:[x,y,r,b]} of items){
@@ -52,7 +83,7 @@ function draw(){
     }
   }
   ctx.font="bold 24px system-ui";
-  const tags=placeTags(items,name=>ctx.measureText(name).width);
+
   for(const {name,left,top,width:w,anchor} of tags){
     ctx.fillStyle="#0e2d21";
     ctx.fillRect(left,top,w,37);
@@ -88,7 +119,7 @@ const namedFrame=f=>f.detections.some(d=>d.name);
 const link=c=>"#day="+c.day+(c.trial?"&trial="+c.trial:"");
 async function load(){
   const token=++generation;
-  pause();ready=false;images=[];index=0;
+  pause();ready=false;layouts=[];images=[];index=0;
   ctx.clearRect(0,0,960,540);
   el("time").textContent=el("prediction").textContent="";
   el("next-name").disabled=true;
@@ -110,6 +141,7 @@ async function load(){
       if(image.naturalWidth!==960||image.naturalHeight!==540)throw Error();
       images.push(image);
     }
+    layouts=prepareLayouts(clip);
     ready=true;
     el("next-name").disabled=!clip.frames.some(namedFrame);
     el("play").disabled=el("seek").disabled=false;

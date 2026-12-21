@@ -27,6 +27,11 @@ def check(app):
                 const near={name:"Cosmo",box:[30,100,70,180]};
                 const tags=(...items)=>placeTags(items,()=>100);
                 const both=tags(left,right);
+                const history=prepareLayouts({size:[960,540],frames:[
+                  {detections:[left,right]},{detections:[]},{detections:[left,left]},
+                  {detections:[right]}]});
+                if(history.map(f=>f.tags.length).join()!=="2,0,0,1" ||
+                   history[3].tags[0].name!==right.name)throw Error("Tag survived missing data");
                 const pair=[{name:"A",box:[285,200,315,250]},{name:"B",box:[335,200,365,250]}];
                 if(arrange(pair,()=>100,false).length!==1 || tags(...pair).length!==2)
                   throw Error("Compact pair layout");
