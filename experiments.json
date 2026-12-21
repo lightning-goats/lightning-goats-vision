@@ -9089,5 +9089,29 @@
     "result": "Full frame 4 matches, tiled 7, lower threshold 9 plus one unmatched fragment. Same hits across 16 appearances after excluding rear boxes. Four additional crops queued without hints.",
     "decision": "Keep 0.40 pending independent review. No verified or live changes.",
     "next": "Compare missed platform and doorway views on independent reviews. Check whether closer framing improves detection without duplicating animals."
+  },
+  {
+    "id": "m2-isolated-additions-20261221",
+    "timestamp": "2026-12-21T17:18:53+00:00",
+    "revision": "305584e",
+    "title": "Lower detector scores on isolated boxes",
+    "status": "Provisional",
+    "recipe": "Run tile_audit.py by day and pooled with operator and draft inputs separately.",
+    "input": "49 draft and 17 assisted operator training scenes, potentially overlapping.",
+    "result": "Clear draft matches rose from 56 to 61 with five unmatched boxes unchanged. Operator matches unchanged. 24 tests passed.",
+    "decision": "Keep experimental. Possible merged animals and tire obstruction on further inspection.",
+    "next": "Check isolated detector additions on crowded gate and tire views and empty training scenes. Verify closed-lid cooling and stream health when a physical test is available."
+  },
+  {
+    "id": "m1-lid-settings-20261221",
+    "timestamp": "2026-12-21T17:18:53+00:00",
+    "revision": "305584e",
+    "title": "Dell closed-lid configuration",
+    "status": "Provisional",
+    "recipe": "Reload logind and check active properties and GNOME power settings.",
+    "input": "Dell on external power, lid open.",
+    "result": "All three lid policies ignore closure. AC and battery idle sleep disabled. OBS 30 fps, zero losses in 1866 frames.",
+    "decision": "Leave critical battery and thermal protections active. Physical closed-lid test pending.",
+    "next": "Check isolated detector additions on crowded gate and tire views and empty training scenes. Verify closed-lid cooling and stream health when a physical test is available."
   }
 ]

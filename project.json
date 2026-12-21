@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T17:16:31+00:00",
+  "updated": "2026-12-21T17:18:53+00:00",
   "summary": "December 21 · Left crop trial available in Tagged footage · public labels disabled",
   "roadmap": [
     "M0 · Laptop review check confirmed. Isolated Firefox recovered the same crop at revision one after a lost save acknowledgement. Unexpected laptop network loss remains untested.",
@@ -20,5 +20,5 @@
     "Measured · Pacing trial peaked at 99 °C CPU and 77 °C GPU. CPU throttle counts rose in 14/15 intervals vs 6/15 baseline. No late results. The 5 Hz target remains open.",
     "Measured · GTX 1050 Ti ran all 230 profiled convolutions. One saved image took 3.822 s in five model calls, 25.988 s including preparation and guard waits. GPU 75–76 °C, sampled memory +228 MiB. CPU throttle counts rose in 19 of 39 intervals. No new reconnect logged."
   ],
-  "next": "Compare missed platform and doorway views on independent reviews. Check whether closer framing improves detection without duplicating animals."
+  "next": "Check isolated detector additions on crowded gate and tire views and empty training scenes. Verify closed-lid cooling and stream health when a physical test is available."
 }
