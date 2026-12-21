@@ -9221,5 +9221,17 @@
     "result": "14 pending, one similar pair reproduced. No accuracy estimate. Nine tests passed.",
     "decision": "Ignore corrections for this diagnostic and discard concurrent reads on edits.",
     "next": "Recheck blinded accuracy after independent reviews. Keep the first-view subset fixed across edits."
+  },
+  {
+    "id": "m4-named-seek-dec21",
+    "timestamp": "2026-12-21T17:38:23+00:00",
+    "revision": "e6ea580",
+    "title": "Pause on named frames in private replay",
+    "status": "Measured",
+    "recipe": "Run browser_watch.py against the LAN dashboard in Dell Firefox.",
+    "input": "Three recordings with 78 total frame entries, including two views of the same clip.",
+    "result": "Correct order across all named frames. Missing links cleared prior predictions. Delayed obsolete decode failure ignored.",
+    "decision": "Keep playback private. Predictions require independent review.",
+    "next": "Recheck blinded accuracy after independent reviews. Keep the first-view subset fixed across edits."
   }
 ]
