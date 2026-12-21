@@ -9269,5 +9269,17 @@
     "result": "Shifts over four pixels fell from 86 to 3 on departure and 86 to 52 on entry. Largest entry shift 80.25 pixels. No additional suppression.",
     "decision": "Keep smoothing in private playback. Real motion still needs testing.",
     "next": "Measure label stability on moving detections and distinguish necessary entry shifts from avoidable changes."
+  },
+  {
+    "id": "m4-watch-motion-dec21",
+    "timestamp": "2026-12-21T17:44:43+00:00",
+    "revision": "1c4e4ab",
+    "title": "Measured motion of private replay names",
+    "status": "Measured",
+    "recipe": "Capture canvas commands in Firefox. Compare adjacent samples with the same name against recorded detector positions.",
+    "input": "13 named frames and 10 adjacent pairs. Only Newton predicted.",
+    "result": "Zero horizontal offset changes. March median 0.75 px, p95 2.80 px. December left crop one pair at 1.35 px. All pointers aligned.",
+    "decision": "Retain private placement. Concurrent named motion and OBS alignment remain unverified.",
+    "next": "Check whether more varied training footage can supply concurrent named tracks for motion tests. Continue independent review scoring when labels arrive."
   }
 ]
