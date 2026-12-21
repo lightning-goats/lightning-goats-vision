@@ -3,22 +3,51 @@ const el=id=>document.getElementById(id);
 const ctx=el("video").getContext("2d");
 let recordings=[], clip, images=[], index=0, timer=null, ready=false;
 
+// Native replay pixels. Keep the pointer over its own box and reserve its entire path.
+function placeTags(items,measure){
+  const tags=[];
+  const occupied=items.map(item=>item.box);
+  const unique=items.filter(item=>item.name && items.filter(p=>p.name===item.name).length===1);
+  for(const {name,box:[x,y,r]} of unique.sort((a,b)=>a.box[0]-b.box[0])){
+    const width=Math.ceil(measure(name))+20, anchor=(x+r)/2, top=y-49;
+    if(top<0 || width>960)continue;
+    for(const bias of [.5,.75,.25,.9,.1]){
+      const left=Math.max(0,Math.min(960-width,anchor-width*bias));
+      const right=left+width;
+      if(occupied.some(([a,b,c,d])=>left<c+3 && right>a-3 && top<d+3 && y-4>b-3))continue;
+      tags.push({name,left,top,width,anchor});
+      occupied.push([left,top,right,y-4]);
+      break;
+    }
+  }
+  return tags;
+}
+
 function draw(){
   if(!ready)return;
   const f=clip.frames[index], [width,height]=clip.size;
   ctx.drawImage(images[index],0,0);
-  const names=[];
-  for(const {name,box} of f.detections){
-    const [x,y,r,b]=box.map((n,i)=>n*(i%2?540/height:960/width));
-    ctx.strokeStyle=name?"#85ffab":"#ffce6a";
-    ctx.lineWidth=3;
-    if(el("outlines").checked)ctx.strokeRect(x,y,r-x,b-y);
-    if(!name)continue;
-    names.push(name);
-    ctx.font="bold 24px system-ui";
-    const w=ctx.measureText(name).width+20, left=Math.min(x,960-w), top=Math.max(0,y-41);
+  const items=f.detections.map(({name,box})=>({name,
+    box:box.map((n,i)=>n*(i%2?540/height:960/width))}));
+  const names=items.filter(item=>item.name).map(item=>item.name);
+  if(el("outlines").checked){
+    for(const {name,box:[x,y,r,b]} of items){
+      ctx.strokeStyle=name?"#85ffab":"#ffce6a";
+      ctx.lineWidth=3;
+      ctx.strokeRect(x,y,r-x,b-y);
+    }
+  }
+  ctx.font="bold 24px system-ui";
+  const tags=placeTags(items,name=>ctx.measureText(name).width);
+  for(const {name,left,top,width:w,anchor} of tags){
     ctx.fillStyle="#0e2d21";
     ctx.fillRect(left,top,w,37);
+    const base=Math.min(left+w-8,Math.max(left+8,anchor));
+    ctx.beginPath();
+    ctx.moveTo(base-7,top+37);
+    ctx.lineTo(anchor,top+45);
+    ctx.lineTo(base+7,top+37);
+    ctx.fill();
     ctx.fillStyle="#85ffab";
     ctx.fillText(name,left+10,top+27);
   }
@@ -26,6 +55,8 @@ function draw(){
   el("time").textContent=(f.ms/1000).toFixed(2)+" s · "+(index+1)+" / "+images.length;
   el("prediction").textContent=names.length?"Predicted · "+names.join(", "):
     f.detections.length?"Detection without a confident name":"No detection";
+  if(tags.length<names.length)el("prediction").textContent+=" · Some tags hidden for clarity";
+
 }
 function pause(){
   clearTimeout(timer);timer=null;el("play").textContent="Play";

@@ -21,6 +21,18 @@ def check(app):
         try:
             request(base+"/url","POST",{"url":app+"/watch"})
             wait_for(lambda:js("return !by('play').disabled"),"No playback",30)
+            js("""
+                const left={name:"Nova",box:[0,100,40,180]};
+                const right={name:"Newton",box:[920,100,960,200]};
+                const near={name:"Cosmo",box:[30,100,70,180]};
+                const tags=(...items)=>placeTags(items,()=>100);
+                const both=tags(left,right);
+                if(both.length!==2 || both[0].left!==0 || both[1].left!==840 ||
+                   tags(left,near).length!==1 || tags(left,left).length ||
+                   tags({name:"Nova",box:[0,20,100,160]}).length ||
+                   tags(left,{name:null,box:[50,30,90,80]}).length)
+                  throw Error("Crowded tag layout");
+            """)
             clips=request(app+"/api/clips/playback")
             default=next((i for i,c in enumerate(clips) if any(d["name"] for f in c["frames"]
                          for d in f["detections"])),0)
