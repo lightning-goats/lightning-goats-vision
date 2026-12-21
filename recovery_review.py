@@ -1,4 +1,5 @@
 """Publish a paired, frame-level recovery comparison without images or names."""
+from clip_timing import aligned
 import json
 from pathlib import Path
 
@@ -20,7 +21,7 @@ def comparison(reports):
             if stamps is None:
                 stamps=ms
             if (ms!=stamps or not RESUME+3<=len(ms)<=30 or any(
-                    type(t) is not int or not 99+200*i<=t<=140+200*i for i,t in enumerate(ms))):
+                    type(t) is not int or not aligned(i,t) for i,t in enumerate(ms))):
                 raise ValueError("Mismatched replay times")
             # Recompute recovery so never-cleared cases are not reported as a zero delay.
             summary=evaluate(rows)

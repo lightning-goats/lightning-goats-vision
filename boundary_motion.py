@@ -1,4 +1,5 @@
 """Look for sustained changes at the picture boundary while packing training clips."""
+from clip_timing import aligned
 from io import BytesIO
 import json
 
@@ -17,7 +18,7 @@ class BoundaryMotion:
     def observe(self,ms,image):
         from PIL import Image,ImageChops,ImageStat
         i=self.count
-        if not 99+200*i<=ms<=140+200*i or i>=30 or image.size!=(960,540):
+        if not aligned(i,ms) or i>=30 or image.size!=(960,540):
             raise ValueError("Unaligned preview")
         self.count+=1
         now=image.convert("L").resize((160,90),Image.Resampling.BOX)

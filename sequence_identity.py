@@ -1,4 +1,5 @@
 """Recompute anonymous tracks and fresh votes on a complete indexed training recording."""
+from clip_timing import aligned
 import argparse
 from datetime import UTC,datetime
 from hashlib import file_digest
@@ -43,7 +44,7 @@ def validate(trace,index):
     w,h=index["size"]
     for i,(frame,marked) in enumerate(zip(trace["frames"],index["frames"],strict=True)):
         ms=round(frame["timestamp"]*1000)
-        if (ms!=marked["ms"] or not 99+200*i<=ms<=140+200*i or len(frame["items"])>MAX_ANIMALS):
+        if (ms!=marked["ms"] or not aligned(i,ms) or len(frame["items"])>MAX_ANIMALS):
             raise ValueError("Unaligned detections")
         for item in frame["items"]:
             x,y,r,b=item["box"]

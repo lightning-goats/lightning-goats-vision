@@ -1,4 +1,5 @@
 """Pair saved training annotations with independently frozen 5 Hz replay output."""
+from clip_timing import aligned
 from collections import Counter
 import json
 
@@ -27,7 +28,7 @@ def score(session,manifest,edits,run):
                                               unresolved_named=0,frames=[]))
     for i,(edit,frame,pred) in enumerate(zip(edits,manifest["frames"],run["frames"],strict=True)):
         if (edit["frame"]!=i or edit["revision"]<1 or type(edit["crossing"]) is not bool
-                or pred["ms"]!=frame["ms"] or not 99+STEP*i<=frame["ms"]<=140+STEP*i):
+                or pred["ms"]!=frame["ms"] or not aligned(i,frame["ms"])):
             raise ValueError("Unaligned sample")
         validate(edit["boxes"],*size)
         animals=[dict(name=x["name"] if x["name"] in NAMES else None,

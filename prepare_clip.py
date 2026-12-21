@@ -1,4 +1,5 @@
 """Build a bounded, video-only review index for an assigned training session."""
+from clip_timing import aligned
 import argparse
 from datetime import datetime,UTC
 from hashlib import sha256,file_digest
@@ -19,7 +20,7 @@ def pack(images,*,motion=None):
     data=bytearray()
     frames=[]
     for i,(ms,image) in enumerate(images):
-        if not 99+200*i<=ms<=140+200*i or i>=30 or image.size!=(960,540):
+        if not aligned(i,ms) or i>=30 or image.size!=(960,540):
             raise ValueError("Misaligned frame")
         buf=BytesIO()
         image.save(buf,"JPEG",quality=84)

@@ -1,4 +1,5 @@
 """Loop recorded training decisions as simulated metadata on a private clock."""
+from clip_timing import aligned
 from bisect import bisect_right
 import json
 import sqlite3
@@ -46,7 +47,7 @@ def timeline(index,frames):
     zero=frames[0]["ms"]
     for i,(sample,f) in enumerate(zip(index["frames"],frames,strict=True)):
         if (type(f["ms"]) is not int or f["ms"]!=sample["ms"]
-                or not 99+i*200<=f["ms"]<=140+i*200):
+                or not aligned(i,f["ms"])):
             raise ValueError("Frame timing changed")
         tracks=[]
         for d in f["detections"]:

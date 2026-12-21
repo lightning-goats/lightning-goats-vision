@@ -1,4 +1,5 @@
 """Anonymous review links for bounded training recordings. No identity votes or edits."""
+from clip_timing import aligned
 import json
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ def events(frames,size):
     markers=set()
     for i,f in enumerate(frames):
         items=f["detections"]
-        if len(items)>MAX_ANIMALS or not 99+200*i<=f["ms"]<=140+200*i:
+        if len(items)>MAX_ANIMALS or not aligned(i,f["ms"]):
             raise ValueError("Unaligned clip")
         current={}
         for d in items:
