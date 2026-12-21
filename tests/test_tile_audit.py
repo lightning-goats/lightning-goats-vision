@@ -143,3 +143,15 @@ class TileAuditTest(unittest.TestCase):
         self.assertEqual(len(match([a,b],[merged])),1)
         self.assertEqual(individual_hits([a,b],[merged]),set())
         self.assertEqual(individual_hits([a],[merged]),{0})
+
+    def test_small_targets_before_suppression(self):
+        from tile_audit import small_targets
+        a,b,c,d = [[x,0,x+20,20] for x in (0,50,100,150)]
+        partial = dict(box=[100,0,105,20])
+        retained = dict(box=a)
+        report = dict(views=[dict(predictions=[retained,dict(box=b),partial])],
+                      detections=[],comparison=dict(extra=[retained,partial]))
+        result = small_targets([a,b,c,d,[0,100,30,130]],report,self.size)
+        self.assertEqual(result,dict(small_targets=4,small_scenes=1,small_strong=0,
+                         small_combined=1,small_before_suppression=2,small_lost_all_eligible=1,
+                         small_disjoint=1,small_below_iou=1,small_eligible=2))

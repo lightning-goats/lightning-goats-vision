@@ -138,6 +138,26 @@ def interior_additions(report, size):
     return output
 
 
+def small_targets(targets, report, size):
+    """Compare small targets at each stage on a reconstructed pair of view logs."""
+    w,h = size
+    indices = {i for i,(x,y,r,b) in enumerate(targets) if 100*(r-x)*(b-y)<w*h}
+    raw = [item for view in report["views"] for item in view["predictions"]]
+    strong = report["detections"]
+    combined = strong+report["comparison"]["extra"]
+    stats = Counter(small_targets=len(indices),small_scenes=int(bool(indices)))
+    for key,items in (("strong",strong),("combined",combined),("before_suppression",raw)):
+        # Keep larger animals in the assignment so a merged prediction earns one match.
+        stats["small_"+key] = len(indices.intersection(match(targets,items)))
+    for i in indices:
+        peak = max((iou(targets[i],p["box"]) for p in raw),default=0)
+        reason = "disjoint" if peak==0 else "below_iou" if peak<.5 else "eligible"
+        stats["small_"+reason] += 1
+        if peak>=.5 and not any(iou(targets[i],p["box"])>=.5 for p in combined):
+            stats["small_lost_all_eligible"] += 1
+    return stats
+
+
 def individual_hits(targets,boxes):
     """Annotation-based diagnostic only. Exclude possible merges before rematching."""
     clear = clear_predictions(boxes)
@@ -201,6 +221,7 @@ def audit(db, drafts=None, *, by_day=False, verify_extras=False):
         variants = dict(original=base,expanded=candidate,all=base+extra,
                         isolated=additions,fallback=base or additions)
         if verify_extras:
+            counts.update(small_targets(targets,report,record["frame_size"]))
             variants["interior"] = interior
         for label,boxes in variants.items():
             individual = individual_hits(targets,boxes)
