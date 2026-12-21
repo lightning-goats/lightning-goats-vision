@@ -5,8 +5,9 @@ from io import BytesIO
 import json
 from pathlib import Path
 
-from crop_queue import assignments, recording_role, CONDITIONS, MAX_IMAGE
-from crop_similarity import SimilarityAudit, signature
+from crop_queue import recording_role, CONDITIONS, MAX_IMAGE
+from crop_similarity import signature
+from draft_screen import screen
 from dashboard import ROOT, Store
 from fit_guard import diagnostic
 from recognition import NAMES
@@ -60,25 +61,9 @@ def run(store,requests,check,apply=False,*,misses=False):
         raise ValueError("Expected one to twelve inspected targets")
     check()
     available = candidates(store,misses)
-    audit = SimilarityAudit()
+    audit,roles = screen(store,check)
     with store.connect() as db:
         drafts = draft_targets(db,store.path.parent)
-        roles = assignments(db)
-        history = []
-        for row in db.execute("""SELECT id,provenance FROM crops JOIN dataset_roles
-            ON kind='session' AND identifier=json_extract(provenance,'$.session')
-            WHERE split='train' AND json_extract(provenance,'$.source')='approved-recording'"""):
-            item = dict(id=row[0],provenance=json.loads(row[1]))
-            if recording_role(item,roles)[0]=="train":
-                history.append(dict(id=row[0],session=item["provenance"]["session"],split="train"))
-        if len(history)>320:
-            raise ValueError("Training screening budget exceeded")
-        for i,r in enumerate(history):
-            if i%12==0:
-                check()
-            data = db.execute("SELECT image FROM crops WHERE id=?",(r["id"],)).fetchone()[0]
-            with Image.open(BytesIO(data),formats=["PNG"]) as im:
-                audit.add(r,signature(im))
     proposed = []
     for request in requests:
         check()

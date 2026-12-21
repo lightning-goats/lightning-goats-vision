@@ -41,8 +41,18 @@ class SimilarityAudit:
         self.repeated = {}
         self.comparisons = 0
 
+    @staticmethod
+    def _keys(current):
+        return [(i, (current.pattern >> (8*i)) & 255) for i in range(8)]
+
+    def seed(self, sample, current):
+        """Index existing history without counting pairs internal to that history."""
+        for key in self._keys(current):
+            self.index[key].append(len(self.entries))
+        self.entries.append((sample,current))
+
     def add(self, sample, current, checkpoint=None):
-        keys = [(i, (current.pattern >> (8*i)) & 255) for i in range(8)]
+        keys = self._keys(current)
         candidates = set()
         for key in keys:
             candidates.update(self.index[key])
