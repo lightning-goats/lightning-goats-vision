@@ -4,6 +4,27 @@
 from the checkout. This leaves the original broadcast and saved reviews
 available. See the [operator runbook](M6.md) for recovery and rollback.
 
+## When streaming from Android TV
+
+[Lightning Goats Stream](https://github.com/lightning-goats/lightning-goats-stream)
+encodes the camera and HTML overlay on the Shield. The Dell can stay off
+for that broadcast. Vision jobs and the dashboard still need their own
+running host. Turning off the Dell also stops any jobs running there.
+
+| Check | What it tells you during a Shield broadcast |
+|---|---|
+| [Broadcast window](broadcast_window.py) | Counters describe local OBS only. Offline or unavailable cannot establish whether the Shield is live. |
+| [Program guard](program_guard.py) | The scene check requires OBS. Leave the OBS scene-dependent overlay producer disabled on the Shield path. |
+| [Fit guard](fit_guard.py) | A fit requiring healthy OBS counters can stop when they are missing. Preserve the guard and schedule that work separately. |
+
+Use the [station checks](https://github.com/lightning-goats/lightning-goats-stream/blob/main/docs/station.md)
+for broadcast health. The camera and Wi-Fi can still be shared even when
+encoding runs elsewhere. Prefer saved frames for analysis during a show.
+When returning to OBS, verify the scene and counters before enabling the
+live overlay producer.
+
+## Replay dashboard
+
 Run the replay dashboard on the Dell with `python3 dashboard.py`. Open
 http://127.0.0.1:8790/ on the Dell after the server prints its URL. Stop it
 with Ctrl+C. Run the hardware-free tests with
