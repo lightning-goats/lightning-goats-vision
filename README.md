@@ -4,6 +4,8 @@
 from the checkout. This leaves the original broadcast and saved reviews
 available. See the [operator runbook](M6.md) for recovery and rollback.
 
+See the [Earthship herd record](https://github.com/santyr/earthship/blob/main/ecology/README.md) for animal names and household context.
+
 ## When streaming from Android TV
 
 [Lightning Goats Stream](https://github.com/lightning-goats/lightning-goats-stream)
